@@ -1,6 +1,7 @@
 import dataclasses
 import datetime
 import difflib
+import math
 from pathlib import Path
 
 import pypdf
@@ -49,6 +50,7 @@ from tenforty.models import (
     Form1099INT,
     ItemizedDeductions,
     RentalProperty,
+    SCorp199AInfo,
     SCorpCAInputs,
     SCorpDeductions,
     SCorpIncome,
@@ -642,13 +644,69 @@ def _load_scorp_ca(data: dict | None) -> SCorpCAInputs | None:
 _KNOWN_SCORP_KEYS: frozenset[str] = frozenset({
     "name", "ein", "address", "date_incorporated", "s_election_effective_date",
     "total_assets", "income", "deductions", "schedule_b_answers", "shareholders",
-    "scope_outs", "payments", "ca", "amended_return", "irs_center",
+    "scope_outs", "payments", "section_199a", "ca", "amended_return", "irs_center",
     "total_shares_beginning", "total_shares_end",
     "distributions_to_shareholders", "officer_title",
     "discuss_with_preparer",
     "tax_year_beginning", "tax_year_ending", "electing_s_this_year", "final_return", "name_change", "address_change",
     "s_election_terminated",
 })
+
+_KNOWN_SCORP_199A_KEYS: frozenset[str] = frozenset({
+    "qbi_override", "w2_wages", "ubia",
+})
+
+
+def _load_section_199a(data: dict | None) -> SCorp199AInfo | None:
+    """Parse optional ``s_corp_return.section_199a`` fail-closed."""
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"s_corp_return.section_199a must be a mapping or null; got {data!r}")
+    unknown = set(data) - _KNOWN_SCORP_199A_KEYS
+    if unknown:
+        raise ValueError(
+            f"Unknown key(s) in s_corp_return.section_199a: {sorted(unknown)}. "
+            f"Known keys: {sorted(_KNOWN_SCORP_199A_KEYS)}")
+    missing = [k for k in ("w2_wages", "ubia") if k not in data]
+    if missing:
+        raise ValueError(
+            "s_corp_return.section_199a requires explicit w2_wages and ubia "
+            f"(missing: {missing}); state 0 explicitly rather than omitting "
+            "them so Statement A does not print silent zeros.")
+    qbi_raw = data.get("qbi_override")
+    if qbi_raw is not None:
+        if (isinstance(qbi_raw, bool)
+                or not isinstance(qbi_raw, (int, float))
+                or not math.isfinite(qbi_raw)):
+            raise ValueError(
+                "s_corp_return.section_199a.qbi_override must be a finite "
+                f"number or null; got {qbi_raw!r}")
+        qbi_override = float(qbi_raw)
+    else:
+        qbi_override = None
+    w2_raw = data["w2_wages"]
+    if (isinstance(w2_raw, bool)
+            or not isinstance(w2_raw, (int, float))
+            or not math.isfinite(w2_raw)
+            or w2_raw < 0):
+        raise ValueError(
+            "s_corp_return.section_199a.w2_wages must be a finite non-negative "
+            f"number; got {w2_raw!r}")
+    ubia_raw = data["ubia"]
+    if (isinstance(ubia_raw, bool)
+            or not isinstance(ubia_raw, (int, float))
+            or not math.isfinite(ubia_raw)
+            or ubia_raw < 0):
+        raise ValueError(
+            "s_corp_return.section_199a.ubia must be a finite non-negative "
+            f"number; got {ubia_raw!r}")
+    return SCorp199AInfo(
+        qbi_override=qbi_override,
+        w2_wages=float(w2_raw),
+        ubia=float(ubia_raw),
+    )
 
 
 _KNOWN_SHAREHOLDER_KEYS: frozenset[str] = frozenset({
@@ -819,6 +877,7 @@ def _load_s_corp_return(data: dict | None) -> SCorpReturn | None:
         shareholders=[_load_shareholder(sh) for sh in data.get("shareholders", [])],
         scope_outs=_load_scope_outs(data.get("scope_outs", {})),
         payments=_load_payments(data.get("payments", {})),
+        section_199a=_load_section_199a(data.get("section_199a")),
         ca=_load_scorp_ca(data.get("ca")),
         amended_return=bool(data.get("amended_return", False)),
         irs_center=_load_optional_text(data.get("irs_center"), "irs_center"),
