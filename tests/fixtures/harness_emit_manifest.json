@@ -2732,63 +2732,43 @@
   "routing": "native"
  },
  "spine_battery/qdcgt_15_to_20_boundary/2021": {
-  "forms": [
-   "federal/1040",
-   "federal/4868",
-   "federal/8959",
-   "federal/sch_2",
-   "federal/sch_b",
-   "federal/sch_d"
-  ],
-  "refusal": null,
+  "forms": null,
+  "refusal": {
+   "fragment": "This return may owe up to $2,736 of net investment income ta",
+   "type": "NotImplementedError"
+  },
   "routing": "native"
  },
  "spine_battery/qdcgt_15_to_20_boundary/2022": {
-  "forms": [
-   "federal/1040",
-   "federal/4868",
-   "federal/8959",
-   "federal/sch_2",
-   "federal/sch_b",
-   "federal/sch_d"
-  ],
-  "refusal": null,
+  "forms": null,
+  "refusal": {
+   "fragment": "This return may owe up to $2,736 of net investment income ta",
+   "type": "NotImplementedError"
+  },
   "routing": "native"
  },
  "spine_battery/qdcgt_15_to_20_boundary/2023": {
-  "forms": [
-   "federal/1040",
-   "federal/4868",
-   "federal/8959",
-   "federal/sch_2",
-   "federal/sch_b",
-   "federal/sch_d"
-  ],
-  "refusal": null,
+  "forms": null,
+  "refusal": {
+   "fragment": "This return may owe up to $2,736 of net investment income ta",
+   "type": "NotImplementedError"
+  },
   "routing": "native"
  },
  "spine_battery/qdcgt_15_to_20_boundary/2024": {
-  "forms": [
-   "federal/1040",
-   "federal/4868",
-   "federal/8959",
-   "federal/sch_2",
-   "federal/sch_b",
-   "federal/sch_d"
-  ],
-  "refusal": null,
+  "forms": null,
+  "refusal": {
+   "fragment": "This return may owe up to $2,736 of net investment income ta",
+   "type": "NotImplementedError"
+  },
   "routing": "native"
  },
  "spine_battery/qdcgt_15_to_20_boundary/2025": {
-  "forms": [
-   "federal/1040",
-   "federal/4868",
-   "federal/8959",
-   "federal/sch_2",
-   "federal/sch_b",
-   "federal/sch_d"
-  ],
-  "refusal": null,
+  "forms": null,
+  "refusal": {
+   "fragment": "This return may owe up to $2,736 of net investment income ta",
+   "type": "NotImplementedError"
+  },
   "routing": "native"
  },
  "spine_battery/std_deduction_aged__hoh/2021": {

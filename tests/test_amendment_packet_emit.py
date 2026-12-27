@@ -711,7 +711,7 @@ class AmendmentPacketEmitTests(unittest.TestCase):
                 original.config, acknowledges_qbi_below_threshold=True),
             schedule_c_businesses=[ScheduleCBusiness(
                 description="Synthetic Consulting", business_code="541990",
-                gross_receipts=60_000.0, supplies=4_000.0)])
+                gross_receipts=30_000.0, supplies=4_000.0)])
         filed_path, _ = self._write_federal_filed(original)
         ca_filed_path = self.tmp / "unused_ca.yaml"
         ca_filed_path.write_text(yaml.safe_dump({"f540_total_liability": 0.0}))
@@ -761,7 +761,7 @@ class AmendmentPacketEmitTests(unittest.TestCase):
                 original.config, acknowledges_qbi_below_threshold=True),
             schedule_c_businesses=[ScheduleCBusiness(
                 description="Synthetic Consulting",
-                gross_receipts=60_000.0, supplies=4_000.0)])
+                gross_receipts=30_000.0, supplies=4_000.0)])
         filed_path, _ = self._write_federal_filed(original)
         ca_filed_path = self.tmp / "unused_ca.yaml"
         ca_filed_path.write_text(yaml.safe_dump({"f540_total_liability": 0.0}))

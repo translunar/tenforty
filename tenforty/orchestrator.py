@@ -17,7 +17,7 @@ from tenforty.forms.depreciation.resolver import (
     resolve as resolve_depreciation,
 )
 from tenforty.oracle.engine import SpreadsheetEngine
-from tenforty.rounding import irs_round
+from tenforty.rounding import irs_round, irs_round_product
 from tenforty.forms import f1040 as form_1040
 from tenforty.forms import f4868 as form_4868
 from tenforty.forms import f8949 as form_f8949
@@ -313,6 +313,24 @@ _SCHEDULE_R_AGI_LIMITS: dict[tuple[str, int], int] = {
     (FilingStatus.MARRIED_FILING_JOINTLY.value, 1): 20_000,
     (FilingStatus.MARRIED_FILING_JOINTLY.value, 2): 25_000,
 }
+
+
+# Net investment income tax (Form 8960): the rate and the modified-AGI
+# thresholds, IRC §1411(a)(1) and (b). GUARD-ONLY constants: they bound a tax
+# the native spine does not compute, and never enter a tax total. Neither is
+# indexed for inflation, so one table serves every year.
+_NIIT_RATE = 0.038
+_NIIT_AGI_THRESHOLDS: dict[str, int] = {
+    FilingStatus.SINGLE.value: 200_000,
+    FilingStatus.HEAD_OF_HOUSEHOLD.value: 200_000,
+    FilingStatus.MARRIED_FILING_JOINTLY.value: 250_000,
+    FilingStatus.QUALIFYING_WIDOW.value: 250_000,
+    FilingStatus.MARRIED_FILING_SEPARATELY.value: 125_000,
+}
+
+# Results key: the most NIIT a native return may owe on top of its computed
+# figures, whole dollars. Absent when it can owe none.
+NIIT_NOT_COMPUTED_KEY = "niit_not_computed_ceiling"
 
 
 def form_1040_age_box_values(
@@ -1078,6 +1096,131 @@ def refuse_dependents(scenario: Scenario) -> None:
         raise NotImplementedError(message)
 
 
+def _niit_income_bound(scenario: Scenario, results: dict) -> int:
+    """The most net investment income the return can have, whole dollars.
+
+    A SUPERSET of Form 8960 line 12, for the same reason
+    `aggregate_business_losses` is one: no investment expense is taken and no
+    loss offsets anything. Whether a loss counts turns on facts the scenario
+    does not carry. Even a loss on a stock sale might not: the shares may be a
+    stake in an active business, whose loss Form 8960 line 5c takes out.
+
+    A state refund is investment income to the extent the refunded tax was
+    deducted on an earlier year's Form 8960. That can be more than the part
+    taxed on Schedule 1 line 1, so once any of it is taxed, all of it counts.
+
+    Entries are rounded UP one by one, because the forms round line by line:
+    the bound is never under what any of them prints. Read from the scenario,
+    since emit accepts a results dict with keys missing.
+
+    NOT counted, and the limits of the guard:
+
+      * Schedule C income. Every modeled business is one the filer materially
+        participates in (line G).
+      * Ordinary business income of a K-1 marked `material_participation`,
+        which is how the K-1 of the return's own S corporation is built.
+      * A business of trading in securities or commodities, whose income is
+        investment income even with material participation (IRC §1411(c)(2)).
+        No scenario field says a business is one.
+    """
+    year = scenario.config.year
+    mid_quarter = mid_quarter_applies(scenario)
+    sources = [
+        *(f.interest for f in scenario.form1099_int),
+        *(d.ordinary_dividends for d in scenario.form1099_div),
+        *(d.capital_gain_distributions for d in scenario.form1099_div),
+        # The adjustment is a Form 8949 column of its own, rounded apart.
+        *(math.ceil(lot.proceeds - lot.cost_basis)
+          + math.ceil(lot.other_basis_adjustment
+                      + lot.wash_sale_loss_disallowed)
+          for lot in scenario.form1099_b),
+        *(form_sch_e.printed_rental_net(r, year, mid_quarter=mid_quarter)
+          for r in scenario.rental_properties),
+        *(box for k in scenario.schedule_k1s for box in (
+            k.interest_income, k.ordinary_dividends, k.royalties,
+            k.net_short_term_capital_gain, k.net_long_term_capital_gain,
+            k.net_rental_real_estate, k.other_net_rental, k.other_income)),
+        *(k.ordinary_business_income for k in scenario.schedule_k1s
+          if not k.material_participation),
+    ]
+    if results.get("sch_1_line_1_taxable_refunds") != 0:
+        sources += [g.state_tax_refund for g in scenario.form1099_g]
+    return sum(math.ceil(max(0, source)) for source in sources)
+
+
+def unmodeled_niit_ceiling(scenario: Scenario, results: dict) -> int:
+    """The most net investment income tax (Form 8960) missing from a computed
+    return, in whole dollars; 0 when, within the limits `_niit_income_bound`
+    states, it can owe none.
+
+    ``scenario`` must be the EFFECTIVE scenario (synthesized K-1s appended).
+
+    NIIT is 3.8% of the smaller of net investment income and the excess of
+    modified AGI over the status threshold. Modified AGI is AGI here: what the
+    two differ by (foreign earned income, foreign corporations and funds) is
+    not modeled. Net investment income is not computed; `_niit_income_bound`
+    stands in for it. So a nonzero ceiling may sit on a return whose exact
+    NIIT is zero.
+
+    The workbook path computes its own Form 8960, so its results have nothing
+    missing. The harvested ``tax_liability_line24`` is what marks them, read
+    as `f4868.total_tax_liability_line_24` reads it.
+    """
+    if results.get("tax_liability_line24") is not None:
+        return 0
+    investment_income = _niit_income_bound(scenario, results)
+    if not investment_income:
+        return 0
+    agi = results.get("agi")
+    if agi is None:
+        # Emit accepts a results dict with keys missing. A missing AGI read as
+        # 0 would pass every return, so bound it by gross income instead.
+        year = scenario.config.year
+        mid_quarter = mid_quarter_applies(scenario)
+        agi = investment_income + sum(math.ceil(max(0, amount)) for amount in (
+            *(w.wages for w in scenario.w2s),
+            *(form_sch_c.printed_net_profit(biz, year, mid_quarter=mid_quarter)
+              for biz in scenario.schedule_c_businesses),
+            *(k.ordinary_business_income for k in scenario.schedule_k1s
+              if k.material_participation),
+            *(amount for g in scenario.form1099_g for amount in (
+                g.unemployment_compensation, g.rtaa_payments, g.taxable_grants,
+                g.agriculture_payments, g.market_gain)),
+        ))
+    status = parse_filing_status(scenario.config.filing_status).value
+    excess_agi = agi - _NIIT_AGI_THRESHOLDS[status]
+    if excess_agi <= 0:
+        return 0
+    return irs_round_product(min(investment_income, excess_agi), _NIIT_RATE)
+
+
+def refuse_unmodeled_niit(scenario: Scenario, results: dict, *,
+                          subject: str = "This return") -> None:
+    """FAIL-CLOSED at emit: a native return that may owe the net investment
+    income tax. Its Form 1040 line 24 would be too low and its refund too
+    high, on the 1040, the 4868 and the 1040-X alike.
+
+    Emit rather than compute. The Form 540 is derived from the federal compute
+    and no line of it depends on NIIT; and every return with gains taxed at
+    20% is over the threshold, so a compute refusal would leave that bracket
+    out of the parity battery. Compute states the ceiling in its results
+    instead (``NIIT_NOT_COMPUTED_KEY``). It is recomputed here, because emit
+    may be handed results that did not come from ``compute_federal``.
+    """
+    ceiling = unmodeled_niit_ceiling(scenario, results)
+    if ceiling:
+        raise NotImplementedError(
+            f"{subject} may owe up to ${ceiling:,} of net investment income "
+            f"tax (Form 8960, Schedule 2 line 12), which applies to investment "
+            f"income when AGI is over a threshold for the filing status. "
+            f"tenforty does not compute that tax here, so every line that "
+            f"includes it (Form 1040 line 24, the refund or amount owed, Form "
+            f"1040-X line 10) could be wrong. The estimate is an upper limit: "
+            f"it takes no deductions and offsets no losses, so the true tax "
+            f"may be less, or zero. There is no acknowledge-and-proceed: "
+            f"prepare the federal return by hand.")
+
+
 def eic_gate_child_count(config: TaxReturnConfig) -> int:
     """The number of qualifying children the EIC-ceiling gate assumes.
 
@@ -1618,12 +1761,17 @@ class ReturnOrchestrator:
         asset-mode activity) ride in the results dict on BOTH compute paths,
         so they reach the results snapshot and the CLI on every run. So does
         the run's record of contested positions consulted, when there is one
-        (tenforty.positions.RESULTS_KEY; absent when none was reached)."""
+        (tenforty.positions.RESULTS_KEY; absent when none was reached), and
+        the net investment income tax the native spine may have left out
+        (NIIT_NOT_COMPUTED_KEY; absent when it can be none)."""
         with _positions.recording() as consulted:
             results = self._compute_1040_pipeline_core(effective_scenario)
         results = {**results, **depreciation_recon_keys(effective_scenario)}
         if consulted:
             results[_positions.RESULTS_KEY] = consulted
+        niit_ceiling = unmodeled_niit_ceiling(effective_scenario, results)
+        if niit_ceiling:
+            results[NIIT_NOT_COMPUTED_KEY] = niit_ceiling
         return results
 
     def _compute_1040_pipeline_core(
@@ -2530,6 +2678,7 @@ class ReturnOrchestrator:
         refuse_dependents(scenario)
         refuse_eic_with_child_candidate(scenario)
         refuse_eic_2021_not_modeled(scenario)
+        refuse_unmodeled_niit(scenario, results)
         if (scenario.schedule_c_businesses
                 and scenario.config.year
                 not in year_manifest.SCHEDULE_C_FAMILY_YEARS):
@@ -3751,6 +3900,18 @@ class ReturnOrchestrator:
         eff_amended, corp_amended = self._build_effective_scenario(amended_scenario)
         corrected_federal = {
             **corp_amended, **self._compute_1040_pipeline(eff_amended)}
+        # Both sides are checked before the 1040-X is written. Its Column C is
+        # the corrected run. Its Column A comes from the filed file, where
+        # nothing requires the tax the filed return paid on a Form 8960 to be
+        # stated.
+        refuse_unmodeled_niit(eff_amended, corrected_federal,
+                              subject="The corrected return")
+        eff_original, corp_original = self._build_effective_scenario(
+            original_scenario)
+        original_federal = {
+            **corp_original, **self._compute_1040_pipeline(eff_original)}
+        refuse_unmodeled_niit(eff_original, original_federal,
+                              subject="The return as filed")
 
         filed = amendment.load_filed_values(
             filed_path, form_f1040x.REQUIRED_FILED_KEYS)
@@ -3772,10 +3933,6 @@ class ReturnOrchestrator:
 
         # --- Federal changed-form attachments (full-emit federal years only) ---
         if year in years.FEDERAL_YEARS:
-            eff_original, corp_original = self._build_effective_scenario(
-                original_scenario)
-            original_federal = {
-                **corp_original, **self._compute_1040_pipeline(eff_original)}
             filed_specs = self._federal_individual_emit_specs(
                 eff_original, original_federal)
             corrected_specs = {

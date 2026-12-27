@@ -1129,7 +1129,8 @@ class Pdf1040(PdfFormMapping[dict[str, str]]):
         WHAT LINE 24 IS AND IS NOT, on the native path: the composition omits
         AMT (no Form 6251 in `tenforty/forms/` — the always-required
         `acknowledges_no_federal_amt` attestation is the guard) and NIIT (no
-        Form 8960; ticket (s)). The workbook harvest has neither gap. That
+        Form 8960; ticket (s); `orchestrator.refuse_unmodeled_niit` is the
+        guard). The workbook harvest has neither gap. That
         asymmetry is documented at the composition site too; see
         `total_tax_liability_line_24`.
 
