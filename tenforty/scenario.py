@@ -1250,8 +1250,8 @@ _CLAIMED_AS_DEPENDENT_REFUSAL = (
     "person is NOT claimed as your dependent on this return -- for example, "
     "you released the claim to the other parent on Form 8332 -- set "
     "`claimed_as_dependent: false`. If they ARE your dependent, tenforty "
-    "cannot prepare this return until the dependents release (tenforty "
-    "0.2.1); file it by hand. There is no acknowledge-and-proceed.")
+    "cannot prepare this return until the dependents release; file it by "
+    "hand. There is no acknowledge-and-proceed.")
 # FTB 3532 Part I line 1f has exactly two From/To slots, and no year's
 # instructions mention a continuation statement.
 _MAX_LIVED_TOGETHER_PERIODS = 2
@@ -1656,7 +1656,8 @@ def _refuse_hoh_contradictions(cfg: TaxReturnConfig) -> None:
     # Rule 13 (scope, ruling Q3). FTB 3532 Qualifications §B: a filer must be
     # entitled to the Dependent Exemption Credit for a qualifying relative,
     # who would then be a CA 540 line 10 dependent -- dependents are refused
-    # until 0.2.1, so the qualifying-relative path is refused with them.
+    # until the dependents release, so the qualifying-relative path is refused
+    # with them.
     if not qp_on_qualifying_child_path(qp, year):
         raise ValueError(
             f"The qualifying person (`{_QP}`: relationship "
@@ -1667,18 +1668,18 @@ def _refuse_hoh_contradictions(cfg: TaxReturnConfig) -> None:
             "only as a qualifying relative, for whom California requires "
             "you to be entitled to the Dependent Exemption Credit -- and "
             "tenforty does not prepare returns with dependents yet. "
-            "Qualifying relatives arrive with dependents support in 0.2.1; "
-            "until then, file this return by hand.")
+            "Qualifying relatives arrive with the dependents release; until "
+            "then, file this return by hand.")
 
 
 def validate_head_of_household(cfg: TaxReturnConfig) -> None:
     """Pure check of ``config.head_of_household`` against the rest of the
     config: required iff head of household (spec §4.2), the qualifying
     person is not claimed as a dependent (``claimed_as_dependent`` stated,
-    and true refuses until 0.2.1), the qualifying person is not the filer
-    (rule 5), no face-of-form contradiction of the
+    and true refuses until the dependents release), the qualifying person is
+    not the filer (rule 5), no face-of-form contradiction of the
     status (rules 10-12), and the qualifying-child path only (rule 13,
-    until 0.2.1). Called at load from
+    until the dependents release). Called at load from
     ``_validate_scenario_config`` and re-used by the CA emit gate, so a
     directly built config is checked too."""
     status = FilingStatus(cfg.filing_status)

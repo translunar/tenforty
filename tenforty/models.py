@@ -467,8 +467,8 @@ class HohQualifyingPerson:
     # "Do you claim this person as your dependent on this return?" Required.
     # Only False proceeds: the Form 1040 head-of-household line prints the
     # qualifying person's name for "a child but not your dependent", so
-    # False keeps that line truthful; True refuses until dependents arrive
-    # in 0.2.1 (scenario.validate_head_of_household).
+    # False keeps that line truthful; True refuses until the dependents
+    # release (scenario.validate_head_of_household).
     claimed_as_dependent: bool
 
 

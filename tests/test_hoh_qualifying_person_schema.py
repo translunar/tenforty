@@ -362,8 +362,8 @@ class StructuralRuleTests(_LoaderCase):
 
 class ClaimedAsDependentTests(_LoaderCase):
     """`claimed_as_dependent`: "do you claim this person as your dependent
-    on this return". Required; true refuses until dependents arrive in
-    0.2.1, so the 1040's "child but not your dependent" line is always
+    on this return". Required; true refuses until the dependents
+    release, so the 1040's "child but not your dependent" line is always
     truthful; false proceeds."""
 
     _KEY = "claimed_as_dependent"
@@ -385,10 +385,12 @@ class ClaimedAsDependentTests(_LoaderCase):
             self.load(_hoh_yaml(block=_block(qp=_qp(
                 **{self._KEY: True}))))
         msg = str(cm.exception)
-        for fragment in ("Child Tax Credit", "0.2.1", "Form 8332",
+        for fragment in ("Child Tax Credit", "dependents release", "Form 8332",
                          f"`{self._KEY}: false`",
                          "no acknowledge-and-proceed"):
             self.assertIn(fragment, msg)
+        # A promised version goes stale if it ships without the feature.
+        self.assertNotRegex(msg, r"\d+\.\d+\.\d+")
 
     def test_true_refuses_ahead_of_the_face_of_form_rules(self):
         # Wrong species beats a rule-10 contradiction on the same block.
@@ -587,9 +589,9 @@ class ConsideredUnmarriedRelationshipTests(_LoaderCase):
 
 
 class QualifyingChildOnlyTests(_LoaderCase):
-    """Rule 13: until 0.2.1, the qualifying person must be on the
-    qualifying-child path (2a-2c, and under 19, a full-time student, or
-    permanently disabled)."""
+    """Rule 13: until the dependents release, the qualifying person must be
+    on the qualifying-child path (2a-2c, and under 19, a full-time student,
+    or permanently disabled)."""
 
     def _person(self, relationship, age, **answers):
         return _qp(relationship=relationship,
@@ -611,13 +613,15 @@ class QualifyingChildOnlyTests(_LoaderCase):
                                   permanently_disabled=True)
                 self._assert_path(qp, False)
                 self.refuses(_hoh_yaml(block=_block(qp=qp)),
-                             "qualifying relative", "0.2.1")
+                             "qualifying relative", "dependents release")
 
     def test_child_at_20_neither_student_nor_disabled_refuses(self):
         qp = self._person("child_or_stepchild", 20, full_time_student=False,
                           permanently_disabled=False)
         self._assert_path(qp, False)
-        self.refuses(_hoh_yaml(block=_block(qp=qp)), "0.2.1")
+        msg = self.refuses(
+            _hoh_yaml(block=_block(qp=qp)), "dependents release")
+        self.assertNotRegex(msg, r"\d+\.\d+\.\d+")
 
     def test_child_at_20_student_loads(self):
         qp = self._person("child_or_stepchild", 20, full_time_student=True,

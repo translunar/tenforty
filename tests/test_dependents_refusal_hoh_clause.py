@@ -1,7 +1,7 @@
 """The claimed-dependents refusal points a head-of-household filer at the
 qualifying-person block.
 
-Claimed dependents refuse on every path until 0.2.1 (gap 1). A
+Claimed dependents refuse on every path until the dependents release (gap 1). A
 head-of-household filer whose qualifying person is ALSO listed in
 `dependents` needs to know which fact to correct: the qualifying person
 (`head_of_household.qualifying_person`) is separate from `dependents`, so a

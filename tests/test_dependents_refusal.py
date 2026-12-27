@@ -6,7 +6,7 @@ never computes the Child Tax Credit / Credit for Other Dependents (Schedule
 receives no dependents input, so it figures the return as childless; and the
 Form 1040 PDF mapping has no fields for the Dependents section, so the
 printed return could not be facially complete. Until the dependents release
-(0.2.1: Schedule 8812 plus the Dependents section), any return with a
+(Schedule 8812 plus the Dependents section), any return with a
 non-empty ``dependents`` list REFUSES -- native-routed or workbook-routed,
 on compute and on emit, before any math, with no acknowledge-and-proceed.
 Returns without dependents are unaffected.
@@ -20,7 +20,7 @@ from pathlib import Path
 from unittest import mock
 
 from tenforty.models import W2, FilingStatus, Scenario
-from tenforty.orchestrator import ReturnOrchestrator
+from tenforty.orchestrator import DEPENDENTS_REFUSAL, ReturnOrchestrator
 from tests.helpers import REPO_ROOT, hoh_facts, make_simple_scenario
 
 _STATUSES = (FilingStatus.SINGLE, FilingStatus.MARRIED_FILING_JOINTLY,
@@ -33,7 +33,7 @@ _MESSAGE = (r"(?s)dependent.*does not model dependents on any compute path"
             r".*Form 1040 PDF mapping has no fields for the Dependents section"
             r".*facially complete"
             r".*no acknowledge-and-proceed"
-            r".*File this return by hand.*dependents release.*0\.2\.1")
+            r".*File this return by hand.*dependents release")
 
 
 def _scenario(status, dependents=("Example Child",), year=2025,
@@ -76,6 +76,10 @@ class NativeDependentsRefusalTests(unittest.TestCase):
         # vehicle here must actually route native.
         eff, _ = self.orch._build_effective_scenario(scn)
         self.assertTrue(self.orch._scenario_in_spine_scope(eff))
+
+    def test_message_promises_no_version(self):
+        # A promised version goes stale if it ships without the feature.
+        self.assertNotRegex(DEPENDENTS_REFUSAL, r"\d+\.\d+\.\d+")
 
     def test_compute_refuses_each_declared_status_with_dependents(self):
         for status in _STATUSES:
