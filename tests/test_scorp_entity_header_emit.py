@@ -32,6 +32,7 @@ from tests._scorp_fixtures import _make_v1_scenario, set_tax_year
 _P1 = "topmostSubform[0].Page1[0]."
 _NAME_BLOCK_2021_2024 = _P1 + "CalendarYear-TypePrint_ReadOrder[0]."
 _NAME_BLOCK_2025 = _P1 + "Date_Name_ReadOrder[0]."
+_NAME_BLOCK_2026 = _P1 + "Name_ReadOrder[0]."
 
 # header item -> full field path, per year.
 _CELLS_2021_2024 = {
@@ -56,15 +57,31 @@ _CELLS_2025 = {
     "F_total_assets": _P1 + "f1_15[0]",
     "I_shareholder_count": _P1 + "f1_16[0]",
 }
+_CELLS_2026 = {
+    "A_s_election_date": _P1 + "A-C_ReadOrder[0].f1_11[0]",
+    "name": _NAME_BLOCK_2026 + "f1_04[0]",
+    "street": _NAME_BLOCK_2026 + "f1_05[0]",
+    "city": _NAME_BLOCK_2026 + "f1_07[0]",
+    "state": _NAME_BLOCK_2026 + "f1_08[0]",
+    "zip": _NAME_BLOCK_2026 + "f1_10[0]",
+    "D_ein": _P1 + "f1_13[0]",
+    "E_date_incorporated": _P1 + "f1_14[0]",
+    "F_total_assets": _P1 + "f1_15[0]",
+    "I_shareholder_count": _P1 + "f1_16[0]",
+}
 _BUSINESS_CODE_CELL = {y: _P1 + "ABC[0].f1_8[0]" for y in (2021, 2022, 2023, 2024)}
 _BUSINESS_CODE_CELL[2025] = _P1 + "ABC[0].f1_12[0]"
+_BUSINESS_CODE_CELL[2026] = _P1 + "A-C_ReadOrder[0].f1_12[0]"
 # A page-1 header text cell the emit never fills (tax-year "beginning" date).
 _UNFILLED_CELL = {
     y: _NAME_BLOCK_2021_2024 + "f1_1[0]" for y in (2021, 2022, 2023, 2024)}
 _UNFILLED_CELL[2025] = _NAME_BLOCK_2025 + "f1_1[0]"
+_UNFILLED_CELL[2026] = _NAME_BLOCK_2026 + "f1_01[0]"
 
 
 def _cells(year):
+    if year == 2026:
+        return _CELLS_2026
     return _CELLS_2025 if year == 2025 else _CELLS_2021_2024
 
 
@@ -78,7 +95,7 @@ def _expected(year, shareholders=1):
         "F_total_assets": "50000",
         "I_shareholder_count": str(shareholders),
     }
-    if year == 2025:
+    if year >= 2025:
         exp.update({"city": "Example City", "state": "EX", "zip": "00000"})
     else:
         exp["city_state_zip"] = "Example City, EX 00000"

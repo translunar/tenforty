@@ -44,7 +44,7 @@ _P2 = "topmostSubform[0].Page2[0]."
 
 
 def _fed_cells(year):
-    grp = "c1_11" if year == 2025 else "c1_10"
+    grp = "c1_12" if year >= 2026 else ("c1_11" if year == 2025 else "c1_10")
     return {True: (f"{_P1}{grp}[0]", "/1"), False: (f"{_P1}{grp}[1]", "/2")}
 
 

@@ -3084,14 +3084,21 @@ class ReturnOrchestrator:
             render_199a_statement_a(alloc, year, stmt_output)
             emitted[f"1120s_k1_qbi_stmt_{i}"] = stmt_output
 
-        # Line 19 "Other deductions (attach statement)": generated only when
-        # itemized (the emit gate above refuses a nonzero line without it).
+        # "Other deductions (attach statement)" (line 19 through 2024; line 20
+        # on 2025+; pass explicit line 20 labels for 2026+ while keeping the
+        # pinned default renderer labels intact for 2021-2025).
         comps = scenario.s_corp_return.deductions.other_deductions_components
         if comps:
             od_output = output_dir / f"f1120s_other_deductions_stmt_{year}.pdf"
+            stmt_kwargs = {}
+            if year >= 2026:
+                stmt_kwargs = {
+                    "title": "Form 1120-S, Line 20 — Other Deductions Statement",
+                    "total_label": "Total other deductions (Form 1120-S, line 20)",
+                }
             render_other_deductions_statement(
                 scenario.s_corp_return.name, scenario.s_corp_return.ein,
-                year, comps, od_output)
+                year, comps, od_output, **stmt_kwargs)
             emitted["1120s_other_deductions_stmt"] = od_output
 
         return EmitResult(emitted, recorder.record())

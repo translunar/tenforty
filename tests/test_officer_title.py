@@ -26,8 +26,15 @@ from tests._pdf_pixels import dark_pixels_in_rect
 from tests._scorp_fixtures import _make_v1_scenario, set_tax_year
 from tests.test_scorp_amended_marks import _scenario_yaml_dict
 
-_P1 = "topmostSubform[0].Page1[0].f1_"
-_FED_TITLE = {2021: 49, 2022: 49, 2023: 50, 2024: 50, 2025: 56}
+_P1 = "topmostSubform[0].Page1[0]."
+_FED_TITLE_PATH = {
+    2021: _P1 + "f1_49[0]",
+    2022: _P1 + "f1_49[0]",
+    2023: _P1 + "f1_50[0]",
+    2024: _P1 + "f1_50[0]",
+    2025: _P1 + "f1_56[0]",
+    2026: _P1 + "Signature_ReadOrder[0].f1_56[0]",
+}
 _TITLE = "Example President"
 
 
@@ -93,9 +100,9 @@ class Federal1120STitleTests(_EmitBase):
         for year in years.SCORP_FEDERAL_YEARS:
             with self.subTest(year=year):
                 pdf = self._fed(year, _TITLE)
-                name = f"{_P1}{_FED_TITLE[year]}[0]"
+                name = _FED_TITLE_PATH[year]
                 v = _v(pdf)
-                self.assertEqual(v[f"topmostSubform[0].Page1[0].f1_{_FED_TITLE[year]}[0]"], _TITLE)
+                self.assertEqual(v[name], _TITLE)
                 page, rect = _rect(pdf, name)
                 self.assertGreater(
                     dark_pixels_in_rect(pdf, page, rect, inset=1.0), 0)
@@ -104,9 +111,9 @@ class Federal1120STitleTests(_EmitBase):
         for year in years.SCORP_FEDERAL_YEARS:
             with self.subTest(year=year):
                 v = _v(self._fed(year, None))
-                self.assertIn(v[f"{_P1}{_FED_TITLE[year]}[0]"], (None, ""))
+                self.assertIn(v[_FED_TITLE_PATH[year]], (None, ""))
                 # control: EIN prints in the same emit
-                ein = "f1_13[0]" if year == 2025 else "f1_9[0]"
+                ein = "f1_13[0]" if year >= 2025 else "f1_9[0]"
                 self.assertEqual(v[f"topmostSubform[0].Page1[0].{ein}"],
                                  "00-0000000")
 
@@ -115,8 +122,7 @@ class Federal1120STitleTests(_EmitBase):
             with self.subTest(year=year):
                 v = _v(self._fed(year, _TITLE))
                 hits = [k for k, x in v.items() if x == _TITLE]
-                self.assertEqual(hits, [
-                    f"topmostSubform[0].Page1[0].f1_{_FED_TITLE[year]}[0]"])
+                self.assertEqual(hits, [_FED_TITLE_PATH[year]])
 
 
 class Ca100STitleTests(_EmitBase):

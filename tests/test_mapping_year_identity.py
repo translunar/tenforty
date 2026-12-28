@@ -17,6 +17,10 @@ class IdenticalYearPayloadTests(unittest.TestCase):
             with self.subTest(form=cls._FORM_NAME):
                 self.assertEqual(cls.get_mapping(2024), cls.get_mapping(2025))
 
+    def test_2025_equals_2026_f1120s_k1(self):
+        self.assertEqual(PdfF1120SK1.get_mapping(2025),
+                         PdfF1120SK1.get_mapping(2026))
+
 
 class RootSwapPayloadTests(unittest.TestCase):
     def test_sch_a_2024_is_root_swapped_2025_with_eleven_overrides(self):

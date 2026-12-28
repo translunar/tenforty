@@ -47,11 +47,19 @@ _K1_BOX16 = {y: ("f1_77", "f1_78") if y <= 2023 else ("f1_80", "f1_81")
 _K1 = "topmostSubform[0].Page1[0].RightCol[0].Lines13-17[0]."
 
 
+def _p3(year, n):
+    return f"{_P3}{n:02d}[0]" if year >= 2026 else f"{_P3}{n}[0]"
+
+
+def _p4(year, n):
+    return f"{_P4}{n:02d}[0]" if year >= 2026 else f"{_P4}{n}[0]"
+
+
 def _cell(year, line):
     if line in _PAGE4:
-        return f"{_P4}{_PAGE4[line]}[0]"
+        return _p4(year, _PAGE4[line])
     n = _LINES[line][0 if year <= 2023 else 1]
-    return None if n is None else f"{_P3}{n}[0]"
+    return None if n is None else _p3(year, n)
 
 
 def _fields(pdf):
@@ -131,7 +139,7 @@ _SUB_CELLS = {"3a": (None, 5), "3b": (None, 6), "5b": (10, 10),
 def _sub_cell(year, line):
     old, new = _SUB_CELLS[line]
     n = None if year <= 2022 and old is None else (old or new)
-    return None if n is None else f"{_P3}{n}[0]"
+    return None if n is None else _p3(year, n)
 
 
 class UnwiredSubCellsTests(_EmitBase):
@@ -152,6 +160,9 @@ class UnwiredSubCellsTests(_EmitBase):
                 if "/T" in a:
                     rects[f"topmostSubform[0].Page3[0].{a['/T']}"] = [
                         float(v) for v in a["/Rect"]]
+            # 2026 moved lines 3a, 3b, 5b, 8b, 8c into the main right-hand column
+            # (caption labels at x ~ 481) instead of the 2021-2025 sub-column (~375).
+            x_lo, x_hi = (470, 495) if year >= 2026 else (360, 396)
             for line in _SUB_CELLS:
                 path = _sub_cell(year, line)
                 if path is None:
@@ -159,7 +170,7 @@ class UnwiredSubCellsTests(_EmitBase):
                 with self.subTest(year=year, line=line):
                     rect = rects[path]
                     self.assertTrue(
-                        [w for x, y, w in words if w == line and 360 < x < 396
+                        [w for x, y, w in words if w == line and x_lo < x < x_hi
                          and abs(y - (rect[1] + 1)) <= 3],
                         f"no printed {line} label on {path}")
 
@@ -180,7 +191,7 @@ class DetailLinesBlankWhenZeroTests(_EmitBase):
                 out = self._emit(year)
                 v = _fields(out / f"f1120s_{year}.pdf")
                 self.assertEqual(
-                    v[f"{_P3}3[0]"], "70000")        # control: line 1 prints
+                    v[_p3(year, 3)], "70000")        # control: line 1 prints
                 for line in list(_LINES) + list(_PAGE4):
                     cell = _cell(year, line)
                     if cell is None:
@@ -188,7 +199,7 @@ class DetailLinesBlankWhenZeroTests(_EmitBase):
                     self.assertIn(v[cell], (None, ""), f"{year} line {line}")
                 # the other detail lines of sections 2-10 are blank too
                 for n in (4, 7, 8, 9, 11, 12, 13, 16, 18):
-                    self.assertIn(v[f"{_P3}{n}[0]"], (None, ""), f"f3_{n}")
+                    self.assertIn(v[_p3(year, n)], (None, ""), f"f3_{n}")
 
     def test_computed_lines_1_and_18_print_even_when_zero(self):
         for year in _ALL:
@@ -199,8 +210,8 @@ class DetailLinesBlankWhenZeroTests(_EmitBase):
                 out = Path(self._tmp.name) / f"zero_obi_{year}"
                 self.orch.run_full_federal_scorp_return(s, out)
                 v = _fields(out / f"f1120s_{year}.pdf")
-                self.assertEqual(v[f"{_P3}3[0]"], "0")      # line 1
-                self.assertEqual(v[f"{_P4}4[0]"], "0")      # line 18
+                self.assertEqual(v[_p3(year, 3)], "0")      # line 1
+                self.assertEqual(v[_p4(year, 4)], "0")      # line 18
 
     def test_old_forms_have_no_12e_cell(self):
         for year in (2021, 2022, 2023):
@@ -213,12 +224,12 @@ class DetailLinesBlankWhenZeroTests(_EmitBase):
 
                 def amt(cell):
                     return int(v[cell] or 0) if cell else 0
-                income = sum(amt(f"{_P3}{n}[0]") for n in (3, 4, 7, 8, 9,
-                                                           11, 12, 13, 16, 18))
+                income = sum(amt(_p3(year, n)) for n in (3, 4, 7, 8, 9,
+                                                         11, 12, 13, 16, 18))
                 deductions = sum(amt(_cell(year, l)) for l in (
                     "11", "12a", "12b", "12c", "12d", "12e", "16f"))
                 self.assertEqual(
-                    int(v[f"{_P4}4[0]"]), income - deductions)
+                    int(v[_p4(year, 4)]), income - deductions)
 
 
 class DistributionsTests(_EmitBase):
@@ -253,7 +264,7 @@ class DistributionsTests(_EmitBase):
             with self.subTest(year=year):
                 a = _fields(self._emit(year) / f"f1120s_{year}.pdf")
                 b = _fields(self._emit(year, 40000.0) / f"f1120s_{year}.pdf")
-                self.assertEqual(a[f"{_P4}4[0]"], b[f"{_P4}4[0]"])
+                self.assertEqual(a[_p4(year, 4)], b[_p4(year, 4)])
 
     def test_zero_distributions_leave_k1_box_16_blank(self):
         for year in _ALL:

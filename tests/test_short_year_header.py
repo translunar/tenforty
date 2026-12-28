@@ -49,6 +49,9 @@ def _blank(x):
 
 
 def _fed_cells(year):
+    if year >= 2026:
+        return [f"topmostSubform[0].Page1[0].Name_ReadOrder[0].f1_0{n}[0]"
+                for n in (1, 2, 3)]
     grp = "Date_Name_ReadOrder[0]" if year == 2025 else \
         "CalendarYear-TypePrint_ReadOrder[0]"
     return [f"topmostSubform[0].Page1[0].{grp}.f1_{n}[0]" for n in (1, 2, 3)]

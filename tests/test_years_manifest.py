@@ -109,7 +109,7 @@ class YearManifestTests(unittest.TestCase):
 class ScorpTiersTests(unittest.TestCase):
     def test_scorp_federal_years_declared(self):
         self.assertEqual(year_manifest.SCORP_FEDERAL_YEARS,
-                         (2021, 2022, 2023, 2024, 2025))
+                         (2021, 2022, 2023, 2024, 2025, 2026))
 
     def test_ca_scorp_years_declared(self):
         self.assertEqual(year_manifest.CA_SCORP_YEARS,

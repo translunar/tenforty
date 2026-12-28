@@ -45,7 +45,7 @@ def _blank(v):
 
 def _fed_cells(year):
     """line label -> field path for 1120-S page 1 income/deduction lines."""
-    n0 = 17 if year == 2025 else 13
+    n0 = 17 if year >= 2025 else 13
     names = ["1a", "1b", "1c", "2", "3", "4", "5", "6",
              "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"]
     out = {name: f"{_P1}{n0 + i}[0]" for i, name in enumerate(names)}

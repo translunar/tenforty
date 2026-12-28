@@ -8,6 +8,7 @@ import pypdf
 import yaml
 
 from tenforty import attestations as _attestations
+from tenforty import years as _years
 from tenforty.attestations import validate_load_time
 from tenforty.ca_divergences import (
     materialize_user_divergence,
@@ -1799,7 +1800,9 @@ def validate_head_of_household(cfg: TaxReturnConfig) -> None:
     _refuse_hoh_contradictions(cfg)
 
 
-def _validate_scenario_config(cfg: TaxReturnConfig) -> None:
+def _validate_scenario_config(
+    cfg: TaxReturnConfig, *, has_scorp_return: bool = False,
+) -> None:
     """Enforce the load-time attestations via
     tenforty.attestations._ATTESTATIONS. Conditional fields (MFS / prior-year
     recovery) are validated separately because they depend on other config
@@ -1885,32 +1888,39 @@ def _validate_scenario_config(cfg: TaxReturnConfig) -> None:
             "silently corrected to 0 — it is refused instead."
         )
 
-    params = load_federal_params(cfg.year)
-    if cfg.charitable_cash_nonitemizer and params.nonitemizer_charitable_cap is None:
-        raise ValueError(
-            "Scenario config field `charitable_cash_nonitemizer` is a 2021-only "
-            "provision (the CARES/CAA above-the-line charitable deduction for "
-            f"non-itemizers); it must be 0 for tax year {cfg.year}."
-        )
+    scorp_only_year = (
+        has_scorp_return
+        and cfg.year in _years.SCORP_FEDERAL_YEARS
+        and cfg.year not in _years.FEDERAL_YEARS
+        and cfg.year not in _years.FEDERAL_COMPUTE_ONLY_YEARS
+    )
+    if cfg.charitable_cash_nonitemizer or not scorp_only_year:
+        params = load_federal_params(cfg.year)
+        if cfg.charitable_cash_nonitemizer and params.nonitemizer_charitable_cap is None:
+            raise ValueError(
+                "Scenario config field `charitable_cash_nonitemizer` is a 2021-only "
+                "provision (the CARES/CAA above-the-line charitable deduction for "
+                f"non-itemizers); it must be 0 for tax year {cfg.year}."
+            )
 
-    if cfg.charitable_cash_nonitemizer and cfg.filing_status is not FilingStatus.SINGLE:
-        raise ValueError(
-            "Scenario config field `charitable_cash_nonitemizer` (2021 line 12b) "
-            "is certified in tenforty for SINGLE filers only. Non-single 12b "
-            "exists in the IRS workbook but is NOT certified in tenforty (no "
-            f"attested per-status cap), so filing_status={cfg.filing_status.value} "
-            "with a nonzero amount is refused as an out-of-scope condition."
-        )
+        if cfg.charitable_cash_nonitemizer and cfg.filing_status is not FilingStatus.SINGLE:
+            raise ValueError(
+                "Scenario config field `charitable_cash_nonitemizer` (2021 line 12b) "
+                "is certified in tenforty for SINGLE filers only. Non-single 12b "
+                "exists in the IRS workbook but is NOT certified in tenforty (no "
+                f"attested per-status cap), so filing_status={cfg.filing_status.value} "
+                "with a nonzero amount is refused as an out-of-scope condition."
+            )
 
-    cap = params.nonitemizer_charitable_cap
-    if cfg.charitable_cash_nonitemizer and cap is not None \
-            and cfg.charitable_cash_nonitemizer > cap:
-        raise ValueError(
-            f"Scenario config field `charitable_cash_nonitemizer` "
-            f"({cfg.charitable_cash_nonitemizer}) exceeds the 2021 single-filer "
-            f"non-itemizer cap of ${cap}. The amount is carried verbatim or "
-            f"refused, never silently capped."
-        )
+        cap = params.nonitemizer_charitable_cap
+        if cfg.charitable_cash_nonitemizer and cap is not None \
+                and cfg.charitable_cash_nonitemizer > cap:
+            raise ValueError(
+                f"Scenario config field `charitable_cash_nonitemizer` "
+                f"({cfg.charitable_cash_nonitemizer}) exceeds the 2021 single-filer "
+                f"non-itemizer cap of ${cap}. The amount is carried verbatim or "
+                f"refused, never silently capped."
+            )
 
     validate_birthdate(cfg)
     validate_spouse_birthdate(cfg)
@@ -1990,7 +2000,8 @@ def load_scenario(path: Path) -> Scenario:
         config = dataclasses.replace(
             config, head_of_household=load_head_of_household(
                 hoh_raw, config.year))
-    _validate_scenario_config(config)
+    _validate_scenario_config(
+        config, has_scorp_return=data.get("s_corp_return") is not None)
 
     form_data: dict[str, list] = {}
     for yaml_key, (model_cls, field_name) in _FORM_REGISTRY.items():

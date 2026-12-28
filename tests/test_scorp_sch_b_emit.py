@@ -88,10 +88,15 @@ _Q8_CELL = "topmostSubform[0].Page2[0].f2_48[0]"
 _ROW_Y_PAGE2 = {"c2_2": 661, "c2_3": 613, "c2_4": 493, "c2_5": 397,
                 "c2_6": 349, "c2_7": 289, "c2_9": 181, "c2_10": 169,
                 "c2_11": 97}
+_ROW_Y_PAGE2_2026 = {"c2_2": 662, "c2_3": 626, "c2_4": 506, "c2_5": 404,
+                     "c2_6": 356, "c2_7": 296, "c2_9": 170, "c2_10": 158,
+                     "c2_11": 86}
 _ROW_Y_PAGE3_2021_2024 = {"c3_1": 709, "c3_2": 685, "c3_3": 673,
                           "c3_4": 661, "c3_5": 649, "c3_6": 613}
 _ROW_Y_PAGE3_2025 = {"c3_1": 697, "c3_2": 673, "c3_3": 661,
                      "c3_4": 649, "c3_5": 637, "c3_6": 601}
+_ROW_Y_PAGE3_2026 = {"c3_1": 698, "c3_2": 674, "c3_3": 662,
+                     "c3_4": 650, "c3_5": 638, "c3_6": 602}
 
 
 def _group(field, year):
@@ -154,15 +159,21 @@ class CellGeometryTests(unittest.TestCase):
                 fields = PdfReader(
                     str(Path("pdfs/federal") / str(year) / "f1120s.pdf")
                 ).get_fields() or {}
-                page3 = _ROW_Y_PAGE3_2025 if year == 2025 else _ROW_Y_PAGE3_2021_2024
+                page2 = _ROW_Y_PAGE2_2026 if year >= 2026 else _ROW_Y_PAGE2
+                page3 = (
+                    _ROW_Y_PAGE3_2026 if year >= 2026
+                    else (_ROW_Y_PAGE3_2025 if year == 2025
+                          else _ROW_Y_PAGE3_2021_2024)
+                )
+                sides = ((0, 540), (1, 561)) if year >= 2026 else ((0, 539), (1, 560))
                 for field in _applicable(year):
                     line, page, padded, plain = _PAIRS[field]
                     group = padded if year <= 2022 else plain
-                    for side, x0 in ((0, 539), (1, 560)):
+                    for side, x0 in sides:
                         path = _path(page, group, side)
                         self.assertIn(path, fields, f"{year} line {line}")
-                    expect_y = (_ROW_Y_PAGE2 if page == 2 else page3)[plain]
-                    for side, x0 in ((0, 539), (1, 560)):
+                    expect_y = (page2 if page == 2 else page3)[plain]
+                    for side, x0 in sides:
                         pg, rect = widget_rect(
                             Path("pdfs/federal") / str(year) / "f1120s.pdf",
                             _path(page, group, side))

@@ -166,7 +166,7 @@ CALIFORNIA_FORMS: tuple[str, ...] = ("f540", "sch_ca", "sch_d_540", "ftb3532")
 # S-corporation form family. Decoupled from FEDERAL_YEARS: the S-corp
 # return has its own year support (backfill reaches 2021 without touching
 # the individual-return tiers). See docs/specs/2026-07-12-s-corp-packet-design.md §4-5.
-SCORP_FEDERAL_YEARS: tuple[int, ...] = (2021, 2022, 2023, 2024, 2025)
+SCORP_FEDERAL_YEARS: tuple[int, ...] = (2021, 2022, 2023, 2024, 2025, 2026)
 SCORP_FORMS: tuple[str, ...] = ("f1120s", "f1120s_k1")
 
 # California S-corp family: Form 100S compute and emit (emit has landed —
