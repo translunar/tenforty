@@ -29,6 +29,7 @@ from decimal import Decimal
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
+from tenforty.forms.f8825 import total_rental_gross_income
 from tenforty.models import (
     FORM_3115_ASSET_ACCOUNTS, PERSONAL_PROPERTY_CLASSES,
     REAL_PROPERTY_CLASSES, SUPPORTED_RECOVERY_CLASSES, EntityType,
@@ -144,9 +145,28 @@ def _has_scorp_large_balance_sheet(s: Scenario) -> bool:
     if s.s_corp_return is None:
         return False
     r = s.s_corp_return
+    # Per IRS Form 1120-S Schedule B line 11 instructions, "total receipts"
+    # includes Page 1 line 1a gross receipts, positive Page 1 lines 4 and 5
+    # (Form 4797 gain and other income), plus Form 8825 line 20a gross rental
+    # real estate income and positive lines 21/22a.
+    rental_gross = float(total_rental_gross_income(r))
+    rental_other_pos = (
+        0.0 if r.rental_real_estate is None
+        else (
+            max(r.rental_real_estate.net_gain_loss_4797, 0.0)
+            + max(r.rental_real_estate.passthrough_net_rental, 0.0)
+        )
+    )
+    total_receipts = (
+        r.income.gross_receipts
+        + max(r.income.net_gain_loss_4797, 0.0)
+        + max(r.income.other_income, 0.0)
+        + rental_gross
+        + rental_other_pos
+    )
     return (
         r.total_assets >= 250_000.0
-        or r.income.gross_receipts >= 250_000.0
+        or total_receipts >= 250_000.0
     )
 
 
@@ -474,21 +494,21 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
             "Scenario config field `acknowledges_no_1120s_schedule_l_needed` "
             "is required and must be either true or false. Schedule L "
             "(balance sheet) is not implemented in tenforty v1; per Form "
-            "1120-S Schedule B Q10 it is optional only when both total "
-            "receipts and total assets are under $250,000. Compute will "
-            "raise NotImplementedError if either "
-            "`s_corp_return.income.gross_receipts >= 250_000` or "
+            "1120-S Schedule B line 11 it is optional only when both total "
+            "receipts (including gross receipts, other income, and Form 8825 "
+            "gross rents) and total assets are under $250,000. Compute will "
+            "raise NotImplementedError if total receipts >= 250,000 or "
             "`s_corp_return.total_assets >= 250_000` and this attestation "
             "is False."
         ),
         compute_error=(
-            "`s_corp_return.income.gross_receipts` or "
-            "`s_corp_return.total_assets` reached $250,000, triggering the "
-            "Schedule L (balance sheet) requirement. Schedule L is required "
-            "per Form 1120-S Schedule B Q10 when total receipts and total "
-            "assets meet this threshold. Schedule L is not implemented in "
-            "tenforty v1; this return cannot be completed automatically. "
-            "Reduce the scenario below the threshold."
+            "Total receipts (Page 1 gross receipts/other income plus Form 8825 "
+            "gross rents) or `s_corp_return.total_assets` reached $250,000, "
+            "triggering the Schedule L (balance sheet) requirement. Schedule L "
+            "is required per Form 1120-S Schedule B line 11 when total "
+            "receipts or total assets meet this threshold. Schedule L is not "
+            "implemented in tenforty v1; this return cannot be completed "
+            "automatically. Reduce the scenario below the threshold."
         ),
     ),
     Attestation(
@@ -498,21 +518,20 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
             "Scenario config field `acknowledges_no_1120s_schedule_m_needed` "
             "is required and must be either true or false. Schedule M-1 "
             "(book/tax reconciliation) and Schedule M-2 (AAA) are not "
-            "implemented in tenforty v1; per Form 1120-S Schedule B Q10 "
-            "they are optional only when both total receipts and total "
-            "assets are under $250,000. Compute will raise "
-            "NotImplementedError if either "
-            "`s_corp_return.income.gross_receipts >= 250_000` or "
-            "`s_corp_return.total_assets >= 250_000` and this attestation "
-            "is False."
+            "implemented in tenforty v1; per Form 1120-S Schedule B line 11 "
+            "Schedule M-1 is optional only when both total receipts "
+            "(including Form 8825 gross rents) and total assets are under "
+            "$250,000. Compute will raise NotImplementedError if total "
+            "receipts >= 250,000 or `s_corp_return.total_assets >= 250_000` "
+            "and this attestation is False."
         ),
         compute_error=(
-            "`s_corp_return.income.gross_receipts` or "
-            "`s_corp_return.total_assets` reached $250,000, triggering the "
-            "Schedule M-1 and M-2 requirement. Schedule M-1 (book/tax "
-            "reconciliation) and Schedule M-2 (AAA) are required per Form "
-            "1120-S Schedule B Q10 when total receipts and total assets "
-            "meet this threshold. Neither is implemented in tenforty v1; "
+            "Total receipts (Page 1 gross receipts/other income plus Form 8825 "
+            "gross rents) or `s_corp_return.total_assets` reached $250,000, "
+            "triggering the Schedule M-1 and M-2 requirement. Schedule M-1 "
+            "(book/tax reconciliation) is required per Form 1120-S Schedule B "
+            "line 11 when total receipts or total assets meet this threshold. "
+            "Neither Schedule M-1 nor M-2 is implemented in tenforty v1; "
             "this return cannot be completed automatically. Reduce the "
             "scenario below the threshold."
         ),

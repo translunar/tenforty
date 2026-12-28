@@ -41,6 +41,19 @@ ALLOWED_STRING_CONSTANTS: dict[tuple[str, str], str] = {
         "negative-amount refusal at load: a sign check, not an amount read",
     ("scenario.py", "_load_deductions"):
         "s_corp_return.deductions YAML key (Form 1120-S line 14)",
+    ("scenario.py", "_FORM_8825_NONNEG_EXPENSE_KEYS"):
+        "Form 8825 negative-amount refusal at load: sign check, not an amount read",
+    ("scenario.py", "_KNOWN_FORM_8825_PROPERTY_KEYS"):
+        "Form 8825 property YAML key schema allowlist",
+    ("forms/f8825.py", "_EXPENSE_ATTRS"):
+        "Form 8825 line 14 -- corporate rental real estate property stated "
+        "depreciation, deliberately outside 1040 asset integration",
+    ("mappings/pdf_f8825.py", "_P1_AMOUNT_ROWS"):
+        "PDF key suffix table: names Form 8825 page 1 line 14 widgets, reads no amount",
+    ("mappings/pdf_f8825.py", "_P2_AMOUNT_ROWS"):
+        "PDF key suffix table: names Form 8825 page 2 line 14 widgets, reads no amount",
+    ("mappings/pdf_f8825.py", "_BLANK_WHEN_ZERO_SUFFIXES"):
+        "PDF blank-when-zero key suffix table: names line 14 widgets, reads no amount",
     ("mappings/pdf_sch_e.py", "_COLUMN_CELLS"):
         "PDF key suffix table: names line 18's widget per column, reads no "
         "amount",

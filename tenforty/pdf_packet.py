@@ -111,6 +111,7 @@ FEDERAL_CORPORATE = Packet(
     filename_template="f1120s_{year}_complete.pdf",
     members=(
         PacketMember("1120s"),
+        PacketMember("f8825"),
         PacketMember("1120s_k1", family=True),
         PacketMember("1120s_k1_qbi_stmt", family=True),
         PacketMember("1120s_other_deductions_stmt"),
@@ -142,6 +143,7 @@ CALIFORNIA_CORPORATE = Packet(
     filename_template="f100s_{year}_complete.pdf",
     members=(
         PacketMember("f100s"),
+        PacketMember("f100s_f8825"),
         PacketMember("f100s_k1", family=True),
         PacketMember("f100s_other_deductions_stmt"),
     ),

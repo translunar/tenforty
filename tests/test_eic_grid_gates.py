@@ -233,6 +233,10 @@ UNREACHABLE_ITEMS: dict[str, tuple[str, dict[str, str]]] = {
         "SCorpIncome.net_gain_loss_4797":
             "the S corporation's own Form 1120-S income line; it reaches "
             "the individual only inside K-1 ordinary income",
+        "Form8825Data.net_gain_loss_4797":
+            "the S corporation's Form 8825 line 21 (net gain/loss from "
+            "Form 4797); nonzero values refuse and combined 1120-S+rental "
+            "1040 bridging is refused, so it cannot reach an individual EIC",
         "ScheduleK1.section_1231_gain":
             "the individual's only Form 4797 path; any K-1 on an "
             "EIC-possible return refuses (worksheet_1_k1)",

@@ -57,16 +57,23 @@ _LINE_H_SUFFIX: dict[str, str] = {
     "k1_corp_total_shares_beginning": "1029",
     "k1_corp_total_shares_end":       "1030",
 }
-# Line 1 (Ordinary business income) income columns — differ by revision.
+# Line 1 (Ordinary business income) and Line 2 (Net rental real estate) columns
+# — differ by revision (verified by widget Rects across 2021-2025).
 _LINE1_BARE: dict[str, str] = {          # 2021-2023
     "k1_federal_ordinary_income":   "1029",  # Line 1 col (b) federal amount
     "k1_ca_ordinary_income_total":  "1031",  # Line 1 col (d) CA total
     "k1_ca_ordinary_income_source": "1032",  # Line 1 col (e) CA source
+    "k1_federal_net_rental":        "1033",  # Line 2 col (b) federal amount
+    "k1_ca_net_rental_total":       "1035",  # Line 2 col (d) CA total
+    "k1_ca_net_rental_source":      "1036",  # Line 2 col (e) CA source
 }
 _LINE1_PREFIXED: dict[str, str] = {      # 2024-2025 (numbers moved)
     "k1_federal_ordinary_income":   "1030 A",  # Line 1 col (b) federal amount (space+A!)
     "k1_ca_ordinary_income_total":  "1032",    # Line 1 col (d) CA total
     "k1_ca_ordinary_income_source": "1033",    # Line 1 col (e) CA source
+    "k1_federal_net_rental":        "1034",    # Line 2 col (b) federal amount
+    "k1_ca_net_rental_total":       "1036",    # Line 2 col (d) CA total
+    "k1_ca_net_rental_source":      "1037",    # Line 2 col (e) CA source
 }
 
 

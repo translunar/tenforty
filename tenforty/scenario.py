@@ -18,6 +18,7 @@ from tenforty.params.federal import load as load_federal_params
 from tenforty.filing.statement_other_deductions import (
     other_deductions_footing_problem,
 )
+from tenforty.forms.f8825 import validate_form_8825
 from tenforty.models import (
     OtherDeductionComponent,
     validate_sche_1099_answers,
@@ -49,6 +50,8 @@ from tenforty.models import (
     Form1099DIV,
     Form1099G,
     Form1099INT,
+    Form8825Data,
+    Form8825Property,
     ItemizedDeductions,
     RentalProperty,
     SCorp199AInfo,
@@ -645,13 +648,151 @@ def _load_scorp_ca(data: dict | None) -> SCorpCAInputs | None:
 _KNOWN_SCORP_KEYS: frozenset[str] = frozenset({
     "name", "ein", "address", "date_incorporated", "s_election_effective_date",
     "total_assets", "income", "deductions", "schedule_b_answers", "shareholders",
-    "scope_outs", "payments", "section_199a", "ca", "amended_return", "irs_center",
+    "scope_outs", "payments", "section_199a", "rental_real_estate", "ca",
+    "amended_return", "irs_center",
     "total_shares_beginning", "total_shares_end",
     "distributions_to_shareholders", "officer_title",
     "discuss_with_preparer",
     "tax_year_beginning", "tax_year_ending", "electing_s_this_year", "final_return", "name_change", "address_change",
     "s_election_terminated",
 })
+
+_KNOWN_FORM_8825_KEYS: frozenset[str] = frozenset({
+    "properties", "net_gain_loss_4797", "passthrough_net_rental",
+    "single_rental_activity", "all_properties_in_california",
+})
+
+_KNOWN_FORM_8825_PROPERTY_KEYS: frozenset[str] = frozenset({
+    "address", "property_type", "fair_rental_days", "personal_use_days",
+    "other_info_code", "gross_rents", "other_income", "advertising",
+    "auto_and_travel", "cleaning_and_maintenance", "commissions", "insurance",
+    "interest", "legal_and_professional", "taxes", "repairs", "utilities",
+    "wages_and_salaries", "depreciation", "other_expenses",
+})
+
+_FORM_8825_NONNEG_EXPENSE_KEYS: tuple[str, ...] = (
+    "advertising", "auto_and_travel", "cleaning_and_maintenance",
+    "commissions", "insurance", "interest", "legal_and_professional",
+    "taxes", "repairs", "utilities", "wages_and_salaries",
+    "depreciation", "other_expenses",
+)
+
+
+def _load_form_8825_property(row, idx: int) -> Form8825Property:
+    where = f"s_corp_return.rental_real_estate.properties[{idx}]"
+    if not isinstance(row, dict):
+        raise ValueError(f"{where} must be a mapping; got {row!r}")
+    unknown = set(row) - _KNOWN_FORM_8825_PROPERTY_KEYS
+    if unknown:
+        raise ValueError(
+            f"Unknown key(s) in {where}: {sorted(unknown)}. "
+            f"Known keys: {sorted(_KNOWN_FORM_8825_PROPERTY_KEYS)}")
+    for req in ("address", "property_type"):
+        if req not in row:
+            raise ValueError(f"{where} is missing required key '{req}'")
+    address = row["address"]
+    if not isinstance(address, str) or not address.strip():
+        raise ValueError(f"{where}.address must be a non-blank string")
+    prop_type = row["property_type"]
+    if isinstance(prop_type, bool) or not isinstance(prop_type, int) or not (1 <= prop_type <= 8):
+        raise ValueError(
+            f"{where}.property_type must be an integer 1-8; got {prop_type!r}")
+    other_code = row.get("other_info_code")
+    if other_code is not None:
+        if not isinstance(other_code, str) or not other_code.strip():
+            raise ValueError(
+                f"{where}.other_info_code must be a single letter or null; "
+                f"got {other_code!r}")
+        other_code = other_code.strip().upper()
+    days: dict[str, int] = {}
+    for day_key in ("fair_rental_days", "personal_use_days"):
+        val = row.get(day_key, 0)
+        if isinstance(val, bool) or not isinstance(val, int) or not (0 <= val <= 366):
+            raise ValueError(
+                f"{where}.{day_key} must be an integer 0-366; got {val!r}")
+        days[day_key] = val
+    amounts: dict[str, float] = {}
+    for inc_key in ("gross_rents", "other_income"):
+        val = row.get(inc_key, 0.0)
+        if (isinstance(val, bool)
+                or not isinstance(val, (int, float))
+                or not math.isfinite(val)):
+            raise ValueError(
+                f"{where}.{inc_key} must be a finite number; got {val!r}")
+        amounts[inc_key] = float(val)
+    for exp_key in _FORM_8825_NONNEG_EXPENSE_KEYS:
+        val = row.get(exp_key, 0.0)
+        if (isinstance(val, bool)
+                or not isinstance(val, (int, float))
+                or not math.isfinite(val)
+                or val < 0):
+            raise ValueError(
+                f"{where}.{exp_key} must be a finite non-negative number; "
+                f"got {val!r}")
+        amounts[exp_key] = float(val)
+    return Form8825Property(
+        address=address.strip(),
+        property_type=prop_type,
+        other_info_code=other_code,
+        **days,
+        **amounts,
+    )
+
+
+def _load_rental_real_estate(data: dict | None) -> Form8825Data | None:
+    """Parse optional ``s_corp_return.rental_real_estate`` (Form 8825) fail-closed."""
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise ValueError(
+            "s_corp_return.rental_real_estate must be a mapping or null; "
+            f"got {data!r}")
+    unknown = set(data) - _KNOWN_FORM_8825_KEYS
+    if unknown:
+        raise ValueError(
+            f"Unknown key(s) in s_corp_return.rental_real_estate: "
+            f"{sorted(unknown)}. Known keys: {sorted(_KNOWN_FORM_8825_KEYS)}")
+    raw_props = data.get("properties")
+    if not isinstance(raw_props, list) or not raw_props:
+        raise ValueError(
+            "s_corp_return.rental_real_estate.properties must be a non-empty "
+            "list of rental properties")
+    if len(raw_props) > 8:
+        raise NotImplementedError(
+            "Form 8825 has 8 property columns (A-H) and continuation sheets "
+            f"are not supported; got {len(raw_props)} properties.")
+    props = [_load_form_8825_property(row, i) for i, row in enumerate(raw_props)]
+    g4797 = data.get("net_gain_loss_4797", 0.0)
+    if (isinstance(g4797, bool)
+            or not isinstance(g4797, (int, float))
+            or not math.isfinite(g4797)):
+        raise ValueError(
+            "s_corp_return.rental_real_estate.net_gain_loss_4797 must be a "
+            f"finite number; got {g4797!r}")
+    pt = data.get("passthrough_net_rental", 0.0)
+    if (isinstance(pt, bool)
+            or not isinstance(pt, (int, float))
+            or not math.isfinite(pt)):
+        raise ValueError(
+            "s_corp_return.rental_real_estate.passthrough_net_rental must be "
+            f"a finite number; got {pt!r}")
+    single_activity = data.get("single_rental_activity", False)
+    if not isinstance(single_activity, bool):
+        raise ValueError(
+            "s_corp_return.rental_real_estate.single_rental_activity must be "
+            f"true or false; got {single_activity!r}")
+    all_ca = data.get("all_properties_in_california", False)
+    if not isinstance(all_ca, bool):
+        raise ValueError(
+            "s_corp_return.rental_real_estate.all_properties_in_california "
+            f"must be true or false; got {all_ca!r}")
+    return Form8825Data(
+        properties=props,
+        net_gain_loss_4797=float(g4797),
+        passthrough_net_rental=float(pt),
+        single_rental_activity=single_activity,
+        all_properties_in_california=all_ca,
+    )
 
 _KNOWN_SCORP_199A_KEYS: frozenset[str] = frozenset({
     "qbi_override", "w2_wages", "ubia",
@@ -879,6 +1020,8 @@ def _load_s_corp_return(data: dict | None) -> SCorpReturn | None:
         scope_outs=_load_scope_outs(data.get("scope_outs", {})),
         payments=_load_payments(data.get("payments", {})),
         section_199a=_load_section_199a(data.get("section_199a")),
+        rental_real_estate=_load_rental_real_estate(
+            data.get("rental_real_estate")),
         ca=_load_scorp_ca(data.get("ca")),
         amended_return=bool(data.get("amended_return", False)),
         irs_center=_load_optional_text(data.get("irs_center"), "irs_center"),
@@ -2016,6 +2159,8 @@ def load_scenario(path: Path) -> Scenario:
     s_corp_return = _load_s_corp_return(data.get("s_corp_return"))
     if s_corp_return is not None:
         validate_tax_year_dates(s_corp_return, config.year)
+        if s_corp_return.rental_real_estate is not None:
+            validate_form_8825(s_corp_return.rental_real_estate, config.year)
     ca540 = _load_ca540(data.get("ca540"), config.year)
     itemized_raw = data.get("itemized_deductions")
     itemized_deductions = (

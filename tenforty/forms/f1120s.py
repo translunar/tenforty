@@ -21,6 +21,7 @@ library function in addition to its primary use through the orchestrator.
 from tenforty.attestations import (
     _has_scorp_large_balance_sheet, enforce_compute_time, validate_load_time,
 )
+from tenforty.forms import f8825 as form_f8825
 from tenforty.models import (
     AccountingMethod, K1Allocation, K1AllocationEntity,
     K1AllocationShareholder, Scenario, SCorpReturn,
@@ -395,9 +396,9 @@ def check_schedule_b_for_emit(scenario: Scenario) -> None:
             and _has_scorp_large_balance_sheet(scenario)):
         problems.append(
             "`receipts_and_assets_under_250k` (line 11) is stated true, but "
-            "s_corp_return.income.gross_receipts or total_assets is $250,000 "
-            "or more — the answer cannot be Yes; fix the answer or the "
-            "figures")
+            "total receipts (including Form 8825 gross rental income) or "
+            "total_assets is $250,000 or more — the answer cannot be Yes; "
+            "fix the answer or the figures")
     if missing or problems:
         parts = []
         if missing:
@@ -451,18 +452,27 @@ def _schedule_k_line_18(sch_k: dict) -> int:
     )
 
 
-def _compute_schedule_k(deductions: dict, r: SCorpReturn | None = None) -> dict:
+def _compute_schedule_k(
+    deductions: dict,
+    r: SCorpReturn | None = None,
+    f8825_results: dict | None = None,
+) -> dict:
     """Form 1120-S Schedule K entity-level totals.
 
-    In v1 only line 1 (OBI) has compute logic; the remaining lines emit
-    zero so the Sch K section is complete on the fill output (the keys
-    are required by the PDF mapping but their values await later sub-plans).
-    Line 18 is the real combine of the lines above (`_schedule_k_line_18`).
+    Computes line 1 (OBI), line 2 (net rental real estate from Form 8825,
+    0 when no rental_real_estate is supplied), line 16d (distributions), and
+    line 18 (real combine via `_schedule_k_line_18`). Remaining Schedule K
+    lines emit zero placeholders so the PDF mapping stays complete.
     """
+    net_rental = (
+        0 if not f8825_results
+        else f8825_results["f8825_net_rental_real_estate"]
+    )
     sch_k = {
         "f1120s_sch_k_ordinary_business_income":
             deductions["f1120s_ordinary_business_income"],
         **_SCH_K_V1_ZERO_PLACEHOLDERS,
+        "f1120s_sch_k_net_rental_real_estate": net_rental,
         # Line 16d: cash distributions (a real input; not part of line 18).
         "f1120s_sch_k_distributions": irs_round(
             0.0 if r is None else r.distributions_to_shareholders),
@@ -477,12 +487,32 @@ def _compute_schedule_k1_allocations(
 ) -> list[K1Allocation]:
     """Per-shareholder K-1 allocation (pro-rata by ownership %).
 
-    v1 supports Sch K line 1 (OBI) on Sch K-1 box 1, plus box 17 code V
-    (§199A QBI, W-2 wages, UBIA) sourced from `SCorpReturn.section_199a`;
-    other separately-stated items have no v1 compute logic.
+    Allocates Sch K line 1 (OBI) to box 1, Sch K line 2 (Form 8825 net rental
+    real estate) to box 2, Sch K line 16d (distributions) to box 16 code D,
+    and box 17 code V (§199A QBI, W-2 wages, UBIA) sourced from
+    `SCorpReturn.section_199a`.
     """
     sch_k_line_1 = schedule_k["f1120s_sch_k_ordinary_business_income"]
+    sch_k_line_2 = schedule_k["f1120s_sch_k_net_rental_real_estate"]
     info = r.section_199a
+    if r.rental_real_estate is not None:
+        if info is None or info.qbi_override is None:
+            raise NotImplementedError(
+                "s_corp_return.rental_real_estate is present without an "
+                "explicit s_corp_return.section_199a.qbi_override. Whether "
+                "rental real estate qualifies as a section 199A trade or "
+                "business (IRC §162 or Rev. Proc. 2019-38 safe harbor) "
+                "cannot be inferred automatically; state section_199a with "
+                "explicit qbi_override, w2_wages, and ubia."
+            )
+        if sch_k_line_1 != 0 and sch_k_line_2 != 0:
+            raise NotImplementedError(
+                "s_corp_return has both nonzero ordinary business income "
+                "(Schedule K line 1) and nonzero rental real estate income "
+                "(Schedule K line 2). Statement A currently supports a "
+                "single trade or business and cannot separate distinct "
+                "operating and rental section 199A activities."
+            )
     entity_qbi = (
         sch_k_line_1 if (info is None or info.qbi_override is None)
         else irs_round(info.qbi_override)
@@ -514,6 +544,7 @@ def _compute_schedule_k1_allocations(
             ),
             ownership_percentage=sh.ownership_percentage,
             box_1_ordinary_business_income=sch_k_line_1 * share,
+            box_2_net_rental_real_estate=sch_k_line_2 * share,
             box_17v_qbi=irs_round(entity_qbi * share),
             box_17v_w2_wages=irs_round(entity_w2 * share),
             box_17v_ubia=irs_round(entity_ubia * share),
@@ -530,10 +561,20 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     enforce_compute_time(scenario)
 
     r = scenario.s_corp_return
+    if (r.rental_real_estate is not None
+            and r.scope_outs.net_passive_income_tax != 0):
+        raise NotImplementedError(
+            "s_corp_return has both rental_real_estate and nonzero "
+            "scope_outs.net_passive_income_tax (IRC §1375 / line 23a). "
+            "IRS Form 1120-S line 23a instructions require proportionate "
+            "reduction of pass-through passive investment income items and "
+            "an attached computation, which tenforty does not model."
+        )
     income = _compute_income(r)
     deductions = _compute_deductions(r, income)
     total_tax = _compute_total_tax(r)
-    schedule_k = _compute_schedule_k(deductions, r)
+    f8825_results = form_f8825.compute(r, scenario.config.year)
+    schedule_k = _compute_schedule_k(deductions, r, f8825_results)
     return {
         **income,
         **deductions,
@@ -541,6 +582,7 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
         **_compute_payments_and_balance(r, total_tax),
         **_compute_schedule_b(r),
         **schedule_k,
+        **f8825_results,
         "f1120s_sch_k1_allocations":
             _compute_schedule_k1_allocations(r, schedule_k),
     }

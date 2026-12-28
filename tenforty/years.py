@@ -203,13 +203,17 @@ AMENDMENT_TEMPLATE_REVISIONS: dict[str, str] = {
 }
 
 
-# Revision-keyed forms OUTSIDE the amendment tier. Like f1040x, each is filed
-# on its current printed revision whatever the tax year, so it owes one pack
-# (template + probe + mapping) against that revision, not one per year. Packs
-# live at pdfs/federal/revision_keyed/<form>.pdf; the mapping resolves
+# Revision-keyed forms OUTSIDE the amendment tier. Packs live at
+# pdfs/federal/revision_keyed/<form>.pdf; the mapping resolves
 # get_mapping(revision). The tag matches r"^rev-".
+# Note: Form 8825 (Rev. December 2025) applies to tax years beginning in
+# 2025+ per IRS instructions (2018-2024 require Rev. November 2018, which is
+# not bundled; earlier years refuse via FORM_8825_MIN_YEAR).
+FORM_8825_MIN_YEAR: int = 2025
+
 REVISION_KEYED_FORM_REVISIONS: dict[str, str] = {
     "f3115": "rev-2022-12",  # Form 3115 (Rev. December 2022)
+    "f8825": "rev-2025-12",  # Form 8825 (Rev. December 2025; TY2025+)
 }
 
 
