@@ -2620,12 +2620,64 @@ _DIRECT_DEPOSIT_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Tax-exempt interest: entered on the 1099s only ------------------------
+
+def _form_1095a_tax_exempt_interest(s: Scenario) -> list:
+    block = s.form_1095a
+    # `== 0`, not truthiness: a None or text amount on a scenario built in
+    # code refuses too.
+    if block is None or block.tax_exempt_interest == 0:
+        return []
+    return [block.tax_exempt_interest]
+
+
+def _invalid_tax_exempt_interest(s: Scenario) -> list[str]:
+    found = []
+    for section, forms, field in (
+            ("form1099_int", s.form1099_int, "tax_exempt_interest"),
+            ("form1099_div", s.form1099_div, "exempt_interest_dividends")):
+        for i, form in enumerate(forms):
+            amount = getattr(form, field)
+            if (isinstance(amount, bool)
+                    or not isinstance(amount, (int, float))
+                    or not math.isfinite(amount) or amount < 0):
+                found.append(f"{section}[{i}] ({form.payer!r}) has "
+                             f"`{field}` {amount!r}")
+    return found
+
+
+_TAX_EXEMPT_INTEREST_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="form_1095a_tax_exempt_interest",
+        stage="load",
+        offenders=_form_1095a_tax_exempt_interest,
+        message=lambda o: (
+            f"form_1095a.tax_exempt_interest is {_join(o)}, but tax-exempt "
+            "interest is no longer entered there: the earned income credit "
+            "and California checks never saw it. Enter it on the form that "
+            "reported it -- `tax_exempt_interest` on the 1099-INT, or "
+            "`exempt_interest_dividends` on the 1099-DIV -- and remove it "
+            "from form_1095a. The premium tax credit counts it from there."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="invalid_tax_exempt_interest",
+        stage="load",
+        offenders=_invalid_tax_exempt_interest,
+        message=lambda o: (
+            f"{_join(o)}. Tax-exempt interest must be a number, zero or "
+            "more; leave the field out when the form reports none."),
+        whole_return=True,
+    ),
+)
+
+
 _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     _DEPRECIATION_SHAPE_REFUSALS + _DEPRECIATION_RESOLVER_REFUSALS
     + _DEPRECIATION_CONVENTION_REFUSALS + _DEPRECIATION_FORM_TRIGGER_REFUSALS
     + _PASSIVE_LOSS_REFUSALS + _SCHEDULE_E_PRINT_REFUSALS
     + _FORM_3115_REFUSALS + _DIRECT_DEPOSIT_REFUSALS
-    + _DEPRECIATION_AUDIT_REFUSALS
+    + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
 )
 
 

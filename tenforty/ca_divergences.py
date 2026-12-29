@@ -31,6 +31,7 @@ from tenforty.models import (
     DivergenceDirection,
     DivergenceSource,
 )
+from tenforty.tax_exempt_interest import tax_exempt_interest_total
 
 if TYPE_CHECKING:  # import only for typing; predicates touch attributes, not the class
     from tenforty.models import Scenario
@@ -440,8 +441,8 @@ def materialize_user_divergence(
 
 
 def has_tax_exempt_interest(scenario: "Scenario") -> bool:
-    """True iff any Form 1099-INT carries positive tax-exempt interest."""
-    return any(f.tax_exempt_interest > 0 for f in scenario.form1099_int)
+    """True iff the return has tax-exempt interest (Form 1040 line 2a)."""
+    return tax_exempt_interest_total(scenario) > 0
 
 
 def has_k1(scenario: "Scenario") -> bool:

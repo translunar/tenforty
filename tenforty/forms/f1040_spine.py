@@ -59,6 +59,7 @@ from tenforty.models import (
 from tenforty.params import f8962 as params_f8962
 from tenforty.params.federal import FederalParams
 from tenforty.rounding import irs_round
+from tenforty.tax_exempt_interest import tax_exempt_interest_total
 from tenforty.scenario import (
     qp_on_qualifying_child_path, validate_head_of_household)
 
@@ -1041,7 +1042,7 @@ def compute_spine(
         _block = scenario.form_1095a
         _total_premiums = sum(m.premium for m in _block.months)
         _probe_magi = (
-            agi + _block.tax_exempt_interest
+            agi + tax_exempt_interest_total(scenario)
             - max(0, _total_premiums - sch_1_line_17_se_health)
         )
         _year = scenario.config.year
@@ -1125,6 +1126,8 @@ def compute_spine(
         # packet. This also populates pdf_1040's existing "qualified_dividends"
         # -> line 3a mapping, which had nothing to read before.
         "qualified_dividends": qualified_divs,
+        # Line 2a: None when zero, so the box prints blank.
+        "tax_exempt_interest": tax_exempt_interest_total(scenario) or None,
         # AGI
         "agi": agi,
         "agi_page2": agi,

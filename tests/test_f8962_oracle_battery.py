@@ -60,12 +60,11 @@ def month(premium=0.0, slcsp=0.0, aptc=0.0):
     return Form1095AMonth(premium=premium, slcsp=slcsp, aptc=aptc)
 
 
-def block(months, *, ui=False, tax_exempt_interest=0.0):
+def block(months, *, ui=False):
     assert len(months) == 12
     return Form1095A(
         months=tuple(months),
         received_unemployment_2021=ui,
-        tax_exempt_interest=tax_exempt_interest,
     )
 
 
@@ -525,7 +524,6 @@ class MutationBiteTests(_DiffMixin, unittest.TestCase):
         mutated_block = Form1095A(
             months=tuple(months),
             received_unemployment_2021=blk.received_unemployment_2021,
-            tax_exempt_interest=blk.tax_exempt_interest,
         )
 
         c = compute(mutated_block, magi, year, params, **SINGLE_SIZE1)

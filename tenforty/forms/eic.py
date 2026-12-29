@@ -23,6 +23,7 @@ from tenforty.models import (
 )
 from tenforty.params.federal import FederalParams
 from tenforty.rounding import irs_round
+from tenforty.tax_exempt_interest import tax_exempt_interest_total
 
 _STATUS_KEY = {
     FilingStatus.SINGLE: FilingStatus.SINGLE.value,
@@ -78,11 +79,10 @@ def meets_age_test(config, year: int, params: FederalParams) -> bool:
 
 
 def investment_income(scenario: Scenario, spine: dict) -> int:
-    """Step 2: Form 1040 lines 2a + 2b + 3b + 7a (7a: 0 if a loss). Line 2a
-    is read from the 1099-INTs: the native spine does not carry it."""
-    tax_exempt = sum(f.tax_exempt_interest for f in scenario.form1099_int)
+    """Step 2: Form 1040 lines 2a + 2b + 3b + 7a (7a: 0 if a loss)."""
     line_7 = spine.get("capital_gain_loss") or 0
-    return irs_round(tax_exempt + (spine.get("taxable_interest") or 0)
+    return irs_round(tax_exempt_interest_total(scenario)
+                     + (spine.get("taxable_interest") or 0)
                      + (spine.get("ordinary_dividends") or 0)
                      + max(0, line_7))
 

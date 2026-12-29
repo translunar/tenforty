@@ -27,6 +27,7 @@ from tenforty.models import CA540Return, Form1095A, Form1095AMonth, Scenario
 from tenforty.params import f8962 as params_f8962
 from tenforty.params.federal import load
 from tenforty.scenario import load_scenario
+from tenforty.tax_exempt_interest import tax_exempt_interest_total
 from tests.helpers import REPO_ROOT, make_simple_scenario, scope_out_attestation_defaults
 
 # Clearly synthetic deduction value — NOT a real figure, nor near one.
@@ -313,7 +314,7 @@ class SeHealthPtcGuardTests(unittest.TestCase):
         agi = compute_spine(scenario, params, schedule_results)["agi"]
         block = scenario.form_1095a
         f8962 = form_f8962.compute(
-            block=block, magi=agi + block.tax_exempt_interest,
+            block=block, magi=agi + tax_exempt_interest_total(scenario),
             year=scenario.config.year,
             params=params_f8962.load(scenario.config.year),
             filing_status=scenario.config.filing_status,

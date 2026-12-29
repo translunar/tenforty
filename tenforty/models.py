@@ -77,12 +77,8 @@ class Form1099INT:
     payer: str
     interest: float
     federal_tax_withheld: float = 0.0
-    # NOT consumed by the spine — Form 1040 line 2a (tax-exempt interest) is
-    # unmodeled. For Premium Tax Credit MAGI, the sanctioned knob is
-    # Form1095A.tax_exempt_interest. A guard in orchestrator
-    # ._compute_native_schedules Step 7b refuses if this field is nonzero
-    # together with a Form 1095-A. Do not wire this field into PTC MAGI
-    # additively without revisiting that guard (double-count risk).
+    # Box 8. Read only through tenforty.tax_exempt_interest, with
+    # Form1099DIV.exempt_interest_dividends.
     tax_exempt_interest: float = 0.0
 
 
@@ -94,6 +90,9 @@ class Form1099DIV:
     capital_gain_distributions: float = 0.0
     federal_tax_withheld: float = 0.0
     foreign_tax_paid: float = 0.0
+    # Box 12 (box 11 on the 2021 form); not part of box 1a. Read only through
+    # tenforty.tax_exempt_interest.
+    exempt_interest_dividends: float = 0.0
 
 
 _LOT_ADJUSTMENT_FIELDS: tuple[str, ...] = (
@@ -998,6 +997,9 @@ class Form1095AMonth:
 class Form1095A:
     months: tuple[Form1095AMonth, ...]          # exactly 12, jan..dec order
     received_unemployment_2021: bool = False
+    # Retired: any nonzero amount is refused (attestations,
+    # `form_1095a_tax_exempt_interest`). Zero is still accepted because
+    # existing scenario files state it.
     tax_exempt_interest: float = 0.0
 
 

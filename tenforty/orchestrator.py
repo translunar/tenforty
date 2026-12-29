@@ -18,6 +18,7 @@ from tenforty.forms.depreciation.resolver import (
 )
 from tenforty.oracle.engine import SpreadsheetEngine
 from tenforty.rounding import irs_round, irs_round_product
+from tenforty.tax_exempt_interest import tax_exempt_interest_total
 from tenforty.forms import f1040 as form_1040
 from tenforty.forms import f4868 as form_4868
 from tenforty.forms import f8949 as form_f8949
@@ -2130,26 +2131,10 @@ class ReturnOrchestrator:
         # (Rev. Proc. 2014-41 iterative reconciliation is unmodeled).
         f8962_results = None
         if effective_scenario.form_1095a is not None:
-            # PTC-MAGI single-source guard.
-            if any(
-                f.tax_exempt_interest for f in effective_scenario.form1099_int
-            ):
-                raise NotImplementedError(
-                    "A Form 1099-INT reports tax-exempt interest while a Form "
-                    "1095-A (Premium Tax Credit) is present. Put the "
-                    "tax-exempt-interest MAGI addition on "
-                    "form_1095a.tax_exempt_interest instead — that is the one "
-                    "sanctioned knob for tax-exempt interest in PTC MAGI. "
-                    "There is only one knob because additively combining both "
-                    "sources would double-count the same interest in PTC MAGI, "
-                    "which is exactly as wrong as dropping it. Form 1040 line "
-                    "2a (tax-exempt interest) is not modeled in the native "
-                    "spine; this is the marked seam to revisit if it ever "
-                    "lands."
-                )
             f8962_results = form_f8962.compute(
                 block=effective_scenario.form_1095a,
-                magi=_preamble.agi + effective_scenario.form_1095a.tax_exempt_interest,
+                magi=(_preamble.agi
+                      + tax_exempt_interest_total(effective_scenario)),
                 year=effective_scenario.config.year,
                 params=params_f8962.load(effective_scenario.config.year),
                 filing_status=effective_scenario.config.filing_status,
@@ -2293,6 +2278,19 @@ class ReturnOrchestrator:
                 "computed until the deferred workbook input wiring (ticket "
                 "(dd)) lands. Use the native path, which supports the field."
             )
+
+        # FAIL-CLOSED: the workbook is never handed Form 1040 line 2a, and
+        # its handling of the line (its own EIC test included) is unconfirmed.
+        tax_exempt = tax_exempt_interest_total(effective_scenario)
+        if tax_exempt:
+            raise NotImplementedError(
+                f"workbook_tax_exempt_interest: this return reports "
+                f"${tax_exempt:,} of tax-exempt interest (Form 1099-INT "
+                f"`tax_exempt_interest` plus Form 1099-DIV "
+                f"`exempt_interest_dividends`; Form 1040 line 2a), and its "
+                f"filing status is computed on the workbook path, which "
+                f"tenforty has not wired for that line. Refusing rather than "
+                f"leave the interest off the return.")
 
         year = effective_scenario.config.year
         spreadsheet = self.spreadsheets_dir / "federal" / str(year) / "1040.xlsx"

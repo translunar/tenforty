@@ -81,11 +81,10 @@ authority if instructions ever disagree with this module):
                 ``f8962_line_27_printed`` / ``_28_printed`` / ``_29_printed``)
 
 MAGI seam: MAGI (line 2a) is computed by the CALLER as AGI + tax-exempt
-interest (``block.tax_exempt_interest`` — carried on the block but not
-yet folded in here; this module receives the final MAGI figure as an
-argument). Other statutory MAGI additions (excluded foreign income,
-non-taxable Social Security) are out of spine scope for v1 and are the
-caller's responsibility to fold into the ``magi`` argument if ever
+interest (``tax_exempt_interest_total``); this module receives the final
+MAGI figure as an argument. Other statutory MAGI additions (excluded foreign
+income, non-taxable Social Security) are out of spine scope for v1 and are
+the caller's responsibility to fold into the ``magi`` argument if ever
 needed — this is the marked seam.
 """
 

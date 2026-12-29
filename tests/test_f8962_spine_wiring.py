@@ -36,8 +36,8 @@ REPO_ROOT = Path(__file__).parent.parent
 def _scenario(wages: float, withheld: float, form_1095a=None,
               year: int = 2025, filing_status: str = "single") -> Scenario:
     """W-2-only scenario, single by default. AGI == wages (no adjustments), so
-    the 8962 MAGI the orchestrator derives is wages +
-    block.tax_exempt_interest."""
+    the 8962 MAGI the orchestrator derives is wages plus any tax-exempt
+    interest on the 1099s."""
     return Scenario(
         config=TaxReturnConfig(
             year=year,
@@ -146,13 +146,9 @@ class F8962SpineWiringTests(unittest.TestCase):
         ):
             self.assertNotIn(key, results)
 
-    def test_e_1099_int_tax_exempt_interest_with_1095a_refuses(self):
-        # A Form 1099-INT reporting tax-exempt interest AND a Form 1095-A
-        # (PTC) present at once is the double-count/silent-drop hazard: the
-        # spine has exactly one sanctioned MAGI-add knob for tax-exempt
-        # interest (form_1095a.tax_exempt_interest), and line 2a is
-        # unmodeled, so a nonzero Form1099INT.tax_exempt_interest here must
-        # refuse rather than silently omit (or double-count) it in PTC MAGI.
+    def test_e_1099_int_tax_exempt_interest_adds_to_magi(self):
+        # Form 8962 Worksheet 1-1 line 2: tax-exempt interest from Form 1040
+        # line 2a joins modified AGI.
         block = Form1095A(months=_months(premium=500, slcsp=500, aptc=0))
         scenario = replace(
             _scenario(30_000, 2_000, block),
@@ -164,8 +160,8 @@ class F8962SpineWiringTests(unittest.TestCase):
                 ),
             ],
         )
-        with self.assertRaisesRegex(NotImplementedError, "tax-exempt"):
-            self.orch.compute_federal(scenario)
+        self.assertEqual(
+            self.orch.compute_federal(scenario)["f8962_line_2a"], 30_100)
 
 
 class CarveOutMessageTests(unittest.TestCase):

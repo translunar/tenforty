@@ -1154,10 +1154,20 @@ def _load_form_1095a(data: dict | None, config: TaxReturnConfig) -> Form1095A | 
             f"year 2021 (the American Rescue Plan's one-year suspension of "
             f"excess-APTC repayment); scenario config.year is {config.year}.")
 
+    # Carried only so the refusal ledger can refuse a nonzero amount.
+    stated = data.get("tax_exempt_interest", 0.0)
+    try:
+        tax_exempt_interest = float(stated)
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"form_1095a.tax_exempt_interest must be a number; got "
+            f"{stated!r}. Remove the key: tax-exempt interest is entered on "
+            f"the 1099-INT or 1099-DIV.") from None
+
     return Form1095A(
         months=months,
         received_unemployment_2021=received_unemployment_2021,
-        tax_exempt_interest=float(data.get("tax_exempt_interest", 0.0)),
+        tax_exempt_interest=tax_exempt_interest,
     )
 
 

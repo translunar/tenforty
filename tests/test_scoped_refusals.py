@@ -32,6 +32,10 @@ from tests.helpers import (
 
 # refusal name -> "tests.module::Class::test_method" that makes it fire.
 FIRING_PROOFS: dict[str, str] = {
+    "form_1095a_tax_exempt_interest":
+        "tests.test_tax_exempt_interest::Form1095AFieldRefusalTests::test_a_nonzero_amount_refuses_at_load",
+    "invalid_tax_exempt_interest":
+        "tests.test_tax_exempt_interest::AmountRefusalTests::test_a_bad_amount_refuses_at_load_naming_field_and_payer",
     "top_level_asset_list":
         "tests.test_asset_nest_loading::TopLevelAssetListRefusalTests::test_top_level_list_refuses_with_migration_pointer",
     "stated_convention":
@@ -496,6 +500,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "direct_deposit_account_type_invalid",
                 "direct_deposit_in_amendment_packet",
                 "depreciation_audit_unbuildable",
+                "form_1095a_tax_exempt_interest",
+                "invalid_tax_exempt_interest",
             ])
 
     def test_whole_return_entries_are_exactly_the_return_wide_ones(self):
@@ -503,7 +509,9 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
             [r.name for r in attestations._SCOPED_REFUSALS if r.whole_return],
             ["unverifiable_mid_quarter_test",
              "unacknowledged_listed_property",
-             "depreciation_audit_unbuildable"])
+             "depreciation_audit_unbuildable",
+             "form_1095a_tax_exempt_interest",
+             "invalid_tax_exempt_interest"])
 
     def test_names_are_unique(self):
         names = [r.name for r in attestations._SCOPED_REFUSALS]
