@@ -30,7 +30,7 @@ def _single_w2(year: int, wages: float) -> Scenario:
 
 
 def build_plateau(year: int) -> Scenario:
-    # Full no-child credit; routes to the workbook.
+    # Full no-child credit.
     return _single_w2(year, PLATEAU_WAGES)
 
 
@@ -40,7 +40,7 @@ def build_phase_out(year: int) -> Scenario:
 
 
 def build_over_ceiling(year: int) -> Scenario:
-    # Above the gate's ceiling: routes to the native spine (no EIC math).
+    # Above the gate's ceiling: no credit.
     return _single_w2(year, float(_ceiling(year) + 1000))
 
 

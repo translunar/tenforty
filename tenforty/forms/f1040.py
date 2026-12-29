@@ -478,29 +478,31 @@ def compute(raw_1040: dict, upstream: dict[str, dict]) -> dict:
     #      (`SUM(Tax_SubTotal, PTC_ExcessAdv, -...)` in 2021-2024; routed
     #      through '6251'!M59 = `IF(Tax_SubTotal="",0,Tax_SubTotal)` in 2025),
     #      and AMT = `MAX(0, tentative_minimum_tax - regular_tax)` feeds line
-    #      2. So on an MFJ/MFS return WITH AMT, the `Birthday_Needed`-blanked
+    #      2. So on a married return WITH AMT that states no spouse
+    #      birthdate, the `Birthday_Needed`-blanked
     #      `Tax_SubTotal` is summed as 0, understating regular tax, which
     #      OVERSTATES the AMT and makes line 17 harvest a WRONG NONZERO
     #      number. This coercion neither causes nor cures that — it only ever
     #      fires on a blank, and blank still means zero — but do not read
     #      point 2 as a guarantee that line 17's VALUE is trustworthy on
-    #      MFJ/MFS. It guarantees only that its BLANK is not a refusal.
+    #      such a return. It guarantees only that its BLANK is not a refusal.
     #
     # THIS IS NOT A PRECEDENT FOR `None -> 0` ANYWHERE ELSE, and specifically
     # NOT for `total_tax` / `Tax_SubTotal`, which is the visually identical
     # coercion one line away in meaning and a serious defect. `Tax_SubTotal`
     # IS one of the five `Birthday_Needed`-gated cells, and that flag is
-    # unconditionally TRUE for every MFJ/MFS return (tenforty has no
-    # spouse-birthdate concept). Its blank therefore means "the workbook
-    # REFUSED to compute your tax", and writing 0 there would silently answer
-    # "your tax is zero" on a real return. `total_tax` is handled the opposite
-    # way — refuse loudly at harvest, never coerce; that refusal is
-    # `workbook_refusal` above, reading the diagnostic the sheet writes into
-    # the `Deduction` named range whenever it blanks this cell. The two blocks
-    # are a matched pair, not two opinions about blanks. The distinction is not
-    # stylistic: the test for a blank is whether the CELL ITSELF defines blank
-    # as zero (coerce) or whether some diagnostic upstream declined to answer
-    # (refuse). Do not cite this block for a cell in the second category.
+    # TRUE for every MFJ/MFS return that reaches the sheet without a
+    # `spouse_birthdate` (the loader requires one on MFJ, not on MFS). Its
+    # blank therefore means "the workbook REFUSED to compute your tax", and
+    # writing 0 there would silently answer "your tax is zero" on a real
+    # return. `total_tax` is handled the opposite way — refuse loudly at
+    # harvest, never coerce; that refusal is `workbook_refusal` above, reading
+    # the diagnostic the sheet writes into the `Deduction` named range
+    # whenever it blanks this cell. The two blocks are a matched pair, not two
+    # opinions about blanks. The distinction is not stylistic: the test for a
+    # blank is whether the CELL ITSELF defines blank as zero (coerce) or
+    # whether some diagnostic upstream declined to answer (refuse). Do not
+    # cite this block for a cell in the second category.
     #
     # Deliberately NOT extended to `tax_plus_schedule2` (1040 line 18, the
     # `Tax` named range) — and NOT because it might be blank. `Tax` is NEVER
@@ -508,7 +510,7 @@ def compute(raw_1040: dict, upstream: dict[str, dict]) -> dict:
     # cell>)`, and spreadsheet SUM() IGNORES text in referenced cells, so a
     # refused `Tax_SubTotal = ""` is silently SKIPPED rather than propagated
     # and `Tax` always evaluates to a number. That is the hazard: on the
-    # workbook path today, every MFJ/MFS return makes line 18 a plausible
+    # workbook path, every such refused return makes line 18 a plausible
     # number that OMITS ITS OWN LINE-16 COMPONENT — a mislabeled partial
     # total, the exact species this unit exists to remove. `None` would have
     # been the safer failure; the workbook denies us even that. So a populated

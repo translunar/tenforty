@@ -132,10 +132,10 @@ class Schedule2TaxHarvestNormalizationTests(unittest.TestCase):
     is unconditionally `SUM(Tax_SubTotal, <line-17 cell>)`, and spreadsheet
     SUM() ignores text in referenced cells, so `Tax` always evaluates to a
     number. Line 18's real hazard is that it is a PLAUSIBLE NUMBER silently
-    omitting its own line-16 component on MFJ/MFS -- a mislabeled partial
-    total no normalization here can detect or repair. See
-    `test_normalization_does_not_reach_the_refusal_keys` for the property
-    that actually needs guarding at this layer.
+    omitting its own line-16 component on a refused return -- a mislabeled
+    partial total no normalization here can detect or repair. See
+    `test_normalization_does_not_reach_the_refusal_keys` for the property that
+    actually needs guarding at this layer.
     """
 
     def test_blank_schedule2_tax_normalizes_to_numeric_zero(self):
@@ -156,13 +156,13 @@ class Schedule2TaxHarvestNormalizationTests(unittest.TestCase):
 
         This is the exclusion with real teeth. `total_tax` maps to
         `Tax_SubTotal`, which IS one of the cells gated by the workbook's
-        `Birthday_Needed` flag -- unconditionally true for every MFJ/MFS
-        return -- so None here is a PRODUCIBLE input meaning "the workbook
-        REFUSED to compute your tax", not "your tax is zero". If anyone ever
-        generalizes the `schedule2_tax` coercion into a key-set sweep, this
-        is what breaks first, and it must: coercing this key would fabricate
-        a zero tax on a real return and silently disarm the sibling refusal
-        guard.
+        `Birthday_Needed` flag -- true for every MFJ/MFS return that states
+        no spouse birthdate -- so None here is a PRODUCIBLE input meaning "the
+        workbook REFUSED to compute your tax", not "your tax is zero". If
+        anyone ever generalizes the `schedule2_tax` coercion into a key-set
+        sweep, this is what breaks first, and it must: coercing this key would
+        fabricate a zero tax on a real return and silently disarm the sibling
+        refusal guard.
         """
         result = compute(raw_1040={"total_tax": None}, upstream={})
         self.assertIsNone(result["total_tax"])
@@ -227,7 +227,7 @@ class WorkbookDiagnosticRefusalTests(unittest.TestCase):
         self.assertIn("Birthdate(s) needed.", message)
 
         low = message.lower()
-        # CAUSE: tenforty supplies no spouse birthdate, for MFJ/MFS.
+        # CAUSE: an MFJ/MFS scenario stated no spouse birthdate.
         self.assertIn("spouse birthdate", low)
         self.assertIn("married_filing_jointly", low)
         self.assertIn("married_filing_separately", low)

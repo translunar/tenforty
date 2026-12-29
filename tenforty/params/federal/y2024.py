@@ -13,7 +13,8 @@ _QW  = FilingStatus.QUALIFYING_WIDOW.value
 
 # 2024 MFJ EITC maximum-AGI limits keyed by number of qualifying children
 # (0, 1, 2, 3+). The largest AGI at which any filing status can claim EITC.
-# Conservative scope-gate threshold only; no credit math in the native spine.
+# Conservative gate threshold only; the native childless credit is figured from
+# the eic_* fields below.
 _EIC_CEILING = {0: 25_511, 1: 56_004, 2: 62_688, 3: 66_819}
 
 PARAMS = FederalParams(

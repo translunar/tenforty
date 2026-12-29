@@ -204,8 +204,8 @@ PARAMS = FederalParams(
     # https://www.irs.gov/pub/irs-prior/i1040gi--2021.pdf
     # sha256 7337e61fe50cd309c260817d23468cd557426c7e5f15cdbdc291f6d2c7c50d90
     aged_born_before=datetime.date(1957, 1, 2),
-    # Childless EIC (§32, zero qualifying children): pending transcription;
-    # this year's EIC cells land with the per-year ladder.
+    # Childless EIC (§32, zero qualifying children): never computed for 2021;
+    # EIC-possible 2021 returns refuse (ruling R-S8-21).
     eic_credit_pct=None,
     eic_phaseout_pct=None,
     eic_earned_income_amount=None,

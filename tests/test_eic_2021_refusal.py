@@ -20,7 +20,7 @@ from tenforty.orchestrator import (
 from tests.fixtures.eic_battery import favorable_eligibility
 from tests.fixtures.spine_battery import _battery_config, _w2
 from tests.helpers import SPREADSHEETS_DIR
-from tests.test_eic_routing import HOH_EIC_REFUSAL_0267E03
+from tests.test_eic_routing import HOH_EIC_REFUSAL
 from tests.test_f8962_spine_wiring import _months
 
 PREFIX = "eic_2021_not_modeled: "
@@ -129,7 +129,7 @@ class EarlierRefusalsKeepTheirCauseTests(_RoutedTestCase):
 
     def test_head_of_household_refuses_with_its_own_message(self):
         self.assertEqual(self._refusal(_scenario(status=HOH)),
-                         HOH_EIC_REFUSAL_0267E03)
+                         HOH_EIC_REFUSAL)
 
 
 class Eic2021GateBoundaryTests(_RoutedTestCase):

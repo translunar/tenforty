@@ -1283,8 +1283,8 @@ class F1040(FormMapping):
             #
             # NO SEPARATE DIAGNOSTIC GUARD IS NEEDED for this key: the
             # `deduction_diagnostic` refusal below fires in forms/f1040.py
-            # before any harvested tax figure is consumed, for every MFJ/MFS
-            # filer. Do not add a redundant one.
+            # before any harvested tax figure is consumed, on every return the
+            # sheet declined to compute. Do not add a redundant one.
             "tax_liability_line24": "Tot_Tax",
             # THE WORKBOOK'S OWN REFUSAL CHANNEL, and the ONLY OUTPUT key that
             # legitimately holds a STRING. `Deduction` is the Form 1040 line-12

@@ -286,17 +286,17 @@ class MFSCapTests(unittest.TestCase):
     ``test_sch_d_capital_loss_limit.py``, which exercises ``sch_d.compute``
     alone.
 
-    NOTE: ``ReturnOrchestrator._compute_1040_pipeline`` routes non-single
-    filers to the XLSX oracle path (``_scenario_in_spine_scope`` requires
-    ``FilingStatus.SINGLE``; ``compute_spine`` itself raises
-    NotImplementedError for any other status), and that oracle path
+    NOTE: ``ReturnOrchestrator._compute_1040_pipeline`` routes MFS filers to
+    the XLSX oracle path (``years.NATIVE_SPINE_STATUSES`` declares MFS in no
+    year; ``compute_spine`` itself raises NotImplementedError for an
+    undeclared status), and that oracle path
     requires LibreOffice, which this unit may not invoke. So this test
     calls the actual shared preamble function the native spine's
     ``compute_spine`` delegates to (``compute_income_preamble`` — see its
     docstring: "Called from both the orchestrator's f8995/f8582 pre-pass
     ... and compute_spine") directly, feeding it a REAL ``sch_d.compute``
     result for an MFS scenario. This is the maximal "real pipeline" reach
-    available for a non-single filing status in the current codebase.
+    available for an MFS filer in the current codebase.
 
     NOTE ON THE INPUT PATH: this scenario has NO 1099-B lot. The loss
     arrives as a long-term K-1 addition (``K1FanoutData``'s

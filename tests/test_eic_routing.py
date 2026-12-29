@@ -30,17 +30,19 @@ from tests.helpers import SPREADSHEETS_DIR, hoh_facts
 SINGLE, MFJ, HOH = (FilingStatus.SINGLE, FilingStatus.MARRIED_FILING_JOINTLY,
                     FilingStatus.HEAD_OF_HOUSEHOLD)
 
-# The head-of-household refusal text BEFORE the routing change (0267e03,
-# refuse_hoh_possible_eic), carried over verbatim by spec §7.1.
-HOH_EIC_REFUSAL_0267E03 = (
+# The head-of-household refusal text, carried over from before the routing
+# change (0267e03, refuse_hoh_possible_eic) by spec §7.1. Only the clause about
+# the native path differs: it now computes the childless credit.
+HOH_EIC_REFUSAL = (
     "This head_of_household return may be eligible for the Earned Income "
     "Credit with a qualifying child: its earned income and estimated AGI "
     "are below the tax year's EIC income ceiling for one qualifying "
     "child, counting the head-of-household qualifying person. tenforty "
     "does not compute the EIC with a qualifying child on any path: the "
-    "native 1040 spine performs no EIC math, and the workbook path would "
-    "compute the credit as if you had no qualifying child. A qualifying "
-    "child whose dependency exemption you released to the other parent "
+    "native 1040 path computes only the childless credit, and the workbook "
+    "path would compute the credit as if you had no qualifying child. A "
+    "qualifying child whose dependency exemption you released to the "
+    "other parent "
     "on Form 8332 still counts for your EIC as the custodial parent (IRS "
     "Pub. 596, Rule 9). There is no acknowledge-and-proceed: the return "
     "would miss a refundable credit you may be owed. File this return by "
@@ -104,14 +106,14 @@ class HohEicEquivalenceTests(unittest.TestCase):
                 self.assertTrue(eic_possible(scenario))
                 with self.assertRaises(NotImplementedError) as ctx:
                     _route(self, scenario)
-                self.assertEqual(str(ctx.exception), HOH_EIC_REFUSAL_0267E03)
+                self.assertEqual(str(ctx.exception), HOH_EIC_REFUSAL)
 
     def test_the_emit_chokepoint_refuses_too(self):
         scenario = _hoh(2025, head_of_household=hoh_facts(2025))
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(NotImplementedError) as ctx:
                 _orch(self).emit_pdfs(scenario, {}, Path(tmp))
-        self.assertEqual(str(ctx.exception), HOH_EIC_REFUSAL_0267E03)
+        self.assertEqual(str(ctx.exception), HOH_EIC_REFUSAL)
 
 
 class DependentsOrderTests(unittest.TestCase):
@@ -131,7 +133,7 @@ class DependentsOrderTests(unittest.TestCase):
                 self.assertTrue(str(ctx.exception).startswith(
                     DEPENDENTS_REFUSAL.split("{", 1)[0]))
                 self.assertNotEqual(str(ctx.exception),
-                                    HOH_EIC_REFUSAL_0267E03)
+                                    HOH_EIC_REFUSAL)
 
 
 class DeclaredCellComputesNativelyTests(unittest.TestCase):

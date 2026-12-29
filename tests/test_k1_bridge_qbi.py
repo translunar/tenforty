@@ -258,8 +258,11 @@ class WorkbookQbiThresholdGuardUnitTests(unittest.TestCase):
             ReturnOrchestrator, "_compute_1040_via_workbook",
             return_value={"taxable_income_before_qbi_deduction": 500_000.0},
         ):
-            with self.assertRaisesRegex(NotImplementedError, "8995-A|8995A"):
+            with self.assertRaisesRegex(
+                    NotImplementedError, "8995-A|8995A") as ctx:
                 self._orch()._compute_1040_pipeline(scenario)
+        # EIC-possible returns no longer route here, so it is not a cause.
+        self.assertNotIn("EIC-possible", str(ctx.exception))
 
     def test_raise_message_names_the_attestation_escape_hatch(self):
         """A refusal that does not name its own escape hatch is a dead end

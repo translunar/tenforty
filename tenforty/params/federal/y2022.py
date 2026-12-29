@@ -23,8 +23,8 @@ _QW  = FilingStatus.QUALIFYING_WIDOW.value
 # of qualifying children (0, 1, 2, 3+). Rev. Proc. 2021-45 §3.06(1), table:
 # None=$22,610, One=$49,622, Two=$55,529, Three or More=$59,187. The largest AGI
 # at which any filing status can claim EITC (MFJ column is the highest by
-# construction). Conservative scope-gate threshold only; no credit math in the
-# native spine.
+# construction). Conservative gate threshold only; the native childless
+# credit is figured from the eic_* fields below.
 _EIC_CEILING = {0: 22_610, 1: 49_622, 2: 55_529, 3: 59_187}
 
 PARAMS = FederalParams(

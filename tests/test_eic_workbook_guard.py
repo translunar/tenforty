@@ -122,6 +122,9 @@ class WorkbookEicFactGuardTests(unittest.TestCase):
         self.assertIn("possibly eligible for the Earned Income Credit",
                       message)
         self.assertNotIn("filer class declared on the native grid", message)
+        # Other cells do compute the childless EIC natively.
+        self.assertIn("does not compute the EIC on the native 1040 spine for "
+                      "this tax year and filing status", message)
 
     def test_the_oracle_adapter_is_exempt(self):
         # TY2025: the year whose answer cells the adapter has located.

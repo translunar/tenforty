@@ -46,7 +46,7 @@ def filing_status_widget(year: int, fs: FilingStatus):
 
 def fill_f540_direct(year: int, fs: FilingStatus, out: Path) -> Path:
     """Fill the real 540 template straight from the mapping (no workbook), so
-    every filing status — incl. MFJ/MFS, which the workbook refuses — is testable."""
+    every filing status is testable."""
     values = form_f540.compute(
         year=year, filing_status=fs, federal_agi=80_000, ca_agi=80_000,
         ca540=CA540Return(), num_dependents=0)

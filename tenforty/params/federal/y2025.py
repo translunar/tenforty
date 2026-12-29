@@ -14,9 +14,10 @@ _QW  = FilingStatus.QUALIFYING_WIDOW.value
 # EIC income ceilings keyed by number of qualifying children (0, 1, 2, 3+).
 # These are the 2025 MFJ EITC maximum-AGI limits (Rev. Proc. 2024-40) — the
 # largest AGI at which any filing status can still claim EITC for that child
-# count. Using the MFJ (largest) ceiling makes the orchestrator's scope-gate
-# conservative: a scenario below the ceiling MIGHT be EIC-eligible and is
-# routed to the workbook oracle (no EIC math happens in the native spine).
+# count. Using the MFJ (largest) ceiling makes the orchestrator's gate
+# (eic_possible) conservative: a scenario below the ceiling MIGHT be
+# EIC-eligible. Gate threshold only; the native childless credit is figured
+# from the eic_* fields below.
 _EIC_CEILING = {0: 26_214, 1: 57_554, 2: 64_430, 3: 68_675}
 
 PARAMS = FederalParams(

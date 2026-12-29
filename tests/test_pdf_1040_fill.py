@@ -212,9 +212,9 @@ class TestPdf1040FillGroundTruth(unittest.TestCase):
 
 
 def _build_oracle_routed_qbi_scenario() -> Scenario:
-    """Single filer, wages low enough to be EIC-eligible (out of native-spine
-    scope -> routes to `_compute_1040_via_workbook`, the oracle path Bug #6
-    fixes), plus an S-corp K-1 so Form 8995 yields a nonzero QBI deduction —
+    """Single filer, wages low enough to be EIC-eligible, sent down
+    `_compute_1040_via_workbook` (the oracle path Bug #6 fixes) by the class
+    below, plus an S-corp K-1 so Form 8995 yields a nonzero QBI deduction —
     the case the native-spine-only ground-truth tests above (which drive
     `compute_spine` in scope, never the oracle translation in `f1040.py`)
     cannot exercise.

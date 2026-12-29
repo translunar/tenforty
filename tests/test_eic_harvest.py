@@ -205,7 +205,7 @@ class Line32FootingGuardTests(unittest.TestCase):
 
 
 class OverCeilingRowTests(unittest.TestCase):
-    """eic_battery over-ceiling: routes native (no EIC math), so line 27 and
+    """eic_battery over-ceiling: native, and no credit is due, so line 27 and
     line 32 print blank by absence."""
 
     def test_line_27_is_blank(self):

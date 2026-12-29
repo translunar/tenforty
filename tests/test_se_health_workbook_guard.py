@@ -1,10 +1,11 @@
 """Fail-closed guard: SE-health deduction on the XLSX workbook path (ticket (dd)).
 
-The native single-filer spine (Task 1) honors
+The native spine (Task 1) honors
 `config.self_employed_health_insurance_deduction` (Schedule 1 line 17). The XLSX
-workbook path (`_compute_1040_via_workbook`, taken by non-single / EIC-possible
-filers) does NOT wire that input — the wiring is deferred to ticket (dd). Until it
-lands, a workbook-path return carrying the deduction must REFUSE loudly rather than
+workbook path (`_compute_1040_via_workbook`, taken by filing statuses outside
+the native grid: married filing separately and qualifying widow(er)) does NOT
+wire that input — the wiring is deferred to ticket (dd). Until it lands, a
+workbook-path return carrying the deduction must REFUSE loudly rather than
 silently drop line 17 and overstate AGI.
 
 These tests exercise the guard WITHOUT LibreOffice: the guard sits at the very top
@@ -75,6 +76,8 @@ class SeHealthWorkbookGuardTests(unittest.TestCase):
         self.assertIn("workbook", msg)
         self.assertIn("native", msg)
         self.assertIn("(dd)", msg)
+        # EIC-possible returns no longer route here, so it is not a cause.
+        self.assertNotIn("eic-possible", msg)
 
     def test_does_not_fire_when_deduction_zero_on_workbook_path(self):
         """SAME workbook-path scenario, field unset -> guard lets it through.

@@ -1282,11 +1282,11 @@ def eic_possible(effective_scenario: Scenario) -> bool:
     # vs the old wages-only value: it can route MORE scenarios native, never
     # fewer, and leaves a genuinely low-income filer (no other income)
     # unchanged. Overestimating is safe for the gate — it rules EIC OUT
-    # (routes native) only when the estimate CLEARS the ceiling; a possibly-
-    # eligible low-income filer stays below it and still routes to the
-    # workbook, which performs the real EIC math. (Adjustments are ignored,
-    # which can only make the estimate higher than true AGI — same safe
-    # direction.)
+    # only when the estimate CLEARS the ceiling; a possibly-eligible
+    # low-income filer stays below it, and the callers then refuse the
+    # return or, on a cell without a native credit, keep it off the spine.
+    # (Adjustments are ignored, which can only make the estimate higher than
+    # true AGI — same safe direction.)
     mid_quarter = mid_quarter_applies(effective_scenario)
     agi_estimate = (
         earned_income
@@ -1308,10 +1308,10 @@ def eic_possible(effective_scenario: Scenario) -> bool:
         # clamped. Every other component above is clamped at 0 (an
         # overestimate), but a Schedule C loss is now a real, allowed
         # reduction of AGI: clamping it would let a filer whose WAGES
-        # clear the ceiling but whose wages-less-loss do not route to the
-        # native spine, which performs no EIC math. Counting the loss
-        # sends that possibly-eligible filer out of spine scope, where
-        # the workbook path refuses Schedule C outright (fail-closed).
+        # clear the ceiling but whose wages-less-loss do not read as not
+        # EIC-possible, skipping the refusals this test feeds (a
+        # child-candidate return, tax year 2021). Counting the loss keeps
+        # that possibly-eligible filer under them (fail-closed).
         # This estimate runs BEFORE sch_c.compute's refusals, so it uses
         # the non-raising estimate (summed once above, for earned income).
         + sch_c_profit
@@ -1350,9 +1350,10 @@ def refuse_eic_with_child_candidate(scenario: Scenario) -> None:
         "are below the tax year's EIC income ceiling for one qualifying "
         "child, counting the head-of-household qualifying person. tenforty "
         "does not compute the EIC with a qualifying child on any path: the "
-        "native 1040 spine performs no EIC math, and the workbook path would "
-        "compute the credit as if you had no qualifying child. A qualifying "
-        "child whose dependency exemption you released to the other parent "
+        "native 1040 path computes only the childless credit, and the workbook "
+        "path would compute the credit as if you had no qualifying child. A "
+        "qualifying child whose dependency exemption you released to the "
+        "other parent "
         "on Form 8332 still counts for your EIC as the custodial parent (IRS "
         "Pub. 596, Rule 9). There is no acknowledge-and-proceed: the return "
         "would miss a refundable credit you may be owed. File this return by "
@@ -1582,18 +1583,21 @@ class ReturnOrchestrator:
         """Return True iff the native 1040 spine (v1) can compute this scenario.
 
         The spine's scope is the (year, filing status) pairs declared in
-        ``years.NATIVE_SPINE_STATUSES``, for returns that do NOT involve the
-        Earned Income Credit (line 27a). Anything outside that scope is
-        routed to the XLSX oracle, which still covers the full 1040 surface.
+        ``years.NATIVE_SPINE_STATUSES``. The pairs in
+        ``years.NATIVE_EIC_STATUSES`` (single and joint, 2022-2025) compute
+        the childless Earned Income Credit (line 27a) on the spine; on any
+        other pair a possibly EIC-eligible return is out of scope. Anything
+        out of scope is routed to the XLSX oracle.
 
         The EIC check is a CHEAP published-threshold gate only — it never
         computes the credit. A scenario is treated as *possibly* EIC-eligible
-        (and therefore out of scope) when it has positive earned income and an
-        AGI estimate below the year's EIC income ceiling for its dependent
-        count. The ceiling uses the MFJ (largest) phase-out-end amount, so the
-        gate is conservative: it may route a not-actually-eligible low-income
-        filer to the workbook, but never lets an eligible one through the spine
-        (which performs no EIC math). The workbook then computes any real EIC.
+        when it has positive earned income and an AGI estimate below the
+        year's EIC income ceiling for its child count. The ceiling uses the
+        MFJ (largest) phase-out-end amount, so the gate is conservative: it
+        may hold back a not-actually-eligible low-income filer, but never lets
+        an eligible one through a spine cell that computes no credit. In
+        production no declared pair is held back here: the 2021 and
+        head-of-household returns it would catch refuse earlier.
         """
         from tenforty import years as year_manifest
 
@@ -1782,10 +1786,9 @@ class ReturnOrchestrator:
 
         Runs the native spine (gather native schedule computes → compute_spine)
         only when ``_scenario_in_spine_scope`` holds (a (year, filing status)
-        declared in years.NATIVE_SPINE_STATUSES, not EIC-eligible).
-        Out-of-scope scenarios fall back to ``_compute_1040_via_workbook`` so
-        the workbook covers the full 1040 surface (undeclared filer classes,
-        EIC, etc.) until the spine is extended."""
+        declared in years.NATIVE_SPINE_STATUSES). Out-of-scope scenarios (the
+        undeclared filer classes) fall back to ``_compute_1040_via_workbook``
+        until the spine is extended."""
         from tenforty.params.federal import load as load_params
         from tenforty.forms import f1040_spine
         params = load_params(effective_scenario.config.year)
@@ -1912,7 +1915,7 @@ class ReturnOrchestrator:
                         f"for filing status "
                         f"{effective_scenario.config.filing_status.value}, and the "
                         f"scenario has {qbi_total:.0f} of QBI. This scenario is out "
-                        "of native-1040-spine scope (EIC-possible, or a filer "
+                        "of native-1040-spine scope (a filer "
                         "class not declared in years.NATIVE_SPINE_STATUSES), so "
                         "it routes to the XLSX workbook path, which has "
                         "an `8995` (simple-path) sheet but no `8995A` sheet. Form "
@@ -2198,8 +2201,8 @@ class ReturnOrchestrator:
         spreadsheet evaluation step, the 1099-G withholding supplement, and
         the form_1040.compute step.
 
-        Remains reachable as a test-only oracle after the cutover task
-        repoints _compute_1040_pipeline at the native spine.
+        In production only filer classes outside the declared native grid
+        reach it; tests also drive it directly as an oracle.
         """
         # The oracle-only EIC answer adapter (tests/eic_oracle_adapter.py,
         # the sole writer of the workbook's EIC answers) marks the
@@ -2209,8 +2212,8 @@ class ReturnOrchestrator:
         # FAIL-CLOSED GUARD — Schedule C / Schedule SE on the workbook path.
         # The native spine wires Schedule C (net profit) and Schedule SE
         # (self-employment tax) into the 1040. This XLSX workbook path (taken
-        # by filer classes outside the declared native grid and by
-        # EIC-possible filers) does NOT wire them:
+        # by filer classes outside the declared native grid) does NOT wire
+        # them:
         # a workbook-path return carrying a Schedule C business would silently
         # emit a 1040 WITHOUT the business income and SE tax, understating both
         # income and liability. There is NO acknowledge-and-proceed (that would
@@ -2219,7 +2222,7 @@ class ReturnOrchestrator:
         # points the user there. Wiring Schedule C into the workbook path is a
         # deferred follow-on; this task FAILS CLOSED, it does not implement it.
         if effective_scenario.schedule_c_businesses:
-            # On the declared grid, the only reason a return reaches the
+            # On the declared grid, the only reason a return could reach the
             # workbook is the EIC gate: name THAT cause. The generic remedy
             # ("use a declared filer class") is impossible for this filer.
             from tenforty import years as year_manifest
@@ -2233,8 +2236,9 @@ class ReturnOrchestrator:
                     "possibly eligible for the Earned Income Credit: its "
                     "earned income and estimated AGI are below the tax "
                     "year's EIC income ceiling. tenforty does not compute the "
-                    "EIC on the native 1040 spine, and the workbook path that "
-                    "does compute it cannot carry Schedule C / Schedule SE. "
+                    "EIC on the native 1040 spine for this tax year and "
+                    "filing status, and the workbook path that does compute "
+                    "it cannot carry Schedule C / Schedule SE. "
                     "There is no acknowledge-and-proceed: the return would "
                     "either miss a credit you may be owed or leave out the "
                     "business income and self-employment tax. File this "
@@ -2243,7 +2247,7 @@ class ReturnOrchestrator:
             raise NotImplementedError(
                 "Schedule C / self-employment income is set on a scenario that "
                 "routes to the workbook (XLSX) compute path (a filer class not "
-                "declared in years.NATIVE_SPINE_STATUSES, or EIC-eligible). "
+                "declared in years.NATIVE_SPINE_STATUSES). "
                 "tenforty has NOT wired Schedule C / Schedule SE into the "
                 "workbook path; they are supported only on the NATIVE 1040 "
                 "spine. There is no acknowledge-and-proceed — the workbook "
@@ -2273,7 +2277,7 @@ class ReturnOrchestrator:
                 "deduction and overstate AGI. There is no acknowledge-and-"
                 "proceed: this deduction is honored only on the NATIVE 1040 "
                 "spine. A workbook-path scenario (a filer class not declared in "
-                "years.NATIVE_SPINE_STATUSES, or an EIC-possible filer) with "
+                "years.NATIVE_SPINE_STATUSES) with "
                 "self_employed_health_insurance_deduction set cannot be "
                 "computed until the deferred workbook input wiring (ticket "
                 "(dd)) lands. Use the native path, which supports the field."
@@ -4288,7 +4292,7 @@ class ReturnOrchestrator:
         ⚠️ SCOPE -- the no-drift guarantee above is NATIVE-PATH ONLY. It does
         NOT hold on the XLSX workbook path, which _compute_1040_pipeline uses
         for every out-of-spine-scope scenario (filer classes outside the
-        declared native grid, and any EIC-possible filer). The workbook's Interest_Inc / Dividend_Inc named
+        declared native grid). The workbook's Interest_Inc / Dividend_Inc named
         ranges are 1099-only: oracle.flattener emits k1_<letter>_interest_income
         and ..._ordinary_dividends, but F1040.INPUTS carries no such keys, and
         oracle.engine drops unmapped input keys silently. So for that filer
@@ -4296,7 +4300,7 @@ class ReturnOrchestrator:
         1099 slice, while the Schedule B emitted in the same packet DOES carry
         the K-1 payers (form_sch_b.compute receives the fanout regardless of
         which 1040 path ran). The $1,400-on-a-1099 + $1,400-on-a-K-1 case is
-        therefore still unfixed for an MFJ or EIC-possible filer, and their
+        therefore still unfixed for a filer outside that grid, and their
         K-1 interest/dividends are still outside AGI.
 
         That gap is PRE-EXISTING -- this method's change did not create it and
@@ -4504,8 +4508,7 @@ class ReturnOrchestrator:
 
         - Years outside years.SCHEDULE_C_FAMILY_YEARS (the family's policy
           floor).
-        - WORKBOOK-PATH returns (undeclared filer classes or EIC-possible
-          filers). The
+        - WORKBOOK-PATH returns (undeclared filer classes). The
           workbook's 1040 line 17 can include the alternative minimum tax and
           its line 24 can include the net investment income tax; forms/sch_2
           models neither. A Schedule 2 built from the modeled components

@@ -375,8 +375,8 @@ class RadioTokenGeometryTests(unittest.TestCase):
 
 
 class PresentationKeysTests(unittest.TestCase):
-    """presentation_keys across every filing status (MFJ/MFS cannot go through
-    the workbook, so the pure function is exercised directly)."""
+    """presentation_keys across every filing status (the pure function,
+    exercised directly)."""
 
     def test_personal_exemption_count_and_amount_per_status(self):
         expected_count = {

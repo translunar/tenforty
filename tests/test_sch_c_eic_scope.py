@@ -1,15 +1,16 @@
 """EIC-scope AGI estimate must include Schedule C net profit (partial-total fix).
 
-`ReturnOrchestrator._scenario_in_spine_scope` builds a cheap `agi_estimate` to
-gate whether a single filer is *possibly* EIC-eligible (below the year's EIC
-income ceiling) and therefore must route to the XLSX workbook rather than the
-native 1040 spine. That estimate is documented to "include ALL scenario income
-components", but the Schedule C / SE unit added Schedule C net profit to the
-model WITHOUT adding it to this aggregate -- a partial total.
+`orchestrator.eic_possible` builds a cheap `agi_estimate` to gate whether a
+filer is *possibly* EIC-eligible (below the year's EIC income ceiling). When
+this test was written such a return routed to the XLSX workbook rather than the
+native 1040 spine; single and joint returns for 2022-2025 now stay native.
+That estimate is documented to "include ALL scenario income components", but
+the Schedule C / SE unit added Schedule C net profit to the model WITHOUT
+adding it to this aggregate -- a partial total.
 
 Consequence (the class this unit exists to serve): a single filer with LOW W-2
 wages (below the EIC ceiling) but HIGH Schedule C net profit (so true AGI clears
-the ceiling) reads as low-AGI, routes to the workbook, and hits the Task-8
+the ceiling) read as low-AGI, routed to the workbook, and hit the Task-8
 fail-closed refusal (the workbook path does not wire Schedule C / SE) -- instead
 of computing natively on the spine that now supports Schedule C.
 

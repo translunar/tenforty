@@ -361,9 +361,9 @@ class K1OrdinaryIncomeRoundingMatchesScheduleBTests(unittest.TestCase):
 # the preamble's answer. A test that stops at the preamble cannot see that.
 #
 # ⚠️ SCOPE NOTE FOR EVERY CLASS BELOW — NATIVE-SPINE PATH ONLY.
-# Every scenario here is a SINGLE filer, and that is load-bearing rather than
-# incidental. ``_compute_1040_pipeline`` routes out-of-spine-scope scenarios
-# (non-single filers, and any EIC-possible filer) to the XLSX workbook, which
+# Every scenario here is a SINGLE filer, which keeps it on the native spine.
+# ``_compute_1040_pipeline`` routes filing statuses outside the native grid
+# (married filing separately, qualifying widow(er)) to the XLSX workbook, which
 # never calls ``compute_income_preamble`` at all: its line 2b/3b named ranges
 # are 1099-only and the flattener's K-1 interest/dividend keys are dropped
 # because ``F1040.INPUTS`` has no slot for them. So for THAT filer class a
@@ -475,14 +475,14 @@ MIXED_AGI_WITHOUT_K1 = 107_000
 class K1IncomeReachesLines2b3bAndAgiTests(_OrchestratorTestCase):
     """Task 4 Step 1 — the end-to-end test.
 
-    On the native spine (see the SCOPE NOTE above this class — a non-single
-    filer routes to the workbook, where this is still broken, follow-up unit
-    (r)), a K-1's interest and ordinary dividends must reach 1040 lines 2b
-    and 3b and be INSIDE adjusted gross income. Before this unit landed they
-    reached the emitted Schedule B (via the Schedule E Part II fanout) but
-    were silently dropped by the native spine, so the 1040 and its own
-    Schedule B reported different totals on the same return and tax was
-    understated.
+    On the native spine (see the SCOPE NOTE above this class — a filing
+    status outside the native grid routes to the workbook, where this is still
+    broken, follow-up unit (r)), a K-1's interest and ordinary dividends must
+    reach 1040 lines 2b and 3b and be INSIDE adjusted gross income. Before
+    this unit landed they reached the emitted Schedule B (via the Schedule E
+    Part II fanout) but were silently dropped by the native spine, so the 1040
+    and its own Schedule B reported different totals on the same return and
+    tax was understated.
 
     See ``_mixed_source_scenario`` for the scenario and the full derivation.
     """
@@ -592,7 +592,7 @@ class K1VersusForm1099ChannelEquivalenceTests(_OrchestratorTestCase):
     class pins it only where it actually does.
 
     1. Native spine only — see the SCOPE NOTE above this class. On the XLSX
-       workbook path (non-single or EIC-possible filers) the two channels
+       workbook path (filing statuses outside the native grid) the two channels
        STILL diverge, because that path never consults the income preamble;
        that is follow-up unit (r).
     2. WHOLE-DOLLAR AMOUNTS ONLY, even on the native spine. The K-1 leg
@@ -992,7 +992,7 @@ class ScheduleBGateCountsK1IncomeTests(_OrchestratorTestCase):
 
     ⚠️ SCOPE -- "native-spine path" above is load-bearing, not a hedge. Every
     scenario in this class is a SINGLE filer, which is what keeps it on the
-    native spine. A non-single or EIC-possible filer routes to the XLSX
+    native spine. A filing status outside the native grid routes to the XLSX
     workbook, whose line 2b/3b named ranges are 1099-only, so for that filer
     class the 1,400 + 1,400 case below is STILL BROKEN and this class does not
     say otherwise. See the scope note on

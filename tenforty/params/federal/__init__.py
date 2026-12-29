@@ -45,8 +45,9 @@ class FederalParams:
     # a 2024 return looks back to 2023 (also $10k/$5k).
     prior_year_salt_cap: dict[str, int]
     # EIC income ceilings keyed by number of qualifying children (0, 1, 2, 3+).
-    # Scope-gate threshold only; no EIC math in the native spine. Each value is
-    # the LARGEST AGI at which ANY filing status can still claim the EITC —
+    # Gate threshold only (orchestrator.eic_possible); the native childless
+    # credit is figured from the eic_* fields below, not from this. Each value
+    # is the LARGEST AGI at which ANY filing status can still claim the EITC —
     # i.e. the MFJ-column maximum by construction (MFJ has the highest ceiling).
     # A deliberately conservative gate: it is applied to every declared
     # status, and for single and head-of-household filers the higher MFJ

@@ -1,12 +1,13 @@
 """Fail-closed guard: Schedule C / SE activity on the XLSX workbook path.
 
-The native single-filer spine wires Schedule C (net profit) and Schedule SE
+The native spine wires Schedule C (net profit) and Schedule SE
 (self-employment tax) into the 1040. The XLSX workbook path
-(`_compute_1040_via_workbook`, taken by non-single / EIC-possible filers) does
-NOT wire Schedule C / SE — the workbook would silently emit a return WITHOUT the
+(`_compute_1040_via_workbook`, taken by filing statuses outside the native
+grid: married filing separately and qualifying widow(er)) does NOT wire
+Schedule C / SE — the workbook would silently emit a return WITHOUT the
 business income and SE tax. Until that wiring lands, a workbook-path return
-carrying a Schedule C business must REFUSE loudly rather than understate income
-and tax.
+carrying a Schedule C business must REFUSE loudly rather than understate
+income and tax.
 
 These tests exercise the guard WITHOUT LibreOffice: the guard sits at the very
 top of `_compute_1040_via_workbook`, before any spreadsheet evaluation, so the
@@ -86,6 +87,8 @@ class SchCWorkbookGuardTests(unittest.TestCase):
         # An off-grid reroute keeps the generic message: the EIC-specific
         # cause is only for a filer on the declared grid.
         self.assertNotIn("earned income credit", msg)
+        # EIC-possible returns no longer route here, so it is not a cause.
+        self.assertNotIn("eic-eligible", msg)
 
     def test_does_not_fire_when_no_business_on_workbook_path(self):
         """SAME workbook-path scenario, no business -> guard lets it through.

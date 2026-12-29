@@ -260,8 +260,8 @@ class SchCNetLossReturnTests(unittest.TestCase):
 class SchCLossEicRoutingTests(unittest.TestCase):
     """The EIC-ceiling routing estimate must count a Schedule C loss. Wages
     alone clear the ceiling, but wages minus the loss do not: that filer is
-    possibly EIC-eligible and must NOT route to the native spine, which does
-    no EIC math."""
+    possibly EIC-eligible and must NOT route native on a year whose spine does
+    not compute the credit."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

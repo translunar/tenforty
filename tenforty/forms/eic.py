@@ -7,9 +7,9 @@ income test, the Step 4 age test, Step 5's earned income, and Worksheet A
 published EIC Table (tenforty.eic_table — the table is the method; the
 params formula only cross-checks it). Pure: no I/O beyond the table asset.
 
-Eligibility FACTS (main home, SSN, dependency, nonresident alien) are not
-read here yet; the eic_eligibility block feeds them in a later step. Until
-then the caller must not route a return here except from tests.
+Eligibility FACTS (main home, SSN, dependency, nonresident alien) come from
+the scenario's eic_eligibility block (``apply_eligibility_facts``). The spine
+calls this only for the (year, status) pairs in years.NATIVE_EIC_STATUSES.
 """
 import dataclasses
 import datetime

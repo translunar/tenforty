@@ -45,8 +45,8 @@ def _at_risk_loss(year):
 
 
 def _unnamed_business(year):
-    # Line A blank: no description is given. The W-2 keeps the return on
-    # the native path (no-W-2 returns route to the workbook).
+    # Line A blank: no description is given. The W-2 keeps the return over
+    # the EIC ceiling.
     return _build(year, [ScheduleCBusiness(
         gross_receipts=20_000.0, supplies=500.0)],
         w2s=[_w2("Example Employer", 60_000.0)])

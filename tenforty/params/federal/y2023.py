@@ -16,8 +16,8 @@ _QW  = FilingStatus.QUALIFYING_WIDOW.value
 # qualifying children (0, 1, 2, 3+). Rev. Proc. 2022-38 §3.06, "Completed
 # Phaseout Amount (Married Filing Jointly)" row: None=$24,210, One=$53,120,
 # Two=$59,478, Three or More=$63,398. The largest AGI at which any filing
-# status can claim EITC. Conservative scope-gate threshold only; no credit
-# math in the native spine.
+# status can claim EITC. Conservative gate threshold only; the native
+# childless credit is figured from the eic_* fields below.
 _EIC_CEILING = {0: 24_210, 1: 53_120, 2: 59_478, 3: 63_398}
 
 PARAMS = FederalParams(

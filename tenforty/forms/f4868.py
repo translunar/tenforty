@@ -161,7 +161,8 @@ def total_tax_liability_line_24(f1040: dict) -> float | None:
 
     NO SEPARATE DIAGNOSTIC GUARD ON THE HARVESTED KEY. The workbook's refusal
     channel (`forms/f1040.py::workbook_refusal`) fires at harvest time, before
-    any harvested tax figure reaches this module, for every MFJ/MFS filer.
+    any harvested tax figure reaches this module, on every return the sheet
+    declined to compute.
     A guard here would be redundant; do not add one.
 
     Returns None when line 16 is missing entirely, so that the single, named

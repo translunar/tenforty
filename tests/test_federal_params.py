@@ -34,7 +34,7 @@ class FederalParamsTests(unittest.TestCase):
         # 2025 MFJ EITC maximum-AGI limits (Rev. Proc. 2024-40), used as the
         # orchestrator's conservative scope-gate threshold. Pinned so a future
         # from-memory edit can't silently regress them (a too-low ceiling would
-        # admit possibly-EIC-eligible single filers to the no-EIC native spine).
+        # let a possibly-EIC-eligible return past the refusals it feeds).
         p = load(2025)
         self.assertEqual(
             p.eic_income_ceiling,

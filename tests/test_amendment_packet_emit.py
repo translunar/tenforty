@@ -89,14 +89,15 @@ def _wages_and_interest_only(scenario):
 
 
 def _build_eic_eligible_qbi_scenario(k1_qbi_amount: float) -> Scenario:
-    """Single filer, low enough wages to be EIC-eligible (out of native-spine
-    scope -> routes to `_compute_1040_via_workbook`, the oracle path Bug #6
-    fixes), plus an S-corp K-1 so Form 8995 yields a nonzero QBI deduction.
+    """Single filer, low enough wages to be EIC-eligible, sent down
+    `_compute_1040_via_workbook` (the oracle path Bug #6 fixes) by the test
+    that uses it, plus an S-corp K-1 so Form 8995 yields a nonzero QBI
+    deduction.
 
     Wages $8,000 + K-1 ordinary business income (== `k1_qbi_amount`) keeps
     the EIC cheap-ceiling-gate estimate under the 2025 single/0-dependent
     ceiling ($26,214) for both the $10,000 and $15,000 K-1 amounts this test
-    uses, so both the "original" and "amended" twins stay oracle-routed.
+    uses.
     """
     defaults = scope_out_attestation_defaults()
     for name in (
