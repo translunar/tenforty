@@ -169,6 +169,20 @@ CALIFORNIA_FORMS: tuple[str, ...] = ("f540", "sch_ca", "sch_d_540", "ftb3532")
 SCORP_FEDERAL_YEARS: tuple[int, ...] = (2021, 2022, 2023, 2024, 2025, 2026)
 SCORP_FORMS: tuple[str, ...] = ("f1120s", "f1120s_k1")
 
+# The page 1 line Form 1120-S prints "Other deductions (attach statement)" on.
+# The 2023 revision put the energy efficient buildings deduction on line 19 and
+# moved this one down. Checked against the form inventories in
+# tests/test_statement_other_deductions.py.
+_F1120S_OTHER_DEDUCTIONS_LINE: dict[int, int] = {
+    2021: 19, 2022: 19, 2023: 20, 2024: 20, 2025: 20, 2026: 20,
+}
+
+
+def f1120s_other_deductions_line(year: int) -> int:
+    """The line number of "Other deductions" on that year's Form 1120-S."""
+    return _F1120S_OTHER_DEDUCTIONS_LINE[year]
+
+
 # California S-corp family: Form 100S compute and emit (emit has landed —
 # PdfF100S/PdfF100SK1 + _emit_ca_scorp_pdfs_internal, exposed via public
 # run_full_california_scorp_return; the completeness gate tracks pack contents).

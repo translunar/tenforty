@@ -88,7 +88,7 @@ class Fed1120SPage1Tests(_EmitBase):
                 setattr(inc, k, v)
             elif hasattr(ded, k) and k != "compensation_of_officers":
                 setattr(ded, k, v)
-        # PDF emit requires the line 19 statement rows (merge of the
+        # PDF emit requires the attached statement rows (merge of the
         # other-deductions-statement gate with this branch's fixtures).
         if ded.other_deductions and not ded.other_deductions_components:
             ded.other_deductions_components = [

@@ -51,7 +51,7 @@ class _EmitBase(unittest.TestCase):
         set_tax_year(s, year)
         s.s_corp_return.deductions.rents = 1200.0
         s.s_corp_return.deductions.other_deductions = 300.0
-        # PDF emit requires the line 19 statement rows (they foot to 300).
+        # PDF emit requires the attached statement rows (they foot to 300).
         s.s_corp_return.deductions.other_deductions_components = [
             OtherDeductionComponent("Synthetic misc expense", 300.0)]
         return s

@@ -1,4 +1,5 @@
-"""Form 1120-S line 19 'Other deductions (attach statement)' statement.
+"""Form 1120-S 'Other deductions (attach statement)' statement: line 19 on the
+2021-2022 forms, line 20 from 2023.
 
 Synthetic data only. Covers: scenario loader (fail-closed, footing rule),
 PDF-emit enforcement, the renderer, and packet placement."""
@@ -10,7 +11,10 @@ from pathlib import Path
 
 import pypdf
 
+from tenforty import years
+from tenforty.declarations import inventory
 from tenforty.filing.statement_other_deductions import (
+    other_deductions_footing_problem,
     render_ca_100s_other_deductions_statement,
     render_other_deductions_statement,
 )
@@ -18,7 +22,7 @@ from tenforty.models import OtherDeductionComponent
 from tenforty.orchestrator import ReturnOrchestrator
 from tenforty.pdf_packet import FEDERAL_CORPORATE, classify_key, ordered_members
 from tenforty.scenario import load_scenario
-from tests._scorp_fixtures import _make_v1_scenario
+from tests._scorp_fixtures import _make_v1_scenario, set_tax_year
 from tests.test_scenario_scorp import _YAML_WITH_SCORP
 
 _COMPS = [
@@ -137,6 +141,38 @@ class EmitEnforcementTests(unittest.TestCase):
         self.assertIn("1500", str(cm.exception))
         self.assertIn("1600", str(cm.exception))
 
+    def test_statement_names_the_line_of_that_years_form(self):
+        for year, line in ((2021, 19), (2022, 19), (2023, 20), (2024, 20),
+                           (2025, 20), (2026, 20)):
+            with self.subTest(year=year):
+                s = _with_components(1500.0, _COMPS)
+                set_tax_year(s, year)
+                _r, emitted = self.orch.run_full_federal_scorp_return(
+                    s, Path(self._tmp.name) / f"o{year}")
+                text = pypdf.PdfReader(str(
+                    emitted["1120s_other_deductions_stmt"])
+                ).pages[0].extract_text()
+                self.assertIn(f"Form 1120-S, Line {line} — Other Deductions "
+                              f"Statement", text)
+                self.assertIn(f"Total other deductions (Form 1120-S, line "
+                              f"{line})", text)
+
+    def test_missing_statement_refusal_names_that_years_line(self):
+        from tenforty.forms import f1120s
+        for year, line in ((2022, 19), (2023, 20)):
+            with self.subTest(year=year):
+                s = _make_v1_scenario(other_deductions=1500.0)
+                set_tax_year(s, year)
+                with self.assertRaises(ValueError) as cm:
+                    f1120s.check_other_deductions_statement_for_emit(s)
+                self.assertIn(f"Form 1120-S line {line} 'Other deductions'",
+                              str(cm.exception))
+
+    def test_footing_refusal_names_no_line(self):
+        # Raised at load too, where the tax year is not at hand.
+        problem = other_deductions_footing_problem(_COMPS, 1600.0)
+        self.assertNotRegex(problem, r"line \d")
+
     def test_zero_other_deductions_emits_no_statement(self):
         s = _make_v1_scenario(other_deductions=0.0)
         _r, emitted = self.orch.run_full_return(s, Path(self._tmp.name) / "o")
@@ -154,7 +190,7 @@ class RendererTests(unittest.TestCase):
             r = pypdf.PdfReader(str(self._render(d)))
             self.assertEqual(len(r.pages), 1)
             text = r.pages[0].extract_text()
-            for needle in ("Form 1120-S, Line 19", "Other Deductions Statement",
+            for needle in ("Form 1120-S, Line 20", "Other Deductions Statement",
                            "Example S-Corp Inc.", "00-0000000", "2025",
                            "Software subscriptions", "Bank fees",
                            "1,200", "300", "Total", "1,500"):
@@ -180,24 +216,45 @@ class RendererBytePinTests(unittest.TestCase):
     # reportlab 5.0.0 (main's pinned version): a renderer-library bump moves
     # these digests and must be re-pinned deliberately.
     PINS = {
-        "1120s": "0495acc2a2036bde29dd44f50b6866242d4089639ba55baabcda5f8a9431d23c",
-        "100s": "356499affaf01eb7162069fe725a526e320024ba3803b82c0b9428d05a540f55",
+        # 2022 prints line 19; unchanged since the original pin.
+        ("1120s", 2022):
+            "983ebf9f1e0443efb18e4421bbd040a4710cd81f829cb512de96e34d1a5c8ce8",
+        # Re-pinned when the label became line 20; only the label moved.
+        ("1120s", 2025):
+            "64ef80b7d20c857a80ce5791b18c1e3c23e67c880340a35d8ad7bb479028a948",
+        ("100s", 2025): "356499affaf01eb7162069fe725a526e320024ba3803b82c0b9428d05a540f55",
     }
 
-    def _digest(self, render):
+    def _digest(self, render, year=2025):
         with tempfile.TemporaryDirectory() as d:
             path = render(entity_name="Example S-Corp Inc.", ein="00-0000000",
-                          year=2025, components=_COMPS,
+                          year=year, components=_COMPS,
                           output_path=Path(d) / "s.pdf")
             return hashlib.sha256(path.read_bytes()).hexdigest()
 
     def test_1120s_statement_bytes(self):
-        self.assertEqual(self._digest(render_other_deductions_statement),
-                         self.PINS["1120s"])
+        for year in (2022, 2025):
+            with self.subTest(year=year):
+                self.assertEqual(
+                    self._digest(render_other_deductions_statement, year),
+                    self.PINS["1120s", year])
 
     def test_100s_statement_bytes(self):
         self.assertEqual(self._digest(render_ca_100s_other_deductions_statement),
-                         self.PINS["100s"])
+                         self.PINS["100s", 2025])
+
+
+class OtherDeductionsLineTests(unittest.TestCase):
+    def test_every_year_matches_the_printed_form(self):
+        # The inventories are extracted from the official form PDFs.
+        for year in years.SCORP_FEDERAL_YEARS:
+            with self.subTest(year=year):
+                printed = [line.label
+                           for line in inventory.load("f1120s", year).lines
+                           if line.text.startswith(
+                               "Other deductions (attach statement)")]
+                self.assertEqual(
+                    printed, [str(years.f1120s_other_deductions_line(year))])
 
 
 class CaEmitTests(unittest.TestCase):

@@ -52,7 +52,7 @@ NON_FILL_EMITTED: Mapping[str, str] = {
         "Section 199A Statement A per shareholder: a generated statement "
         "page (reportlab), not a form fill",
     "1120s_other_deductions_stmt":
-        "Form 1120-S line 19 other-deductions statement: a generated "
+        "Form 1120-S other-deductions statement: a generated "
         "statement page, not a form fill",
     "f100s_other_deductions_stmt":
         "Form 100S other-deductions statement: a generated statement page, "

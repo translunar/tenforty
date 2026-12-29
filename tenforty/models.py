@@ -1137,14 +1137,14 @@ class SCorpIncome:
 
 @dataclass(frozen=True)
 class OtherDeductionComponent:
-    """One row of the Form 1120-S line 19 'Other deductions' attached statement."""
+    """One row of the Form 1120-S 'Other deductions' attached statement."""
     description: str
     amount: float
 
 
 @dataclass
 class SCorpDeductions:
-    """Caller-supplied aggregates for Form 1120-S Deductions lines 7–19.
+    """Caller-supplied aggregates for the Form 1120-S Deductions section.
 
     ``compensation_of_officers`` is the Form 1125-E line 4 total; Form 1125-E
     line-item detail is out of scope for v1. ``depreciation`` is also a
@@ -1169,7 +1169,7 @@ class SCorpDeductions:
     # (section 179D, Form 7205), 2023+ forms. Must be 0: a nonzero claim cannot
     # be printed without the attached Form 7205, so compute refuses it.
     energy_efficient_buildings_deduction: float = 0.0
-    # Itemization of ``other_deductions`` for the attached line 19 statement.
+    # Itemization of ``other_deductions`` for the attached statement.
     # Empty = no statement can be generated (PDF emit refuses a nonzero
     # other_deductions without it). When present, the per-item-rounded sum
     # must equal the rounded ``other_deductions``.

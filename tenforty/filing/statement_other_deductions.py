@@ -1,9 +1,10 @@
-"""Render the 'Form 1120-S, Line 19 — Other Deductions Statement' page.
+"""Render the 'Form 1120-S, Line N — Other Deductions Statement' page.
 
-Form 1120-S line 19 reads "Other deductions (attach statement)"; the IRS
+Form 1120-S has a line "Other deductions (attach statement)", whose number
+depends on the year (``years.f1120s_other_deductions_line``); the IRS
 provides no form for the statement, so tenforty synthesizes a one-page
 itemization from the scenario's ``other_deductions_components``. The
-description/amount rows foot to the line 19 total by construction (see
+description/amount rows foot to that line's total by construction (see
 ``other_deductions_footing_problem``)."""
 from pathlib import Path
 from typing import Sequence
@@ -14,6 +15,7 @@ from reportlab.pdfgen import canvas
 
 from tenforty.models import OtherDeductionComponent
 from tenforty.rounding import irs_round
+from tenforty.years import f1120s_other_deductions_line
 
 _ROWS_PER_PAGE_LIMIT = 30  # single-page statement; refuse rather than overflow
 
@@ -41,23 +43,24 @@ def other_deductions_footing_problem(
         return (
             "s_corp_return.deductions.other_deductions_components sum to "
             f"{stmt} (after per-item rounding) but other_deductions rounds "
-            f"to {line}; the line 19 statement must foot to the form.")
+            f"to {line}; the attached statement must foot to the form.")
     return None
 
 
 def render_other_deductions_statement(
     entity_name: str, ein: str, year: int,
     components: Sequence[OtherDeductionComponent], output_path: Path,
-    *, title: str = "Form 1120-S, Line 19 — Other Deductions Statement",
+    *, title: str | None = None,
     subtitle: str | None = None,
-    total_label: str = "Total other deductions (Form 1120-S, line 19)",
+    total_label: str | None = None,
     name_label: str = "Corporation's name",
     id_label: str = "Corporation's EIN",
 ) -> Path:
     """Render the statement to ``output_path``. Deterministic (invariant=1,
-    fixed creator/producer), like ``render_199a_statement_a``. The header
-    labels default to the corporation's; an individual's statement (the
-    Schedule 1 line 8z statement) passes its own. The 1120-S and 100S
+    fixed creator/producer), like ``render_199a_statement_a``. The title and
+    total label default to the Form 1120-S line of ``year``, and the header
+    labels to the corporation's; an individual's statement (the Schedule 1
+    line 8z statement) passes its own. The 1120-S and 100S
     statement bytes are pinned (tests/test_statement_other_deductions.py)."""
     if not components:
         raise ValueError("other-deductions statement needs at least one row")
@@ -65,6 +68,12 @@ def render_other_deductions_statement(
         raise ValueError(
             f"other-deductions statement supports at most "
             f"{_ROWS_PER_PAGE_LIMIT} rows on one page; got {len(components)}")
+    if title is None:
+        line = f1120s_other_deductions_line(year)
+        title = f"Form 1120-S, Line {line} — Other Deductions Statement"
+    if total_label is None:
+        line = f1120s_other_deductions_line(year)
+        total_label = f"Total other deductions (Form 1120-S, line {line})"
     c = canvas.Canvas(str(output_path), pagesize=letter, invariant=1)
     c.setTitle(f"{title} {year}")
     c.setCreator("tenforty")
@@ -116,7 +125,7 @@ def render_ca_100s_other_deductions_statement(
     components: Sequence[OtherDeductionComponent], output_path: Path,
 ) -> Path:
     """The same itemization titled for California Form 100S Schedule F line 20
-    (a pass-through of the federal line 19 figure)."""
+    (a pass-through of the federal other-deductions figure)."""
     return render_other_deductions_statement(
         entity_name, ein, year, components, output_path,
         title="Form 100S, Schedule F, Line 20 — Other Deductions Statement",

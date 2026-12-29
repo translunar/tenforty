@@ -29,6 +29,7 @@ from tenforty.filing.statement_other_deductions import (
     other_deductions_footing_problem,
 )
 from tenforty.rounding import irs_round
+from tenforty.years import f1120s_other_deductions_line
 
 
 # `int` (not `float`) values: each entry is the rounded form of 0.0 per
@@ -109,12 +110,13 @@ def _compute_income(r: SCorpReturn) -> dict:
 
 
 def _compute_deductions(r: SCorpReturn, income: dict) -> dict:
-    """Form 1120-S Deductions section (lines 7-21).
+    """Form 1120-S Deductions section (lines 7-21; 7-22 from 2023).
 
     Rounding election (see `_compute_income`): each deduction line prints
-    rounded, line 20 is the sum of the PRINTED lines 7-19, and line 21 is
-    printed line 6 minus printed line 20 in integer arithmetic with no
-    outer re-round. Same convention as the Schedule SE R10 ruling.
+    rounded, total deductions is the sum of the PRINTED deduction lines, and
+    ordinary business income is printed line 6 minus that printed total, in
+    integer arithmetic with no outer re-round. Same convention as the
+    Schedule SE R10 ruling.
     """
     d = r.deductions
     if d.energy_efficient_buildings_deduction != 0:
@@ -314,11 +316,11 @@ def _compute_schedule_b(r: SCorpReturn) -> dict:
 
 
 def check_other_deductions_statement_for_emit(scenario: Scenario) -> None:
-    """Refuse to print line 19 with a nonzero amount and no attached statement.
+    """Refuse to print other deductions with no attached statement.
 
-    IRS Form 1120-S line 19 says "Other deductions (attach statement)", so a
-    PDF emit needs the itemization; components that do not foot to the line
-    are refused too. Compute-only paths never call this."""
+    The IRS form line reads "Other deductions (attach statement)", so a PDF
+    emit needs the itemization; components that do not foot to the line are
+    refused too. Compute-only paths never call this."""
     r = scenario.s_corp_return
     if r is None:
         return
@@ -326,7 +328,9 @@ def check_other_deductions_statement_for_emit(scenario: Scenario) -> None:
     if not d.other_deductions_components:
         if irs_round(d.other_deductions) != 0:
             raise ValueError(
-                "Form 1120-S line 19 'Other deductions' is "
+                f"Form 1120-S line "
+                f"{f1120s_other_deductions_line(scenario.config.year)} "
+                f"'Other deductions' is "
                 f"{irs_round(d.other_deductions):,} but the IRS requires an "
                 "attached statement itemizing it: add "
                 "s_corp_return.deductions.other_deductions_components "

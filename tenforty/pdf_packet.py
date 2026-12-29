@@ -11,7 +11,7 @@ mapping and concatenates member PDFs with pypdf. It performs no tax compute.
 Four packets are defined:
 - ``federal_individual`` — Form 1040 + its schedules/forms (attachment order).
 - ``federal_corporate`` — Form 1120-S + one Schedule K-1 per shareholder + one
-  §199A Statement A per shareholder + the line 19 Other Deductions statement
+  §199A Statement A per shareholder + the Other Deductions statement
   (when itemized). An 1120-S is a separate filing from the
   1040, so it is never folded into the individual packet.
 - ``california_corporate`` — CA Form 100S + one Schedule K-1 (100S) per
