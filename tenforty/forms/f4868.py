@@ -134,7 +134,8 @@ def total_tax_liability_line_24(f1040: dict) -> float | None:
         correctly includes NIIT while this COMPOSED one cannot. That asymmetry
         is tracked as ticket (s). It is not a defect introduced here — it is
         the harvest being more complete than the composition, which is itself
-        the argument for harvesting.
+        the argument for harvesting. `orchestrator.refuse_unmodeled_niit` is
+        the guard: a native return that may owe NIIT emits no Form 4868.
 
     What is NOT a silent gap:
       - Self-employment tax. It IS composed in: the spine computes Schedule SE

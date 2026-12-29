@@ -92,6 +92,12 @@ name the same line differently.
                                   line-24 key but does publish lines 22 and
                                   23, whose sum is line 24 (it is the same
                                   composition the spine settles against).
+    NIIT not included, up to      ``niit_not_computed_ceiling``
+                                  — on no form: the net investment income tax
+                                  (Form 8960) the native spine does not
+                                  compute and this return may owe. Total tax
+                                  and the bottom line leave it out, so the
+                                  cover says so beside them.
     Payments                      ``total_payments``                            (33)
     BOTTOM LINE                   refund: ``overpaid``                          (34)
                                   owe:    ``amount_owed``                       (37)
@@ -455,6 +461,8 @@ _VOCABULARY: tuple[tuple[str, str, Callable[[Mapping], _Cell | None], bool], ...
      _sum_required("schedule2_tax", "other_taxes"), False),
     ("Tax", "Credits", _key("total_credits"), False),
     ("Tax", "Total tax", lambda r: _money(_total_tax_amount(r)), False),
+    ("Tax", "NIIT not included, up to",
+     _key("niit_not_computed_ceiling"), False),
     ("Tax", "Payments", _key("total_payments"), False),
     ("Tax", "BOTTOM LINE", _federal_bottom_line, True),
     ("California", "CA AGI", _key("f540_ca_agi"), False),

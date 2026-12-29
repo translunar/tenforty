@@ -951,7 +951,9 @@ def compute_spine(
     # claim that "the oracle workbook exports no Form 8960 named range" was
     # false in every year. The underlying gap — native NIIT is unmodeled — is
     # tracked as ticket (s), post-package; do NOT fix it here and do not add an
-    # attestation for it, both are (s)'s scope.
+    # attestation for it, both are (s)'s scope. Until then the gap is stated,
+    # not silent: orchestrator.unmodeled_niit_ceiling puts what may be missing
+    # in the results, and orchestrator.refuse_unmodeled_niit stops the emit.
     #
     # THE PARITY BATTERY STILL PASSES, for two reasons that are worth stating
     # because a green test resting on a false stated reason is one nobody can

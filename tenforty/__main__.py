@@ -13,7 +13,7 @@ import pypdf
 
 from tenforty import pdf_packet
 from tenforty.forms.depreciation.resolver import recon_groups
-from tenforty.orchestrator import ReturnOrchestrator
+from tenforty.orchestrator import NIIT_NOT_COMPUTED_KEY, ReturnOrchestrator
 from tenforty.rounding import irs_round
 from tenforty.scenario import load_scenario
 
@@ -52,6 +52,20 @@ def print_results(results: dict, stream: TextIO = sys.stdout) -> None:
     print(f"  {'total_deductions':25s} ${applied:>12,}   ({label})", file=stream)
 
     _print_depreciation_recon(results, stream)
+    _print_unmodeled_niit(results, stream)
+
+
+def _print_unmodeled_niit(results: dict, stream: TextIO) -> None:
+    """Printed whenever the return may owe net investment income tax the
+    native spine did not compute: a refund shown above is then too high."""
+    ceiling = results.get(NIIT_NOT_COMPUTED_KEY)
+    if not ceiling:
+        return
+    print("", file=stream)
+    print("=== Not Included ===", file=stream)
+    print("  Net investment income tax (Form 8960) is not computed. This "
+          f"return may owe\n  up to ${ceiling:,} more than the figures above "
+          "show, so its federal PDFs\n  cannot be produced.", file=stream)
 
 
 def _print_depreciation_recon(results: dict, stream: TextIO) -> None:

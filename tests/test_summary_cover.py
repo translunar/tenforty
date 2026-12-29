@@ -186,6 +186,14 @@ class VocabularyMappingTests(unittest.TestCase):
         rows = _rows([_snap(_native_results()), _snap(partial)])
         self.assertEqual(rows["Other taxes (Sch 2)"], ["2,826", "—"])
 
+    def test_niit_left_out_of_the_totals_is_stated(self):
+        rows = _rows([_snap(_native_results()),
+                      _snap(_native_results(niit_not_computed_ceiling=1900))])
+        self.assertEqual(rows["NIIT not included, up to"], ["—", "1,900"])
+        # Only then: a cover with nothing missing has no such row.
+        self.assertNotIn("NIIT not included, up to",
+                         _rows([_snap(_native_results())]))
+
     def test_itemized_deduction_is_labeled(self):
         rows = _rows([_snap(_native_results(
             standard_deduction=0, schedule_a_total=21000,
