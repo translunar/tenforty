@@ -1,0 +1,1917 @@
+{
+ "form": "f1120s",
+ "key": 2026,
+ "jurisdiction": "federal",
+ "source": "pdfs/federal/2026/f1120s.pdf",
+ "source_sha256": "1a421bec88ddc9abe4a9b3435d5e8189c2298b2e51b5abb648b799c3094bc1b8",
+ "lines": [
+  {
+   "page": 1,
+   "section": "",
+   "label": "A",
+   "text": "Selection",
+   "bbox": [
+    36.0,
+    96.67,
+    40.8,
+    105.03
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "D",
+   "text": "Employer identification number",
+   "bbox": [
+    472.0,
+    96.67,
+    477.19,
+    105.03
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "B",
+   "text": "Business",
+   "bbox": [
+    36.0,
+    120.17,
+    40.93,
+    128.52
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "E",
+   "text": "Date incorporated",
+   "bbox": [
+    472.0,
+    120.17,
+    476.54,
+    128.52
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "F",
+   "text": "Total assets (see instructions)",
+   "bbox": [
+    472.0,
+    144.18,
+    476.15,
+    152.53
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "C",
+   "text": "Check",
+   "bbox": [
+    36.0,
+    150.17,
+    41.19,
+    158.53
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "G",
+   "text": "Is",
+   "bbox": [
+    36.0,
+    169.28,
+    42.45,
+    179.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "H",
+   "text": "Check",
+   "bbox": [
+    36.0,
+    180.78,
+    42.3,
+    190.92
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "I",
+   "text": "Enter",
+   "bbox": [
+    38.0,
+    192.78,
+    40.51,
+    202.92
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "J",
+   "text": "Check",
+   "bbox": [
+    36.5,
+    204.28,
+    41.23,
+    214.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "1a",
+   "text": "Gross receipts or sales",
+   "bbox": [
+    60.07,
+    229.28,
+    69.68,
+    239.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "1b",
+   "text": "Less returns and allowances",
+   "bbox": [
+    239.84,
+    229.28,
+    249.76,
+    239.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "1c",
+   "text": "Balance",
+   "bbox": [
+    427.2,
+    229.28,
+    436.8,
+    239.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "2",
+   "text": "Cost of goods sold (attach Form 1125-A)",
+   "bbox": [
+    60.07,
+    241.28,
+    64.8,
+    251.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "3",
+   "text": "Gross profit. Subtract line 2 from line 1c",
+   "bbox": [
+    60.07,
+    253.28,
+    64.8,
+    263.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "4",
+   "text": "Net gain (loss) from Form 4797, Part II, line 19 (attach Form 4797)",
+   "bbox": [
+    60.07,
+    265.28,
+    64.8,
+    275.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "5",
+   "text": "Other income (loss) (see instructions—attach statement)",
+   "bbox": [
+    60.07,
+    277.28,
+    64.8,
+    287.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "6",
+   "text": "Total income (loss). Add lines 3 through 5",
+   "bbox": [
+    60.07,
+    288.78,
+    64.8,
+    298.92
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "7",
+   "text": "Compensation of officers (see instructions—attach Form 1125-E)",
+   "bbox": [
+    60.07,
+    301.28,
+    64.8,
+    311.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "8",
+   "text": "Salaries and wages (less employment credits)",
+   "bbox": [
+    60.07,
+    313.28,
+    64.8,
+    323.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "9",
+   "text": "Repairs and maintenance",
+   "bbox": [
+    60.07,
+    325.28,
+    64.8,
+    335.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "10",
+   "text": "Bad debts",
+   "bbox": [
+    55.35,
+    337.28,
+    64.8,
+    347.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "11",
+   "text": "Rents",
+   "bbox": [
+    55.35,
+    349.28,
+    64.8,
+    359.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "12",
+   "text": "Taxes and licenses",
+   "bbox": [
+    55.35,
+    361.28,
+    64.8,
+    371.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "13",
+   "text": "Interest (see instructions)",
+   "bbox": [
+    55.35,
+    373.28,
+    64.8,
+    383.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "14",
+   "text": "Depreciation from Form 4562 not claimed on Form 1125-A or elsewhere on return (attach Form 4562)",
+   "bbox": [
+    55.35,
+    385.28,
+    64.8,
+    395.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "15",
+   "text": "Depletion (do not deduct oil and gas depletion)",
+   "bbox": [
+    55.35,
+    397.28,
+    64.8,
+    407.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "16",
+   "text": "",
+   "bbox": [
+    481.27,
+    409.28,
+    490.73,
+    419.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "17",
+   "text": "Pension, profit-sharing, etc., plans",
+   "bbox": [
+    55.35,
+    421.28,
+    64.8,
+    431.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "18",
+   "text": "Employee benefit programs",
+   "bbox": [
+    55.35,
+    433.28,
+    64.8,
+    443.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "19",
+   "text": "Energy efficient commercial buildings deduction (attach Form 7205)",
+   "bbox": [
+    55.35,
+    445.28,
+    64.8,
+    455.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "20",
+   "text": "Other deductions (attach statement)",
+   "bbox": [
+    55.35,
+    457.28,
+    64.8,
+    467.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "21",
+   "text": "Total deductions. Add lines 7 through 20",
+   "bbox": [
+    55.35,
+    469.28,
+    64.8,
+    479.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "22",
+   "text": "Ordinary business income (loss). Subtract line 21 from line 6",
+   "bbox": [
+    55.35,
+    480.78,
+    64.8,
+    490.92
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "23a",
+   "text": "Excess net passive income or LIFO recapture tax (see instructions)",
+   "bbox": [
+    55.35,
+    493.28,
+    64.8,
+    503.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "23b",
+   "text": "Tax from Schedule D (Form 1120-S)",
+   "bbox": [
+    55.35,
+    505.28,
+    69.99,
+    515.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "23c",
+   "text": "Add lines 23a and 23b (see instructions for additional taxes)",
+   "bbox": [
+    55.35,
+    516.78,
+    69.68,
+    526.92
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "24a",
+   "text": "Current year’s estimated tax payments and preceding year’s overpayment credited to the current year",
+   "bbox": [
+    55.35,
+    530.48,
+    69.68,
+    540.62
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "24b",
+   "text": "",
+   "bbox": [
+    478.68,
+    541.28,
+    493.32,
+    551.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "24c",
+   "text": "Credit for federal tax paid on fuels (attach Form 4136)",
+   "bbox": [
+    55.35,
+    553.28,
+    69.68,
+    563.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "24d",
+   "text": "Elective payment election amount from Form 3800",
+   "bbox": [
+    55.35,
+    565.28,
+    69.99,
+    575.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "24z",
+   "text": "Add lines 24a through 24d",
+   "bbox": [
+    55.35,
+    577.28,
+    69.21,
+    587.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "25",
+   "text": "Estimated tax penalty (see instructions). Check if Form 2220 is attached",
+   "bbox": [
+    55.35,
+    589.28,
+    64.8,
+    599.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "26",
+   "text": "",
+   "bbox": [
+    481.27,
+    601.28,
+    490.73,
+    611.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "27",
+   "text": "Overpayment. If line 24z is larger than the total of lines 23c and 25, enter amount overpaid",
+   "bbox": [
+    55.35,
+    613.28,
+    64.8,
+    623.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "28",
+   "text": "Amount from line 27:",
+   "bbox": [
+    55.35,
+    625.28,
+    64.8,
+    635.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "28a",
+   "text": "Credited to 2027 estimated tax",
+   "bbox": [
+    168.87,
+    625.28,
+    183.2,
+    635.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "28b",
+   "text": "Refunded",
+   "bbox": [
+    410.15,
+    625.28,
+    424.8,
+    635.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "28c",
+   "text": "Routing number (9 digits)",
+   "bbox": [
+    55.35,
+    637.28,
+    69.68,
+    647.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "28d",
+   "text": "Type: Checking Savings",
+   "bbox": [
+    319.75,
+    637.28,
+    334.4,
+    647.42
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "28e",
+   "text": "Account number (up to 17 digits)",
+   "bbox": [
+    55.35,
+    652.28,
+    69.68,
+    662.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "1",
+   "text": "",
+   "bbox": [
+    45.67,
+    61.28,
+    50.4,
+    71.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "2",
+   "text": "",
+   "bbox": [
+    45.67,
+    85.28,
+    50.4,
+    95.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "2a",
+   "text": "Business activity",
+   "bbox": [
+    64.8,
+    97.28,
+    74.4,
+    107.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "2b",
+   "text": "Product or service",
+   "bbox": [
+    295.2,
+    97.28,
+    305.12,
+    107.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "3",
+   "text": "",
+   "bbox": [
+    45.67,
+    110.08,
+    50.4,
+    120.22
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "4",
+   "text": "",
+   "bbox": [
+    45.67,
+    133.28,
+    50.4,
+    143.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "4a",
+   "text": "",
+   "bbox": [
+    45.67,
+    146.08,
+    50.4,
+    156.22
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "4b",
+   "text": "",
+   "bbox": [
+    45.67,
+    254.28,
+    50.4,
+    264.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "5a",
+   "text": "",
+   "bbox": [
+    45.67,
+    379.28,
+    55.28,
+    389.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "5b",
+   "text": "",
+   "bbox": [
+    45.67,
+    427.28,
+    55.59,
+    437.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "6",
+   "text": "",
+   "bbox": [
+    45.67,
+    475.78,
+    50.4,
+    485.92
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "7",
+   "text": "",
+   "bbox": [
+    45.67,
+    499.28,
+    50.4,
+    509.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "8",
+   "text": "",
+   "bbox": [
+    45.68,
+    536.28,
+    50.41,
+    546.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "9",
+   "text": "",
+   "bbox": [
+    45.67,
+    601.78,
+    50.4,
+    611.92
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "10",
+   "text": "",
+   "bbox": [
+    40.95,
+    625.28,
+    50.4,
+    635.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "11",
+   "text": "",
+   "bbox": [
+    40.95,
+    697.28,
+    50.4,
+    707.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "11a",
+   "text": "",
+   "bbox": [
+    40.95,
+    709.28,
+    55.28,
+    719.42
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "11b",
+   "text": "",
+   "bbox": [
+    40.95,
+    721.28,
+    55.59,
+    731.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "12a",
+   "text": "During",
+   "bbox": [
+    40.95,
+    73.78,
+    50.4,
+    83.92
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "12b",
+   "text": "If",
+   "bbox": [
+    40.95,
+    97.28,
+    55.59,
+    107.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "13",
+   "text": "During",
+   "bbox": [
+    40.95,
+    109.28,
+    50.4,
+    119.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "14a",
+   "text": "Did",
+   "bbox": [
+    40.95,
+    121.28,
+    55.28,
+    131.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "14b",
+   "text": "If",
+   "bbox": [
+    40.95,
+    133.28,
+    55.59,
+    143.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "15a",
+   "text": "Does",
+   "bbox": [
+    40.95,
+    145.28,
+    55.28,
+    155.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "15b",
+   "text": "If",
+   "bbox": [
+    40.95,
+    157.28,
+    55.59,
+    167.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "16",
+   "text": "At",
+   "bbox": [
+    40.95,
+    169.78,
+    50.4,
+    179.92
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "17",
+   "text": "Reserved",
+   "bbox": [
+    40.95,
+    192.78,
+    50.4,
+    202.92
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "1",
+   "text": "Ordinary business income (loss) (page 1, line 22)",
+   "bbox": [
+    74.47,
+    229.28,
+    79.2,
+    239.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "2",
+   "text": "Net rental real estate income (loss) (attach Form 8825)",
+   "bbox": [
+    74.47,
+    241.28,
+    79.2,
+    251.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "3a",
+   "text": "Other gross rental income (loss)",
+   "bbox": [
+    74.47,
+    253.28,
+    84.08,
+    263.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "3b",
+   "text": "Expenses from other rental activities (attach statement)",
+   "bbox": [
+    74.47,
+    265.28,
+    84.39,
+    275.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "3c",
+   "text": "Other net rental income (loss). Subtract line 3b from",
+   "bbox": [
+    74.47,
+    277.28,
+    84.08,
+    287.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "4",
+   "text": "Interest income",
+   "bbox": [
+    74.47,
+    289.28,
+    79.2,
+    299.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "5a",
+   "text": "Ordinary dividends",
+   "bbox": [
+    74.47,
+    301.28,
+    79.2,
+    311.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "5b",
+   "text": "Qualified dividends",
+   "bbox": [
+    74.47,
+    313.28,
+    84.39,
+    323.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "6",
+   "text": "Royalties",
+   "bbox": [
+    74.47,
+    325.28,
+    79.2,
+    335.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "7",
+   "text": "Net short-term capital gain (loss) (attach Schedule",
+   "bbox": [
+    74.47,
+    337.28,
+    79.2,
+    347.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "8a",
+   "text": "Net long-term capital gain (loss) (attach Schedule",
+   "bbox": [
+    74.47,
+    349.28,
+    79.2,
+    359.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "8b",
+   "text": "Collectibles (28%) gain (loss)",
+   "bbox": [
+    74.47,
+    361.28,
+    84.39,
+    371.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "8c",
+   "text": "Unrecaptured section 1250 gain (attach statement)",
+   "bbox": [
+    74.47,
+    373.28,
+    84.08,
+    383.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "9",
+   "text": "Net section 1231 gain (loss) (attach Form 4797)",
+   "bbox": [
+    74.47,
+    385.28,
+    79.2,
+    395.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "10",
+   "text": "Other income (loss) (see instructions)",
+   "bbox": [
+    69.75,
+    396.78,
+    79.2,
+    406.92
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "11",
+   "text": "Section 179 deduction (attach Form 4562)",
+   "bbox": [
+    69.75,
+    409.28,
+    79.2,
+    419.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "12c",
+   "text": "Investment interest expense",
+   "bbox": [
+    69.75,
+    445.28,
+    84.08,
+    455.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "12d",
+   "text": "Section 59(e)(2) expenditures",
+   "bbox": [
+    69.75,
+    457.28,
+    84.39,
+    467.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "12e",
+   "text": "Other deductions (see instructions)",
+   "bbox": [
+    69.75,
+    468.78,
+    84.08,
+    478.92
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "13a",
+   "text": "Low-income housing credit (section 42(j)(5))",
+   "bbox": [
+    69.75,
+    481.28,
+    84.08,
+    491.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "13b",
+   "text": "Low-income housing credit (other)",
+   "bbox": [
+    69.75,
+    493.28,
+    84.39,
+    503.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "13c",
+   "text": "Qualified rehabilitation expenditures (rental real estate)",
+   "bbox": [
+    69.75,
+    505.28,
+    84.08,
+    515.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "13d",
+   "text": "Other rental real estate credits (see instructions)",
+   "bbox": [
+    69.75,
+    517.28,
+    84.39,
+    527.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "13e",
+   "text": "Other rental credits (see instructions)",
+   "bbox": [
+    69.75,
+    529.28,
+    84.08,
+    539.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "13f",
+   "text": "Biofuel producer credit (attach Form 6478)",
+   "bbox": [
+    69.75,
+    541.28,
+    82.03,
+    551.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "13g",
+   "text": "Other credits (see instructions)",
+   "bbox": [
+    69.75,
+    552.78,
+    84.39,
+    562.92
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "15c",
+   "text": "Depletion (other than oil and gas)",
+   "bbox": [
+    69.75,
+    625.28,
+    84.08,
+    635.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "15d",
+   "text": "",
+   "bbox": [
+    478.68,
+    637.28,
+    493.32,
+    647.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "15e",
+   "text": "Oil, gas, and geothermal properties—deductions",
+   "bbox": [
+    69.75,
+    649.28,
+    84.08,
+    659.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "15f",
+   "text": "Other AMT items (attach statement)",
+   "bbox": [
+    69.75,
+    660.78,
+    82.03,
+    670.92
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "16a",
+   "text": "Tax-exempt interest income",
+   "bbox": [
+    69.75,
+    673.28,
+    79.2,
+    683.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "16b",
+   "text": "Other tax-exempt income",
+   "bbox": [
+    69.75,
+    685.28,
+    84.39,
+    695.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "16c",
+   "text": "Nondeductible expenses",
+   "bbox": [
+    69.75,
+    697.28,
+    84.08,
+    707.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "16d",
+   "text": "Distributions (attach statement if required) (see instructions)",
+   "bbox": [
+    69.75,
+    709.28,
+    84.39,
+    719.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "16e",
+   "text": "Repayment of loans from shareholders",
+   "bbox": [
+    69.75,
+    721.28,
+    84.08,
+    731.42
+   ]
+  },
+  {
+   "page": 3,
+   "section": "",
+   "label": "16f",
+   "text": "Foreign taxes paid or accrued",
+   "bbox": [
+    69.75,
+    732.78,
+    82.03,
+    742.92
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "17a",
+   "text": "Investment income",
+   "bbox": [
+    69.75,
+    73.28,
+    84.08,
+    83.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "17b",
+   "text": "Investment expenses",
+   "bbox": [
+    69.75,
+    85.28,
+    84.39,
+    95.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "17c",
+   "text": "Dividend distributions paid from accumulated",
+   "bbox": [
+    69.75,
+    97.28,
+    84.08,
+    107.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "17d",
+   "text": "Other items and amounts (attach statement)",
+   "bbox": [
+    69.75,
+    108.78,
+    84.39,
+    118.92
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "18",
+   "text": "Income (loss) reconciliation. Combine",
+   "bbox": [
+    69.75,
+    134.08,
+    79.2,
+    144.22
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "1",
+   "text": "Cash",
+   "bbox": [
+    45.67,
+    193.28,
+    50.4,
+    203.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "2a",
+   "text": "Trade",
+   "bbox": [
+    45.7,
+    205.28,
+    55.3,
+    215.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "2b",
+   "text": "Less",
+   "bbox": [
+    45.38,
+    217.28,
+    55.3,
+    227.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "3",
+   "text": "Inventories",
+   "bbox": [
+    45.67,
+    229.28,
+    50.4,
+    239.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "4",
+   "text": "U.S.",
+   "bbox": [
+    45.67,
+    241.28,
+    50.4,
+    251.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "5",
+   "text": "Tax-exempt",
+   "bbox": [
+    45.67,
+    253.27,
+    50.4,
+    263.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "6",
+   "text": "Other",
+   "bbox": [
+    45.67,
+    265.27,
+    50.4,
+    275.41
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "7",
+   "text": "Loans",
+   "bbox": [
+    45.67,
+    277.27,
+    50.4,
+    287.41
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "8",
+   "text": "Mortgage",
+   "bbox": [
+    45.67,
+    289.27,
+    50.4,
+    299.41
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "9",
+   "text": "Other",
+   "bbox": [
+    45.67,
+    301.27,
+    50.4,
+    311.41
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "10a",
+   "text": "Buildings",
+   "bbox": [
+    40.97,
+    313.27,
+    55.3,
+    323.41
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "10b",
+   "text": "Less",
+   "bbox": [
+    40.66,
+    325.27,
+    55.3,
+    335.41
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "11a",
+   "text": "Depletable",
+   "bbox": [
+    40.97,
+    337.27,
+    55.3,
+    347.41
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "11b",
+   "text": "Less",
+   "bbox": [
+    40.66,
+    349.27,
+    55.3,
+    359.41
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "12",
+   "text": "Land",
+   "bbox": [
+    40.95,
+    361.27,
+    50.4,
+    371.41
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "13a",
+   "text": "Intangible",
+   "bbox": [
+    40.97,
+    373.26,
+    55.3,
+    383.4
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "13b",
+   "text": "Less",
+   "bbox": [
+    40.66,
+    385.26,
+    55.3,
+    395.4
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "14",
+   "text": "Other",
+   "bbox": [
+    40.95,
+    397.26,
+    50.4,
+    407.4
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "15",
+   "text": "Total",
+   "bbox": [
+    40.95,
+    409.26,
+    50.4,
+    419.4
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "16",
+   "text": "Accounts",
+   "bbox": [
+    40.95,
+    439.28,
+    50.4,
+    449.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "17",
+   "text": "Mortgages,",
+   "bbox": [
+    40.95,
+    452.28,
+    50.4,
+    462.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "19",
+   "text": "Loans",
+   "bbox": [
+    40.95,
+    487.28,
+    50.4,
+    497.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "20",
+   "text": "Mortgages,",
+   "bbox": [
+    40.95,
+    500.28,
+    50.4,
+    510.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "21",
+   "text": "Other",
+   "bbox": [
+    40.95,
+    523.28,
+    50.4,
+    533.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "22",
+   "text": "Capital",
+   "bbox": [
+    40.95,
+    535.28,
+    50.4,
+    545.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "23",
+   "text": "Additional",
+   "bbox": [
+    40.95,
+    547.28,
+    50.4,
+    557.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "24",
+   "text": "Retained",
+   "bbox": [
+    40.95,
+    559.28,
+    50.4,
+    569.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "25",
+   "text": "Adjustments",
+   "bbox": [
+    40.95,
+    572.28,
+    50.4,
+    582.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "26",
+   "text": "Less",
+   "bbox": [
+    40.95,
+    595.28,
+    50.4,
+    605.42
+   ]
+  },
+  {
+   "page": 4,
+   "section": "",
+   "label": "27",
+   "text": "Total",
+   "bbox": [
+    40.95,
+    606.78,
+    50.4,
+    616.92
+   ]
+  },
+  {
+   "page": 5,
+   "section": "",
+   "label": "5",
+   "text": "Income recorded on books this year",
+   "bbox": [
+    319.27,
+    73.28,
+    324.0,
+    83.42
+   ]
+  },
+  {
+   "page": 5,
+   "section": "",
+   "label": "5a",
+   "text": "Tax-exempt",
+   "bbox": [
+    319.27,
+    110.28,
+    324.0,
+    120.42
+   ]
+  },
+  {
+   "page": 5,
+   "section": "",
+   "label": "6",
+   "text": "Deductions included on Schedule K,",
+   "bbox": [
+    319.27,
+    146.28,
+    324.0,
+    156.42
+   ]
+  },
+  {
+   "page": 5,
+   "section": "",
+   "label": "6a",
+   "text": "Depreciation",
+   "bbox": [
+    319.27,
+    193.28,
+    328.88,
+    203.42
+   ]
+  },
+  {
+   "page": 5,
+   "section": "",
+   "label": "7",
+   "text": "Add lines 5 and 6",
+   "bbox": [
+    319.27,
+    217.28,
+    324.0,
+    227.42
+   ]
+  },
+  {
+   "page": 5,
+   "section": "",
+   "label": "8",
+   "text": "Income (loss) (Schedule K, line 18).",
+   "bbox": [
+    319.27,
+    230.58,
+    324.0,
+    240.72
+   ]
+  },
+  {
+   "page": 5,
+   "section": "",
+   "label": "1",
+   "text": "",
+   "bbox": [
+    246.04,
+    331.28,
+    250.76,
+    341.42
+   ]
+  },
+  {
+   "page": 5,
+   "section": "",
+   "label": "2",
+   "text": "",
+   "bbox": [
+    246.04,
+    343.28,
+    250.76,
+    353.42
+   ]
+  },
+  {
+   "page": 5,
+   "section": "",
+   "label": "3",
+   "text": "",
+   "bbox": [
+    246.04,
+    355.28,
+    250.76,
+    365.42
+   ]
+  },
+  {
+   "page": 5,
+   "section": "",
+   "label": "4",
+   "text": "(",
+   "bbox": [
+    246.04,
+    367.28,
+    250.76,
+    377.42
+   ]
+  }
+ ]
+}

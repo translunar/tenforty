@@ -82,6 +82,7 @@ class K1Box17EmitTests(unittest.TestCase):
             2023: ("f1_87[0]", "f1_88[0]"),
             2024: ("f1_90[0]", "f1_91[0]"),
             2025: ("f1_90[0]", "f1_91[0]"),
+            2026: ("f1_90[0]", "f1_91[0]"),
         }
         # Guard: every supported year must have an expectation declared, so a
         # newly added year fails loudly here instead of silently going untested.

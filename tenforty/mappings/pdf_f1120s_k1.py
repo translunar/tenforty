@@ -1,10 +1,10 @@
-"""PDF field mapping for IRS Schedule K-1 (Form 1120-S), 2023–2025."""
+"""PDF field mapping for IRS Schedule K-1 (Form 1120-S), 2021–2026."""
 
 from tenforty.mappings.registry import PdfFormMapping, trim_decimal
 
 
-# 2024 and 2025 Schedule K-1 (1120-S) PDFs share an identical field tree
-# (pinned by tests/test_mapping_year_identity.py); one payload serves both.
+# 2024, 2025, and 2026 Schedule K-1 (1120-S) PDFs share an identical field tree
+# (pinned by tests/test_mapping_year_identity.py); one payload serves all three.
 _FIELDS: dict[str, str] = {
     # Header "tax year beginning month / day ... ending month / day / year"
     # (short-year K-1s only; a calendar-year K-1 leaves these blank). The
@@ -166,7 +166,7 @@ class PdfF1120SK1(PdfFormMapping[dict[str, str]]):
 
     _FORM_NAME = "Schedule K-1 (Form 1120-S)"
     _MAPPINGS: dict[int, dict[str, str]] = {
-        2023: _FIELDS_2023, 2024: _FIELDS, 2025: _FIELDS,
+        2023: _FIELDS_2023, 2024: _FIELDS, 2025: _FIELDS, 2026: _FIELDS,
     }
 
     @classmethod
@@ -210,12 +210,12 @@ class PdfF1120SK1(PdfFormMapping[dict[str, str]]):
 _AMENDED_MARK_K1: tuple[str, str] = (
     "topmostSubform[0].Page1[0].c1_02[0]", "/1")
 _AMENDED_MARK_BY_YEAR: dict[int, tuple[str, str]] = {
-    y: _AMENDED_MARK_K1 for y in (2021, 2022, 2023, 2024, 2025)
+    y: _AMENDED_MARK_K1 for y in (2021, 2022, 2023, 2024, 2025, 2026)
 }
 _FINAL_MARK_K1: tuple[str, str] = (
     "topmostSubform[0].Page1[0].c1_01[0]", "/1")
 _FINAL_MARK_BY_YEAR: dict[int, tuple[str, str]] = {
-    y: _FINAL_MARK_K1 for y in (2021, 2022, 2023, 2024, 2025)
+    y: _FINAL_MARK_K1 for y in (2021, 2022, 2023, 2024, 2025, 2026)
 }
 
 # 2022's Schedule K-1 field tree is byte-identical to 2023's (verified widget-level:

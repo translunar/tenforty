@@ -122,7 +122,7 @@ Round-trip PDF verification confirms the chain end-to-end: scenario → compute 
 
 Two columns matter and they are not the same thing. **Compute** means a forms-layer module (`tenforty/forms/`) produces the form's lines in the results. **Emit** means a registered PDF mapping (`tenforty/mappings/pdf_*.py`) plus a blank template actually prints the form. Gates ("when ...") decide whether a computed form attaches to a given return.
 
-Every form listed below is Compute-and-Emit for **tax years 2021–2025**; no form has a year floor above 2021. (Policy: new features floor at TY2022 unless a later decision says otherwise; the only registered exception is the Schedule C family — Schedule C, Schedule SE, Schedule 2 — floored at TY2021. The sources of truth are `tenforty/years.py` and the mapping catalog; the completeness gate fails if a declared year lacks a template or mapping.) Years outside 2021–2025 are refused.
+Every form listed below is Compute-and-Emit for **tax years 2021–2025**; **Form 1120-S and Schedule K-1 (1120-S)** additionally support **tax year 2026** (federal S-corp only; 2026 Form 1040 and 2026 California returns remain refused). No form has a year floor above 2021. (Policy: new features floor at TY2022 unless a later decision says otherwise; the only registered exception is the Schedule C family — Schedule C, Schedule SE, Schedule 2 — floored at TY2021. The sources of truth are `tenforty/years.py` and the mapping catalog; the completeness gate fails if a declared year lacks a template or mapping.) Unsupported years are refused.
 
 ### Federal individual
 
@@ -151,8 +151,8 @@ Every form listed below is Compute-and-Emit for **tax years 2021–2025**; no fo
 
 | Form | Compute | Emit | Prints when |
 |------|---------|------|-------------|
-| Form 1120-S | yes | yes | scenario has an `s_corp_return` |
-| Schedule K-1 (1120-S) | yes (per-shareholder fan-out) | yes | one per shareholder |
+| Form 1120-S | yes (2021–2026) | yes (2021–2026) | scenario has an `s_corp_return` |
+| Schedule K-1 (1120-S) | yes (2021–2026, per-shareholder fan-out) | yes (2021–2026) | one per shareholder |
 
 ### California
 

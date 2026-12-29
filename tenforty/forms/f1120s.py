@@ -247,7 +247,7 @@ _SCH_B_YES_NO: tuple[tuple[str, str, str], ...] = (
     ("payments_requiring_1099s", "14a", ""),
     ("filed_required_1099s", "14b", ""),
     ("qualified_opportunity_fund", "15",
-     "Form 8996 (Qualified Opportunity Fund) and its line 15 amount"),
+     "Form 8996 (Qualified Opportunity Fund) and its line 15/24 amount"),
     ("digital_asset_transactions", "16", ""),
 )
 

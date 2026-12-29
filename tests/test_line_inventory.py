@@ -516,8 +516,15 @@ class InventoryProvenanceTests(unittest.TestCase):
         from tenforty.mappings.catalog import CATALOG
         expected = {}
         for (jurisdiction, form), entry in CATALOG.items():
-            for year in (years.FEDERAL_YEARS if jurisdiction == "federal"
-                         else years.CALIFORNIA_YEARS):
+            if form in years.SCORP_FORMS:
+                form_years = years.SCORP_FEDERAL_YEARS
+            elif form in years.CA_SCORP_FORMS:
+                form_years = years.CA_SCORP_YEARS
+            elif jurisdiction == "federal":
+                form_years = years.FEDERAL_YEARS
+            else:
+                form_years = years.CALIFORNIA_YEARS
+            for year in form_years:
                 expected[(form, str(year))] = (
                     f"pdfs/{jurisdiction}/{year}/{entry.template_stem}.pdf")
         for form, revision in years.AMENDMENT_TEMPLATE_REVISIONS.items():

@@ -11,7 +11,7 @@ from typing import TextIO
 
 import pypdf
 
-from tenforty import pdf_packet
+from tenforty import pdf_packet, years
 from tenforty.forms.depreciation.resolver import recon_groups
 from tenforty.orchestrator import NIIT_NOT_COMPUTED_KEY, ReturnOrchestrator
 from tenforty.rounding import irs_round
@@ -354,6 +354,12 @@ def _run_scorp(args: argparse.Namespace) -> int:
     )
 
     year = scenario.config.year
+    if scenario.s_corp_return.ca is not None and year not in years.CA_SCORP_YEARS:
+        raise ValueError(
+            f"California Form 100S is not supported for tax year {year} "
+            f"(supported years: {list(years.CA_SCORP_YEARS)}); refusing before "
+            "emitting federal files."
+        )
     print(f"Computing {year} federal 1120-S return...")
     _corp_results, emitted = orchestrator.run_full_federal_scorp_return(
         scenario, args.output_dir)
