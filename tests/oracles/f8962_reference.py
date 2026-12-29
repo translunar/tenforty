@@ -414,11 +414,10 @@ def reference_f8962(block: Form1095A, magi: float, year: int, *,
     """Independent Form 8962 result for one tax year, from the IRS instructions.
 
     ``block`` carries the 1095-A monthly rows (premium, SLCSP, APTC per month,
-    Jan..Dec) plus ``block.received_unemployment_2021`` and
-    ``block.tax_exempt_interest``. ``magi`` is the taxpayer's modified AGI
-    (Form 8962 line 2a household income input) -- taken as given, NOT recomputed
-    (tax-exempt interest is already inside ``magi`` per Worksheet 1-1, so
-    ``block.tax_exempt_interest`` is not re-added here). Assumes tax family
+    Jan..Dec) plus ``block.received_unemployment_2021``. ``magi`` is the
+    taxpayer's modified AGI (Form 8962 line 2a household income input) -- taken
+    as given, NOT recomputed (tax-exempt interest is already inside ``magi``
+    per Worksheet 1-1, so it is not re-added here). Assumes tax family
     size 1, single filer, one policy, 48 contiguous states + DC, unless
     ``family_size`` (Form 8962 line 1, as given) and ``filing_status`` (a
     FilingStatus member or value string; MFS raises) say otherwise. For a joint
