@@ -1360,22 +1360,11 @@ def refuse_eic_with_child_candidate(scenario: Scenario) -> None:
         "hand.")
 
 
-# Ruling R-S8-21: tax year 2021 is feature-frozen and its native EIC will never
-# be built, so the transitional workbook route is closed for this year.
-EIC_NEVER_NATIVE_YEAR = 2021
-
-
-def refuse_eic_2021_not_modeled(scenario: Scenario) -> None:
-    """FAIL-CLOSED, pre-split (ruling R-S8-21): a 2021 return that may qualify
-    for the EIC refuses on every filing status, rather than reach the workbook
-    or compute natively with no credit. Keys on ``eic_possible``, which leans
-    toward refusing. Runs after ``refuse_dependents`` and
-    ``refuse_eic_with_child_candidate`` in the compute core and the emit
-    chokepoint, so a return those refuse names that year-independent cause."""
-    if (scenario.config.year != EIC_NEVER_NATIVE_YEAR
-            or not eic_possible(scenario)):
-        return
-    raise NotImplementedError(
+# Tax years whose EIC-possible returns refuse, and why. 2021 (ruling R-S8-21):
+# feature-frozen, its native EIC will never be built, so the transitional
+# workbook route is closed for it.
+_EIC_NOT_MODELED: dict[int, str] = {
+    2021: (
         "eic_2021_not_modeled: this return may qualify for the Earned Income "
         "Credit: its earned income and estimated AGI are below the 2021 EIC "
         "income ceiling. That test is deliberately conservative, so the "
@@ -1383,7 +1372,22 @@ def refuse_eic_2021_not_modeled(scenario: Scenario) -> None:
         "Earned Income Credit: the American Rescue Plan Act's one-year rules "
         "are permanently out of scope. Computing without the credit could "
         "understate the refund, so this return is refused. File this return "
-        "by hand.")
+        "by hand."),
+}
+
+
+def refuse_eic_not_modeled(scenario: Scenario) -> None:
+    """FAIL-CLOSED, pre-split: in a year listed in ``_EIC_NOT_MODELED``, a
+    return that may qualify for the EIC refuses on every filing status, rather
+    than reach the workbook or compute natively with no credit. Keys on
+    ``eic_possible``, which leans toward refusing. Runs after
+    ``refuse_dependents`` and ``refuse_eic_with_child_candidate`` in the
+    compute core and the emit chokepoint, so a return those refuse names that
+    year-independent cause."""
+    message = _EIC_NOT_MODELED.get(scenario.config.year)
+    if message is None or not eic_possible(scenario):
+        return
+    raise NotImplementedError(message)
 
 
 _EIC_FACT_LABELS = {
@@ -1618,7 +1622,7 @@ class ReturnOrchestrator:
         # deleted when that grid covers every SINGLE/MFJ spine cell
         # (TransitionalRoutingEndpointTests goes red then). 2021's row stays
         # empty for good (ruling R-S8-21): those returns refuse ahead of this
-        # predicate (refuse_eic_2021_not_modeled), so that row is
+        # predicate (refuse_eic_not_modeled), so that row is
         # refusal-terminal, never native, and takes no workbook route.
         return (year_manifest.native_eic_supports(year, status)
                 or not eic_possible(effective_scenario))
@@ -1805,7 +1809,7 @@ class ReturnOrchestrator:
         # and none computes the EIC with a qualifying child (spec §7.1).
         refuse_dependents(effective_scenario)
         refuse_eic_with_child_candidate(effective_scenario)
-        refuse_eic_2021_not_modeled(effective_scenario)
+        refuse_eic_not_modeled(effective_scenario)
         if not self._scenario_in_spine_scope(effective_scenario):
             if effective_scenario.form_1095a is not None:
                 # Form 8962 is supported only on the native spine. A 1095-A
@@ -2679,7 +2683,7 @@ class ReturnOrchestrator:
         # prepared (the same refusals the compute core runs).
         refuse_dependents(scenario)
         refuse_eic_with_child_candidate(scenario)
-        refuse_eic_2021_not_modeled(scenario)
+        refuse_eic_not_modeled(scenario)
         refuse_unmodeled_niit(scenario, results)
         if (scenario.schedule_c_businesses
                 and scenario.config.year
