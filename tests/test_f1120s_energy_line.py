@@ -93,6 +93,8 @@ class NonzeroRefusedTests(_EmitBase):
                 with self.assertRaises((NotImplementedError, ValueError)) as cm:
                     self._emit(year, energy=1000.0)
                 self.assertIn("7205", str(cm.exception))
+                # The 2021-2022 forms have no line for it, so none is named.
+                self.assertNotIn("line 19", str(cm.exception))
 
     def test_nonzero_refused_at_compute_too(self):
         s = self._scenario(2025)

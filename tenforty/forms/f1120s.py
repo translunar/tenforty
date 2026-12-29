@@ -122,10 +122,9 @@ def _compute_deductions(r: SCorpReturn, income: dict) -> dict:
     if d.energy_efficient_buildings_deduction != 0:
         raise NotImplementedError(
             "deductions.energy_efficient_buildings_deduction is nonzero, but "
-            "the section 179D deduction (Form 1120-S line 19, Form 7205) is "
-            "not supported: tenforty does not produce Form 7205, and a "
-            "nonzero claim must not print without it. Set it to 0 or "
-            "prepare this return outside tenforty."
+            "the section 179D deduction (Form 7205) is not supported: "
+            "tenforty does not produce Form 7205, and a nonzero claim must "
+            "not print without it. Set it to 0 or prepare this return outside tenforty."
         )
     lines = (
         ("f1120s_compensation_of_officers", d.compensation_of_officers),
