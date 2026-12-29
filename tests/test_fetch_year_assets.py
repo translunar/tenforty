@@ -6,6 +6,7 @@ these tests cover the deterministic parts: URL construction and the
 fetched-file validation that guards against 404 HTML pages.
 """
 import contextlib
+import http.client
 import io
 import tempfile
 import unittest
@@ -246,19 +247,36 @@ class FetchTests(unittest.TestCase):
 
     def test_reports_every_file_and_saves_only_the_final_ones(self):
         results = self._fetch(
-            ["missing", "drafted", "stale", "final", "down"],
+            ["missing", "drafted", "stale", "cut", "down", "final"],
             {"drafted--dft.pdf": _pdf("2026 Form 1", "DRAFT"),
              "stale--2026.pdf": _pdf("2025 Form 1"),
              "final--2026.pdf": _pdf("2026 Form 1"),
-             "down--2026.pdf": urllib.error.URLError("no route")})
+             "down--2026.pdf": urllib.error.URLError("no route"),
+             "cut--2026.pdf": http.client.IncompleteRead(b"%PDF")})
         self.assertEqual(
             {r.dest.stem: r.status for r in results},
             {"missing": AssetStatus.MISSING,
              "drafted": AssetStatus.DRAFT_ONLY,
              "stale": AssetStatus.REJECTED,
              "final": AssetStatus.FINAL,
-             "down": AssetStatus.UNREACHABLE})
+             "down": AssetStatus.UNREACHABLE,
+             "cut": AssetStatus.UNREACHABLE})
         self.assertEqual(self._on_disk(), ["final.pdf"])
+
+    def test_a_draft_is_reported_with_a_warning_about_its_year(self):
+        # The IRS draft URL names no year: it may hold another year's draft.
+        (result,) = self._fetch(["x"], {"x--dft.pdf": _pdf("2027 Form 1")})
+        self.assertIs(result.status, AssetStatus.DRAFT_ONLY)
+        self.assertIn("a draft is posted; check its year", result.detail)
+        self.assertIn("/irs-dft/x--dft.pdf", result.detail)
+
+    def test_a_stalled_server_times_out(self):
+        with (mock.patch("urllib.request.urlopen",
+                         side_effect=TimeoutError("timed out")) as urlopen,
+              contextlib.redirect_stdout(io.StringIO())):
+            (result,) = fetch([self._item("slow")], dry_run=False)
+        self.assertIs(result.status, AssetStatus.UNREACHABLE)
+        self.assertEqual(urlopen.call_args.kwargs, {"timeout": 60})
 
     def test_a_file_already_on_disk_is_checked_not_trusted_or_replaced(self):
         dest = self._item("old").dest

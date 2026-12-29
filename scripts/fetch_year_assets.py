@@ -23,6 +23,7 @@ Usage:
 """
 import argparse
 import enum
+import http.client
 import re
 import shutil
 import subprocess
@@ -180,8 +181,12 @@ def _require_official(url: str) -> None:
         raise ValueError(f"Refusing non-official host: {url}")
 
 
+_TIMEOUT_SECONDS = 60
+
+
 def _read_url(url: str) -> bytes:
-    with urllib.request.urlopen(url) as response:  # noqa: S310 — hosts allowlisted by fetch
+    with urllib.request.urlopen(  # noqa: S310 — hosts allowlisted by fetch
+            url, timeout=_TIMEOUT_SECONDS) as response:
         _require_official(response.geturl())       # a redirect may leave them
         return response.read()
 
@@ -204,7 +209,8 @@ def _fetch_one(item: Download, opener: Callable[[str], bytes]) -> AssetResult:
     if data is None:
         if item.draft_url and _posted(item.draft_url, opener) is not None:
             return AssetResult(item.dest, AssetStatus.DRAFT_ONLY,
-                               item.draft_url)
+                               "a draft is posted; check its year: "
+                               + item.draft_url)
         return AssetResult(item.dest, AssetStatus.MISSING, item.url)
     with tempfile.TemporaryDirectory() as tmp:
         candidate = Path(tmp) / item.dest.name
@@ -231,7 +237,9 @@ def fetch(plan: list[Download], *, dry_run: bool,
             result = _fetch_one(item, opener)
         except ValueError as exc:
             result = AssetResult(item.dest, AssetStatus.REJECTED, str(exc))
-        except OSError as exc:      # URLError, HTTPError and timeouts
+        except (OSError, http.client.HTTPException) as exc:
+            # URLError, HTTPError and timeouts are OSErrors; a cut-off
+            # response is not.
             result = AssetResult(item.dest, AssetStatus.UNREACHABLE,
                                  f"{item.url}: {exc}")
         print(f"{result.status.value:11}  {item.dest.name}  {result.detail}")
