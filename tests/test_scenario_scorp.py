@@ -6,7 +6,8 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from tenforty.models import AccountingMethod, Address
+from tenforty.forms import f1120s
+from tenforty.models import AccountingMethod, Address, SCorp199AInfo
 from tenforty.scenario import load_scenario
 
 
@@ -247,3 +248,84 @@ class SCorpYamlLoaderTests(unittest.TestCase):
     def test_missing_s_corp_return_is_none(self):
         s = self._write_and_load(_MINIMAL_NO_SCORP_YAML)
         self.assertIsNone(s.s_corp_return)
+
+    def test_loads_section_199a_and_allocates_to_k1(self):
+        yaml_with_199a = _YAML_WITH_SCORP + (
+            "  section_199a:\n"
+            "    qbi_override: 45000.0\n"
+            "    w2_wages: 30000.0\n"
+            "    ubia: 120000.0\n"
+        )
+        s = self._write_and_load(yaml_with_199a)
+        self.assertEqual(
+            s.s_corp_return.section_199a,
+            SCorp199AInfo(qbi_override=45000.0, w2_wages=30000.0, ubia=120000.0),
+        )
+        res = f1120s.compute(s, {})
+        alloc = res["f1120s_sch_k1_allocations"][0]
+        self.assertEqual(alloc.box_17v_qbi, 45000)
+        self.assertEqual(alloc.box_17v_w2_wages, 30000)
+        self.assertEqual(alloc.box_17v_ubia, 120000)
+
+    def test_section_199a_rejects_unknown_key(self):
+        bad = _YAML_WITH_SCORP + "  section_199a:\n    ubia_typo: 1000\n"
+        with self.assertRaisesRegex(ValueError, "section_199a"):
+            self._write_and_load(bad)
+
+    def test_section_199a_rejects_negative_w2_or_ubia(self):
+        for field in ("w2_wages", "ubia"):
+            with self.subTest(field=field):
+                other = "ubia" if field == "w2_wages" else "w2_wages"
+                bad = (
+                    _YAML_WITH_SCORP
+                    + f"  section_199a:\n    {field}: -10\n    {other}: 0\n"
+                )
+                with self.assertRaisesRegex(ValueError, field):
+                    self._write_and_load(bad)
+
+    def test_section_199a_rejects_empty_or_partial_block(self):
+        for body in (
+            "  section_199a: {}\n",
+            "  section_199a:\n    w2_wages: 0\n",
+            "  section_199a:\n    ubia: 0\n",
+            "  section_199a:\n    qbi_override: 1000\n",
+        ):
+            with self.subTest(body=body):
+                with self.assertRaisesRegex(ValueError, "w2_wages and ubia"):
+                    self._write_and_load(_YAML_WITH_SCORP + body)
+
+    def test_section_199a_rejects_nonfinite_bool_and_string_values(self):
+        for field in ("qbi_override", "w2_wages", "ubia"):
+            for raw in (".nan", ".inf", "-.inf", "true", '"100"'):
+                with self.subTest(field=field, raw=raw):
+                    base = {"w2_wages": "0", "ubia": "0"}
+                    base[field] = raw
+                    lines = "".join(f"    {k}: {v}\n" for k, v in base.items())
+                    with self.assertRaisesRegex(ValueError, field):
+                        self._write_and_load(
+                            _YAML_WITH_SCORP + "  section_199a:\n" + lines
+                        )
+
+    def test_section_199a_allows_explicit_zeros_and_null_or_omitted_override(self):
+        for suffix in (
+            "  section_199a:\n    w2_wages: 0\n    ubia: 0\n",
+            "  section_199a:\n    qbi_override: null\n    w2_wages: 0.0\n    ubia: 0.0\n",
+        ):
+            with self.subTest(suffix=suffix):
+                s = self._write_and_load(_YAML_WITH_SCORP + suffix)
+                self.assertEqual(
+                    s.s_corp_return.section_199a,
+                    SCorp199AInfo(qbi_override=None, w2_wages=0.0, ubia=0.0),
+                )
+
+    def test_section_199a_allows_negative_qbi_override(self):
+        yaml_loss = _YAML_WITH_SCORP + (
+            "  section_199a:\n"
+            "    qbi_override: -2500.0\n"
+            "    w2_wages: 0.0\n"
+            "    ubia: 80000.0\n"
+        )
+        s = self._write_and_load(yaml_loss)
+        self.assertEqual(s.s_corp_return.section_199a.qbi_override, -2500.0)
+        self.assertEqual(s.s_corp_return.section_199a.w2_wages, 0.0)
+        self.assertEqual(s.s_corp_return.section_199a.ubia, 80000.0)
