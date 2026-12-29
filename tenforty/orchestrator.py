@@ -1056,8 +1056,8 @@ DEPENDENTS_REFUSAL = (
     "Dependents section (names, SSNs, relationships, credit checkboxes), so "
     "the printed return could not be facially complete. There is no "
     "acknowledge-and-proceed. File this return by hand, or wait for the "
-    "dependents release (tenforty 0.2.1), which adds Schedule 8812 and the "
-    "Dependents section.")
+    "dependents release, which adds Schedule 8812 and the Dependents "
+    "section.")
 
 # Appended to DEPENDENTS_REFUSAL when the return carries a head_of_household
 # block (spec §7): it names which fact to correct and never invites deleting
@@ -1082,7 +1082,7 @@ def refuse_dependents(scenario: Scenario) -> None:
     dependents input (it computes the return as childless), and the Form
     1040 PDF mapping has no Dependents-section fields. A non-empty
     ``dependents`` list refuses, with no acknowledge-and-proceed, until the
-    dependents release (0.2.1). Called from the compute core
+    dependents release. Called from the compute core
     (``_compute_1040_pipeline_core``, after the other pre-split refusals and
     before the native/workbook split) and the shared emit chokepoint
     (``_federal_individual_emit_plan``, before any form is prepared).

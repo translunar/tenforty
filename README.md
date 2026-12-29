@@ -133,10 +133,10 @@ Every form listed below is Compute-and-Emit for **tax years 2021–2025**; no fo
 | Schedule 2 | yes | yes, native path only | excess-APTC repayment, SE tax, or Additional Medicare Tax nonzero; workbook-path returns print the totals on the 1040 with no Schedule 2 |
 | Schedule A | yes | yes | itemized total beats the standard deduction |
 | Schedule B (Parts I–II) | yes | yes | interest or dividends ≥ $1,500 |
-| Schedule C | yes, native single-filer path only (one per business) | yes (one PDF per business) | any Schedule C business |
+| Schedule C | yes, native path only (one per business); a married-filing-jointly return refuses | yes (one PDF per business) | any Schedule C business |
 | Schedule D | yes | yes | any 1099-B transactions |
 | Schedule E Part I (rentals) and Part II (K-1s) | yes | yes | any rental property or K-1; Part II holds up to 4 K-1 rows |
-| Schedule SE | yes, native single-filer path only | yes | self-employment tax nonzero |
+| Schedule SE | yes, native path only; a married-filing-jointly return refuses | yes | self-employment tax nonzero |
 | Form 4562 | yes (Part III lines 17, 19 and 22 only) | yes | some property was placed in service in the return year; in an ongoing year depreciation prints on Schedule E line 18 / Schedule C line 13 with no Form 4562 |
 | Form 4868 | yes | yes | always |
 | Form 8582 | yes | yes | passive loss or carryforward, or a net rental loss |
@@ -205,7 +205,7 @@ tenforty does not model the forms below. A scenario that would need one is refus
 
 ### Not yet implemented
 
-- **Native MFJ, head-of-household and other non-single filing statuses.** These route to the workbook path and need LibreOffice. A design exists; it is not built.
+- **Native married-filing-separately and qualifying-widow(er) returns.** These route to the workbook path, which needs LibreOffice and currently refuses both at its own diagnostics.
 - **Additional state returns** (every state besides California).
 - **FreeFileFillableForms automation** (Playwright-driven submission pipeline).
 - Everything in "Not supported" above.
@@ -213,7 +213,7 @@ tenforty does not model the forms below. A scenario that would need one is refus
 ### Limitations
 
 - **Workbook-path returns refuse Schedule C and the self-employed health-insurance deduction.** An MFS or qualifying-widow(er) filer routes to the vendor workbook, which tenforty has not wired for Schedule C, Schedule SE or Schedule 1 line 17; a scenario carrying either is refused rather than computed with the income or deduction silently dropped.
-- **Schedule C features refused (not modeled).** A scenario that uses cost of goods sold / inventory, returns and allowances, home office, vehicle expenses, depletion, statutory-employee status, or a multi-business §162(l) self-employed health-insurance allocation is refused rather than computed or printed wrong. A Schedule C net loss computes only when `acknowledges_sch_c_all_investment_at_risk: true` (box 32a; Form 6198 is not modeled); an S corporation K-1 whose Schedule E Part II row nets to a loss gets line 28 column (e) checked and needs `acknowledges_form_7203_attached_separately: true` (Form 7203 is not produced — attach it by hand; the gate is enforced on the native single-filer compute path and at PDF emit, but a compute-only run on the workbook path, i.e. an MFS or qualifying-widow(er) filer, does not enforce it); and any return whose un-netted business losses exceed the §461(l) threshold is refused (Form 461 is not modeled). Schedule C, Schedule SE and Schedule 2 emit for tax years 2021–2025.
+- **Schedule C features refused (not modeled).** A scenario that uses cost of goods sold / inventory, returns and allowances, home office, vehicle expenses, depletion, statutory-employee status, or a multi-business §162(l) self-employed health-insurance allocation is refused rather than computed or printed wrong. A Schedule C net loss computes only when `acknowledges_sch_c_all_investment_at_risk: true` (box 32a; Form 6198 is not modeled); an S corporation K-1 whose Schedule E Part II row nets to a loss gets line 28 column (e) checked and needs `acknowledges_form_7203_attached_separately: true` (Form 7203 is not produced — attach it by hand; the gate is enforced on the native compute path and at PDF emit, but a compute-only run on the workbook path, i.e. an MFS or qualifying-widow(er) filer, does not enforce it); and any return whose un-netted business losses exceed the §461(l) threshold is refused (Form 461 is not modeled). Schedule C, Schedule SE and Schedule 2 emit for tax years 2021–2025.
 - **Digital-assets question (Form 1040).** Set `digital_assets: true` or `false` in the scenario `config` to answer the 1040's digital-assets question (2021: the virtual-currency question). It is optional for compute-only runs, but emitting a 1040 PDF for tax year 2022 or later with the field unset is refused — tenforty will not print a signed return with that box blank. The 1040 header (name, SSN, spouse, address) and the filing-status and line-7 "Schedule D not required" boxes are filled from the config and the return.
 - **Net investment income tax (Form 8960) not computed on the native path.** A return that may owe it still computes: the results (`niit_not_computed_ceiling`), the CLI and the cover sheet state the most that may be missing. Emitting its federal forms, or an amendment packet with such a return on either side, is refused. A California return still emits, since no Form 540 line depends on that tax. Business income counts as active, and so outside the tax, when a K-1 says `material_participation: true` or comes from the scenario's own S corporation; a business of trading in securities or commodities would owe the tax anyway, and tenforty cannot tell.
 
