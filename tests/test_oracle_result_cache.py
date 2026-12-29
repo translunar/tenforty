@@ -582,7 +582,7 @@ class VersionProbe(_CacheHarness):
             MagicMock(returncode=1, stdout="soffice: broken install", stderr=""),
             MagicMock(returncode=0, stdout="   \n", stderr=""),
         ):
-            with self.subTest(failure=failure):
+            with self.subTest(failure=repr(failure)):
                 engine_mod._soffice_version.cache_clear()
                 self.recalculate.reset_mock()
                 self.run_mock.reset_mock()
