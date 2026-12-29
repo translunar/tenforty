@@ -31,7 +31,7 @@ from tenforty.models import (
     Form1099INT,
     Scenario,
 )
-from tenforty.orchestrator import ReturnOrchestrator
+from tenforty.orchestrator import NIIT_NOT_COMPUTED_KEY, ReturnOrchestrator
 from tenforty.params.federal import load as load_params
 from tenforty.scenario import load_scenario
 from tests._ca_emit_helpers import emit_ca, make_ca_scenario
@@ -249,6 +249,40 @@ class CaliforniaTests(_OrchestratorCase):
                 self.assertEqual(results[key], 1_700)
                 self.assertEqual(_printed(
                     pdfs["sch_ca"], PdfSchCa.get_mapping(year)[key]), "1700")
+
+
+class NetInvestmentIncomeTaxTests(_OrchestratorCase):
+    """Tax-exempt interest is outside AGI and outside net investment income
+    (IRC 103(a), 1411(c)), so it neither causes nor hides that refusal."""
+    EXEMPT = {"form1099_div": [_div(40_000.0)]}
+
+    def _with_exempt(self, wages, taxable):
+        interest = [_int(60_000.0)]
+        if taxable:
+            interest.append(Form1099INT(payer="Example Bank", interest=taxable))
+        return _return(wages=wages, form1099_int=interest, **self.EXEMPT)
+
+    def test_a_return_that_may_owe_it_still_refuses_for_it(self):
+        # 3.8% of the smaller of the excess AGI (50,000; 110,000) and the
+        # taxable interest (100,000; 10,000): each term binds once.
+        for wages, taxable, ceiling in ((150_000.0, 100_000.0, 1_900),
+                                        (300_000.0, 10_000.0, 380)):
+            with self.subTest(ceiling=ceiling):
+                scenario = self._with_exempt(wages, taxable)
+                results = self.orch.compute_federal(scenario)
+                self.assertEqual(results["tax_exempt_interest"], 100_000)
+                self.assertEqual(results[NIIT_NOT_COMPUTED_KEY], ceiling)
+                out = self.tmp / f"refused_{ceiling}"
+                with self.assertRaisesRegex(
+                        NotImplementedError, rf"(?s)\${ceiling:,} .*Form 8960"):
+                    self.orch.run_full_return(scenario, out)
+                self.assertEqual(list(out.glob("*")), [])
+
+    def test_tax_exempt_interest_alone_does_not_refuse(self):
+        results, emitted = self.orch.run_full_return(
+            self._with_exempt(300_000.0, 0.0), self.tmp / "emitted")
+        self.assertNotIn(NIIT_NOT_COMPUTED_KEY, results)
+        self.assertTrue(emitted["1040"].exists())
 
 
 class WorkbookPathTests(_OrchestratorCase):
