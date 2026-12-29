@@ -216,12 +216,13 @@
 - id: "mutual-fund-muni-interest-federal-fully-excludes-ca-only"
   sch_ca_line: "Part I §A 2"
   section_title: "Taxable Interest"
-  description: "Mutual fund muni interest: federal fully excludes; CA only if ≥50% CA/US obligations"
+  description: "Fund exempt-interest dividends excluded federally: CA taxes all of them if under 50% of the fund's assets are CA/US obligations; at 50% or more, only the share from other states' obligations"
   direction: "Both"
   common: true
   pub1001_page: 8
   ircrtc: "—"
-  triggers: ["has_tax_exempt_interest"]
+  triggers: ["has_exempt_interest_dividends"]
+  gate: true
 
 - id: "hsa-interest-dividends-excluded-federally-ca-taxes"
   sch_ca_line: "Part I §A 2"

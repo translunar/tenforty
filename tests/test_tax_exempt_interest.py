@@ -1,7 +1,7 @@
 """Tax-exempt interest: Form 1099-INT box 8 plus Form 1099-DIV
-exempt-interest dividends, totaled once and read by every consumer (Form 1040
-line 2a, Schedule CA line 2a, the EIC investment income test, Form 8962
-modified AGI, the California municipal-interest check).
+exempt-interest dividends, totaled once for Form 1040 line 2a, Schedule CA
+line 2a, the EIC investment income test and Form 8962 modified AGI. The
+California checks read each 1099 by source.
 
 All payers and amounts are synthetic.
 """
@@ -15,7 +15,10 @@ from pathlib import Path
 import yaml
 from pypdf import PdfReader
 
-from tenforty.ca_divergences import UnaddressedDivergencesError
+from tenforty.ca_divergences import (
+    UnaddressedDivergencesError,
+    resolve_divergence_id,
+)
 from tenforty.forms import f1040x as form_f1040x
 from tenforty.mappings.pdf_1040 import Pdf1040
 from tenforty.mappings.pdf_sch_ca import PdfSchCa
@@ -141,6 +144,23 @@ class EicTests(_OrchestratorCase):
                                      "investment_income_over_limit")
 
 
+    def test_cents_are_added_before_rounding(self):
+        """Form 1040 instructions, "Rounding Off to Whole Dollars": include
+        cents when adding and round only the total. Two payers at $5,975.40
+        are $11,951, over the 2025 limit; rounded singly they are $11,950."""
+        for name, forms in (
+                ("two 1099-INTs", {"form1099_int": [
+                    _int(5_975.40, "Payer A"), _int(5_975.40, "Payer B")]}),
+                ("one of each", {"form1099_int": [_int(5_975.40)],
+                                 "form1099_div": [_div(5_975.40)]})):
+            with self.subTest(forms=name):
+                results = self._eic(2025, **forms)
+                self.assertEqual(results["tax_exempt_interest"], 11_951)
+                self.assertEqual(results["eic_investment_income"], 11_951)
+                self.assertNotIn("eic", results)
+                self.assertEqual(results["f8962_line_2a"], 8_000 + 11_951)
+
+
 class PremiumTaxCreditTests(_OrchestratorCase):
     # Captured on origin/main 370edec with the same $2,000 entered as
     # form_1095a.tax_exempt_interest: the credit must not move with it.
@@ -177,16 +197,45 @@ class PremiumTaxCreditTests(_OrchestratorCase):
 
 
 class CaliforniaTests(_OrchestratorCase):
-    def test_check_fires_with_a_1095a_present(self):
+    def _unaddressed(self, scenario):
+        with self.assertRaises(UnaddressedDivergencesError) as caught:
+            emit_ca(scenario)
+        return {row for row in (MUNI_ROW, FUND_ROW)
+                if f"- {row}:" in str(caught.exception)}
+
+    def test_each_source_trips_only_its_own_row(self):
+        interest = {"form1099_int": [_int(1_500.0)]}
+        dividends = {"form1099_div": [_div(1_500.0)]}
         for year in YEARS:
-            for forms in ({"form1099_int": [_int(1_500.0)]},
-                          {"form1099_div": [_div(1_500.0)]}):
-                with self.subTest(year=year, forms=forms):
-                    scenario = dataclasses.replace(
-                        make_ca_scenario(year), form_1095a=_block(), **forms)
-                    with self.assertRaisesRegex(
-                            UnaddressedDivergencesError, MUNI_ROW):
-                        emit_ca(scenario)
+            for forms, rows in ((interest, {MUNI_ROW}),
+                                (dividends, {FUND_ROW}),
+                                ({**interest, **dividends},
+                                 {MUNI_ROW, FUND_ROW})):
+                for block in (None, _block()):
+                    with self.subTest(year=year, rows=rows,
+                                      form_1095a=block is not None):
+                        self.assertEqual(self._unaddressed(
+                            dataclasses.replace(make_ca_scenario(year),
+                                                form_1095a=block, **forms)),
+                            rows)
+
+    def test_the_fund_row_applies_a_taxable_dividend(self):
+        scenario = dataclasses.replace(
+            make_ca_scenario(2025), form1099_div=[_div(1_500.0)])
+        reviewed, _ = emit_ca(scenario, ca540={"reviewed": [FUND_ROW]})
+        applied, _ = emit_ca(scenario, ca540={"divergences": [
+            {"id": FUND_ROW, "amount": 1_500.0, "direction": "add"}]})
+        self.assertEqual(applied["sch_ca_ca_agi"],
+                         reviewed["sch_ca_ca_agi"] + 1_500)
+
+    def test_the_fund_row_states_both_ways_a_dividend_is_taxable(self):
+        # Schedule CA (540) instructions, line 2, column C: dividends from
+        # other states' obligations, and funds under the 50% rule.
+        for year in YEARS:
+            with self.subTest(year=year):
+                text = resolve_divergence_id(year, FUND_ROW).description
+                self.assertIn("under 50%", text)
+                self.assertIn("other states", text)
 
     def test_schedule_ca_line_2a_prints_every_year(self):
         key = "sch_ca_memo_line_2a_tax_exempt_interest"

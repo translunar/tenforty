@@ -31,7 +31,6 @@ from tenforty.models import (
     DivergenceDirection,
     DivergenceSource,
 )
-from tenforty.tax_exempt_interest import tax_exempt_interest_total
 
 if TYPE_CHECKING:  # import only for typing; predicates touch attributes, not the class
     from tenforty.models import Scenario
@@ -441,8 +440,15 @@ def materialize_user_divergence(
 
 
 def has_tax_exempt_interest(scenario: "Scenario") -> bool:
-    """True iff the return has tax-exempt interest (Form 1040 line 2a)."""
-    return tax_exempt_interest_total(scenario) > 0
+    """True iff any Form 1099-INT carries positive tax-exempt interest. Fund
+    dividends have their own row and predicate: this asks where the income
+    came from, so it does not read the line 2a total."""
+    return any(f.tax_exempt_interest > 0 for f in scenario.form1099_int)
+
+
+def has_exempt_interest_dividends(scenario: "Scenario") -> bool:
+    """True iff any Form 1099-DIV carries positive exempt-interest dividends."""
+    return any(f.exempt_interest_dividends > 0 for f in scenario.form1099_div)
 
 
 def has_k1(scenario: "Scenario") -> bool:
@@ -472,6 +478,7 @@ def has_state_tax_refund(scenario: "Scenario") -> bool:
 
 TRIGGER_PREDICATES: dict[str, Callable[["Scenario"], bool]] = {
     "has_tax_exempt_interest": has_tax_exempt_interest,
+    "has_exempt_interest_dividends": has_exempt_interest_dividends,
     "has_k1": has_k1,
     "has_rental_depreciation": has_rental_depreciation,
     "has_capital_gain_distributions": has_capital_gain_distributions,

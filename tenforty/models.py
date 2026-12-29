@@ -77,8 +77,8 @@ class Form1099INT:
     payer: str
     interest: float
     federal_tax_withheld: float = 0.0
-    # Box 8. Read only through tenforty.tax_exempt_interest, with
-    # Form1099DIV.exempt_interest_dividends.
+    # Box 8. Totaled with Form1099DIV.exempt_interest_dividends by
+    # tenforty.tax_exempt_interest.
     tax_exempt_interest: float = 0.0
 
 
@@ -90,7 +90,7 @@ class Form1099DIV:
     capital_gain_distributions: float = 0.0
     federal_tax_withheld: float = 0.0
     foreign_tax_paid: float = 0.0
-    # Box 12 (box 11 on the 2021 form); not part of box 1a. Read only through
+    # Box 12 (box 11 on the 2021 form); not part of box 1a. See
     # tenforty.tax_exempt_interest.
     exempt_interest_dividends: float = 0.0
 

@@ -30,14 +30,18 @@ YEARS = (2021, 2022, 2023, 2024, 2025)
 # id to its EXACT (triggers, gate) pair; these four ids carry them in ALL FIVE
 # years and NO OTHER row carries a non-empty `triggers` or `gate: true`. Pinned
 # by `test_ruled_trigger_gate_assignments`.
+#
+# The mutual-fund row was re-ruled 2026-12-29: gated, on fund dividends alone.
+# California can tax a fund's whole exempt-interest dividend, its California
+# share included (the 50% rule), which the out-of-state row does not ask.
 RULED_TRIGGER_GATE_ASSIGNMENTS = {
     "out-of-state-muni-interest-excluded-federally-ca-taxes": (
         ("has_tax_exempt_interest",),
         True,
     ),
     "mutual-fund-muni-interest-federal-fully-excludes-ca-only": (
-        ("has_tax_exempt_interest",),
-        False,
+        ("has_exempt_interest_dividends",),
+        True,
     ),
     "federal-k-1-items-differ-from-ca-k-1-ca-k-1-required": (
         ("has_k1",),

@@ -3,7 +3,7 @@
 Part TRIGGERS step A (spec §2.4): the code-side ``TRIGGER_PREDICATES`` registry
 is the CLOSED vocabulary of named, pure ``Scenario -> bool`` predicates. Each
 predicate gets a FIRES case and a DOES-NOT-FIRE case; the registry gets a
-shape test (exactly the five keys, every value callable). These tests assert
+shape test (exactly the expected keys, every value callable). These tests assert
 NOTHING about catalog rows (trigger assignment to catalog YAML is a later step).
 """
 
@@ -25,6 +25,7 @@ from tenforty.models import (
 EXPECTED_KEYS = frozenset(
     {
         "has_tax_exempt_interest",
+        "has_exempt_interest_dividends",
         "has_k1",
         "has_rental_depreciation",
         "has_capital_gain_distributions",
@@ -68,7 +69,7 @@ def _rental(**overrides) -> RentalProperty:
 
 
 class TriggerRegistryShapeTest(unittest.TestCase):
-    def test_registry_has_exactly_the_five_keys(self):
+    def test_registry_has_exactly_the_expected_keys(self):
         self.assertEqual(frozenset(TRIGGER_PREDICATES), EXPECTED_KEYS)
 
     def test_every_value_is_callable(self):

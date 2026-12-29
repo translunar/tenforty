@@ -35,8 +35,8 @@ from tenforty.orchestrator import ReturnOrchestrator
 REPO_ROOT = Path(__file__).parent.parent
 
 YEAR = 2025
-# The single gate:true catalog row (one per year 2021-2025): out-of-state muni
-# interest CA taxes, gated on the has_tax_exempt_interest trigger.
+# A gate:true catalog row (in every year 2021-2025): out-of-state muni interest
+# CA taxes, gated on the has_tax_exempt_interest trigger.
 GATED_ID = "out-of-state-muni-interest-excluded-federally-ca-taxes"
 GATED_TRIGGER = "has_tax_exempt_interest"
 
@@ -107,7 +107,7 @@ class GateRefusalTest(unittest.TestCase):
             entity_type=EntityType.S_CORP,
             material_participation=True,
         )
-        # No tax-exempt interest -> the one gated row does not fire.
+        # No tax-exempt interest -> no gated row fires.
         self.assertIsNone(
             check_unaddressed_divergences(
                 _scenario(schedule_k1s=[k1]), CA540Return(), YEAR
