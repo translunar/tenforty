@@ -1,9 +1,14 @@
-# Fast (native Python) suite on every push — no LibreOffice anywhere.
+# Fast (native Python) suite on every push to main and every pull request —
+# no LibreOffice anywhere. Outside PRs use `pull_request`, never
+# `pull_request_target`: their code must run with no secrets and a read-only token.
 name: fast-suite
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
+permissions:
+  contents: read
 concurrency:
   group: fast-${{ github.ref }}
   cancel-in-progress: true
