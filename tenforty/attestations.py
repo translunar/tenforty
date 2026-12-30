@@ -2734,6 +2734,34 @@ _WORK_AUTHORIZATION_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Section 1231: the answer and the K-1 disagree -------------------------
+
+def _k1s_against_no_section_1231_gain(s: Scenario) -> list[str]:
+    if (s.config.year < _years.SECTION_1231_CONFLICT_FIRST_YEAR
+            or s.config.acknowledges_no_section_1231_gain is not True):
+        return []
+    return [f"{k1.entity_name!r} ({k1.section_1231_gain:,.2f})"
+            for k1 in s.schedule_k1s if k1.section_1231_gain]
+
+
+_SECTION_1231_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="section_1231_answers_conflict",
+        stage="compute",
+        offenders=_k1s_against_no_section_1231_gain,
+        message=lambda o: (
+            f"section_1231_answers_conflict: two answers in this scenario "
+            f"conflict. `acknowledges_no_section_1231_gain` is true, but a "
+            f"Schedule K-1 shows a section 1231 amount: {_join(o)}. The tax "
+            f"would leave that amount out. If the K-1 is entered wrong, "
+            f"correct it. Otherwise prepare this return outside tenforty, "
+            f"which does not support Form 4797."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 # --- Form 1062: installments on the tax from a farmland sale ---------------
 
 def _gains_that_could_be_farmland(s: Scenario) -> list[str]:
@@ -3066,6 +3094,7 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
     + _EIC_REFUSALS
     + _WORK_AUTHORIZATION_REFUSALS
+    + _SECTION_1231_REFUSALS
     + _FORM_1062_REFUSALS
     + _PREMIUM_CREDIT_REFUSALS
     + _STATE_REFUND_REFUSALS

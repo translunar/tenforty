@@ -20,12 +20,13 @@ from tests.test_eic_2026_refusal import _scenario
 
 FIELD = "acknowledges_no_form_1062_election"
 REFUSAL = "form_1062_election_not_ruled_out"
+CONFLICT = "section_1231_answers_conflict"
 
 
 def _lot(**changes):
     return dataclasses.replace(Form1099B(
-        broker="Synthetic Broker", description="Lot", date_acquired="2010-01-05",
-        date_sold="2026-03-02", proceeds=50_000.0, cost_basis=20_000.0,
+        broker="Synthetic Broker", description="Lot",
+        date_acquired="2010-01-05", date_sold="2026-03-02", proceeds=50_000.0, cost_basis=20_000.0,
         short_term=False), **changes)
 
 
@@ -43,9 +44,8 @@ ASKED = {
         {"form1099_b": [_lot(basis_reported_to_irs=False)]},
     "K-1 long-term gain":
         {"schedule_k1s": [_k1(net_long_term_capital_gain=9_000.0)]},
-    "K-1 section 1231 gain":
-        {"schedule_k1s": [_k1(section_1231_gain=9_000.0)]},
 }
+SECTION_1231 = {"schedule_k1s": [_k1(section_1231_gain=9_000.0)]}
 NOT_ASKED = {
     "wages only": {},
     "ordinary stock sale": {"form1099_b": [_lot()]},
@@ -63,7 +63,7 @@ NOT_ASKED = {
 }
 
 
-class Form1062Tests(unittest.TestCase):
+class _Case(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -84,6 +84,8 @@ class Form1062Tests(unittest.TestCase):
             setattr(scenario.config, name, value)
         return scenario
 
+
+class Form1062Tests(_Case):
     def test_each_possible_farmland_gain_asks(self):
         for name, parts in ASKED.items():
             for answer in (None, False):
@@ -91,6 +93,17 @@ class Form1062Tests(unittest.TestCase):
                     with self.assertRaisesRegex(
                             NotImplementedError, f"{REFUSAL}.*{FIELD}"):
                         self.orch.compute_federal(self._return(parts, answer))
+
+    def test_a_section_1231_gain_asks_too(self):
+        # Compute refuses such a K-1 before this question is reached, so the
+        # question is asked directly.
+        refusal = next(r for r in attestations._SCOPED_REFUSALS
+                       if r.name == REFUSAL)
+        self.assertEqual(
+            refusal.offenders(self._return(SECTION_1231)),
+            ["the Schedule K-1 from 'Synthetic Farm LP'"])
+        self.assertEqual(
+            refusal.offenders(self._return(SECTION_1231, True)), [])
 
     def test_yes_computes(self):
         for name, parts in ASKED.items():
@@ -105,15 +118,15 @@ class Form1062Tests(unittest.TestCase):
                     self._return(parts))["total_tax"])
 
     def test_the_older_refusals_come_first(self):
-        for name, field in (
-                ("section 1250 lot",
+        for name, parts, field in (
+                ("section 1250 lot", ASKED["section 1250 lot"],
                  "acknowledges_no_unrecaptured_section_1250"),
-                ("K-1 section 1231 gain",
+                ("K-1 section 1231 gain", SECTION_1231,
                  "acknowledges_no_section_1231_gain")):
             with self.subTest(name), self.assertRaisesRegex(
                     NotImplementedError, field):
                 self.orch.compute_federal(
-                    self._return(ASKED[name], **{field: False}))
+                    self._return(parts, **{field: False}))
 
     def test_earlier_years_are_not_asked(self):
         for year in years.FEDERAL_YEARS:
@@ -126,6 +139,40 @@ class Form1062Tests(unittest.TestCase):
         with self.assertRaisesRegex(NotImplementedError, REFUSAL):
             self.orch.compute_federal(self._return(
                 ASKED["K-1 long-term gain"], "true"))
+
+
+class Section1231ConflictTests(_Case):
+    """From 2026 "no section 1231 gain" cannot stand beside a K-1 that shows
+    one: the tax would leave the gain out."""
+
+    def test_the_two_answers_conflict(self):
+        for amount in (9_000.0, -9_000.0):
+            for election in (None, True):
+                scenario = self._return(
+                    {"schedule_k1s": [_k1(section_1231_gain=amount)]},
+                    election)
+                with self.subTest(amount=amount, election=election):
+                    with self.assertRaisesRegex(
+                            NotImplementedError,
+                            f"^{CONFLICT}: .*acknowledges_no_section_1231_gain"
+                            ".*Synthetic Farm LP"):
+                        self.orch.compute_federal(scenario)
+
+    def test_the_existing_refusal_still_comes_first(self):
+        with self.assertRaises(NotImplementedError) as ctx:
+            self.orch.compute_federal(self._return(
+                SECTION_1231, acknowledges_no_section_1231_gain=False))
+        self.assertNotIn(CONFLICT, str(ctx.exception))
+
+    def test_a_k1_without_one_does_not_conflict(self):
+        self.assertIsNotNone(self.orch.compute_federal(self._return(
+            {"schedule_k1s": [_k1(interest_income=50.0)]}))["total_tax"])
+
+    def test_earlier_years_still_compute(self):
+        for year in years.FEDERAL_YEARS:
+            with self.subTest(year=year):
+                attestations.enforce_scoped_refusals(
+                    self._return(SECTION_1231, year=year), "compute")
 
 
 if __name__ == "__main__":
