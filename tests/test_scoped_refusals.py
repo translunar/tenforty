@@ -68,6 +68,8 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_ignored_answers::Section179Tests::test_yes_with_an_amount_names_the_conflict",
     "self_employment_answers_conflict":
         "tests.test_ignored_answers::SelfEmploymentTests::test_yes_with_an_amount_names_the_conflict",
+    "active_k1_passive_carryforward":
+        "tests.test_ignored_answers::PassiveCarryforwardTests::test_an_active_k1_with_one_is_refused",
     "form_1062_election_not_ruled_out":
         "tests.test_form_1062_question::Form1062Tests::test_each_possible_farmland_gain_asks",
     "work_authorization_answer_unusable":
@@ -586,6 +588,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "more_than_four_k1s",
                 "section_179_answers_conflict",
                 "self_employment_answers_conflict",
+                "active_k1_passive_carryforward",
                 "form_1062_election_not_ruled_out",
                 "ptc_answer_wrong_year",
                 "ptc_below_poverty_line",
@@ -633,6 +636,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "more_than_four_k1s",
              "section_179_answers_conflict",
              "self_employment_answers_conflict",
+             "active_k1_passive_carryforward",
              "form_1062_election_not_ruled_out",
              "ptc_answer_wrong_year",
              "ptc_below_poverty_line",

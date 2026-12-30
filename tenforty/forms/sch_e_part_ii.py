@@ -16,12 +16,9 @@ triggered gate with attestation False raises NotImplementedError here
 — never silent skip.
 
 Note on prior-year passive-loss carryforward: when
-``material_participation=True`` (nonpassive column), any nonzero
-``prior_year_passive_loss_carryforward`` on that K-1 is dropped — an
-activity cannot shift between passive and nonpassive in a single year,
-and any prior suspended loss should remain suspended until disposition
-(out of scope for tenforty v1). We log a WARN in that case; the compute-time
-behavior is to ignore, not raise.
+``material_participation=True`` (nonpassive column), this module leaves out any
+``prior_year_passive_loss_carryforward`` on that K-1 and logs a warning. A
+whole return never gets here: ``active_k1_passive_carryforward`` refuses it.
 """
 
 import logging

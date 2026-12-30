@@ -2795,6 +2795,16 @@ def _k1s_against_no_section_179(s: Scenario) -> list[str]:
             for k1 in s.schedule_k1s if k1.section_179_deduction]
 
 
+def _active_k1s_with_a_passive_carryforward(s: Scenario) -> list[str]:
+    # A passive K-1's carryforward goes through Form 8582, which has its own
+    # refusal.
+    return [f"{k1.entity_name!r} "
+            f"({k1.prior_year_passive_loss_carryforward:,.2f})"
+            for k1 in s.schedule_k1s
+            if k1.material_participation
+            and k1.prior_year_passive_loss_carryforward]
+
+
 def _k1s_past_the_fourth(s: Scenario) -> list[int]:
     return [len(s.schedule_k1s)] if _more_than_four_k1s(s) else []
 
@@ -2842,6 +2852,20 @@ _K1_ANSWER_REFUSALS: tuple[ScopedRefusal, ...] = (
             f"leave the deduction out. If the K-1 is entered wrong, correct "
             f"it. Otherwise prepare this return outside tenforty, which does "
             f"not take that deduction."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="active_k1_passive_carryforward",
+        stage="compute",
+        offenders=_active_k1s_with_a_passive_carryforward,
+        message=lambda o: (
+            f"active_k1_passive_carryforward: a Schedule K-1 with material "
+            f"participation also has a passive loss carried in from earlier "
+            f"years (`prior_year_passive_loss_carryforward`): {_join(o)}. "
+            f"tenforty would leave the loss out, though some or all of it may "
+            f"be deductible this year. If either entry is wrong, correct it. "
+            f"Otherwise prepare this return outside tenforty."),
         exception=NotImplementedError,
         whole_return=True,
     ),

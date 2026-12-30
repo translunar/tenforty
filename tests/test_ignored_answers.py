@@ -89,6 +89,28 @@ class SelfEmploymentTests(_Returns):
                 self.orch.compute_federal(self.with_k1s(k1(entity_type)))
 
 
+class PassiveCarryforwardTests(_Returns):
+    def test_an_active_k1_with_one_is_refused(self):
+        for year in YEARS:
+            for entity_type in (EntityType.PARTNERSHIP, EntityType.S_CORP):
+                with self.subTest(year=year, entity_type=entity_type):
+                    self.refuses(
+                        self.with_k1s(
+                            k1(entity_type,
+                               prior_year_passive_loss_carryforward=3_000.0),
+                            k1(name="Synthetic Other LP"), year=year),
+                        "active_k1_passive_carryforward",
+                        "'Synthetic Partners LP' (3,000.00)",
+                        "leave the loss out", "outside tenforty")
+
+    def test_a_passive_k1_keeps_its_own_refusal(self):
+        passive = dataclasses.replace(
+            k1(prior_year_passive_loss_carryforward=3_000.0),
+            material_participation=False)
+        self.assertNotIn("active_k1_passive_carryforward", self.refuses(
+            self.with_k1s(passive), "Form 8582 limitation"))
+
+
 class Section179Tests(_Returns):
     FIELD = "acknowledges_no_section_179"
 
