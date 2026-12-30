@@ -1,7 +1,9 @@
 """What tenforty knows about Schedule P (540) lines 7 to 13.
 
-It works out one item itself: the most the depreciation adjustment can be. The
-real adjustment is never more than the regular depreciation, because
+It works out one item itself: the most the depreciation adjustment can be. For
+the rest it asks.
+
+The real adjustment is never more than the regular depreciation, because
 depreciation for the minimum tax is never below zero.
 """
 
@@ -11,18 +13,21 @@ from collections.abc import Mapping
 from datetime import date
 from typing import TYPE_CHECKING
 
+from tenforty.attestations import CA_MINIMUM_TAX_ITEMS
 from tenforty.ca_divergences import DEPRECIATION_ROWS, place_depreciation
 from tenforty.forms.depreciation.macrs import method_for
 from tenforty.forms.depreciation.resolver import (
-    MODE_ASSETS, MODE_ASSETS_OVERRIDDEN, mid_quarter_applies, resolve)
+    MODE_ASSETS, MODE_ASSETS_OVERRIDDEN, MODE_STATED, mid_quarter_applies, resolve)
 from tenforty.models import DivergenceDirection
-from tenforty.rounding import irs_round
+from tenforty.params import california
+from tenforty.rounding import irs_round, irs_round_total
 
 if TYPE_CHECKING:
     from tenforty.models import CA540Return, Scenario
 
 _FIRST_DAY_OF_NEWER_RULE = date(1999, 1, 1)
 _BUSINESS_LINE = "3"
+INVESTMENT_INTEREST_ROW = "investment-interest-form-4952-ftb-3526-ca-amount-may"
 
 
 def needs_adjustment(recovery_class: str, placed: date) -> bool:
@@ -79,3 +84,72 @@ def adjustment_limits(scenario: "Scenario", ca540: "CA540Return",
         # larger of D and L.
         line_11 = max(line_11, federal_results.get("f8582_net_passive_loss", 0))
     return line_8, line_11
+
+
+def schedule_c_receipts(scenario: "Scenario") -> int:
+    return irs_round_total(
+        business.gross_receipts for business in scenario.schedule_c_businesses)
+
+
+def _asked_about_other_items(scenario: "Scenario",
+                             ca540: "CA540Return") -> bool:
+    return bool(
+        scenario.schedule_k1s or scenario.s_corp_return is not None
+        or scenario.schedule_c_businesses or scenario.rental_properties
+        or any(d.catalog_id == INVESTMENT_INTEREST_ROW
+               for d in ca540.divergences))
+
+
+def _has_typed_depreciation(scenario: "Scenario",
+                            ca540: "CA540Return") -> bool:
+    """A depreciation total tenforty can't see behind, unless the filer has
+    confirmed that its business is excluded."""
+    year = scenario.config.year
+    mid_quarter = mid_quarter_applies(scenario)
+    activities = [*scenario.rental_properties]
+    if not ca540.business_receipts_under_limit:
+        activities += scenario.schedule_c_businesses
+    return any(
+        resolved.mode == MODE_STATED and resolved.amount > 0
+        for resolved in (resolve(a, year, mid_quarter=mid_quarter)
+                         for a in activities))
+
+
+def refuse_minimum_tax_answers(scenario: "Scenario",
+                               ca540: "CA540Return") -> None:
+    """Raise NotImplementedError when an answer is missing, or says there is
+    something only the filer can work out on Schedule P (540). Raise ValueError
+    when the receipts answer contradicts Schedule C."""
+    limit = california.load(scenario.config.year).amt_business_receipts_limit
+    receipts = schedule_c_receipts(scenario)
+    if ca540.business_receipts_under_limit and receipts >= limit:
+        raise ValueError(
+            f"ca540 `business_receipts_under_limit` is true, but the Schedule "
+            f"C gross receipts on this return are ${receipts:,}, not less than "
+            f"${limit:,}. Correct one of them.")
+    typed = ca540.typed_depreciation_old_or_accelerated
+    needs_typed = _has_typed_depreciation(scenario, ca540)
+    if ca540.other_minimum_tax_items or (needs_typed and typed):
+        raise NotImplementedError(
+            "This filer has items for California's alternative minimum tax "
+            "that tenforty can't work out. Prepare the California return "
+            "outside tenforty, with Schedule P (540). The federal return is "
+            "not affected.")
+    questions = []
+    if (ca540.other_minimum_tax_items is None
+            and _asked_about_other_items(scenario, ca540)):
+        questions.append(
+            f"`ca540.other_minimum_tax_items`: do you have any of the items "
+            f"below?\n{CA_MINIMUM_TAX_ITEMS}")
+    if needs_typed and typed is None:
+        questions.append(
+            "`ca540.typed_depreciation_old_or_accelerated`: you typed in "
+            "depreciation as a total. Is any of it on property placed in "
+            "service before 1999, buildings included, or on a method faster "
+            "than 150% declining balance? Straight line is not faster.")
+    if questions:
+        raise NotImplementedError(
+            "Answer true or false, so tenforty can check for California's "
+            "alternative minimum tax. \"True\" means this California return "
+            "can't be prepared here. The federal return is not affected.\n"
+            + "\n".join(questions))

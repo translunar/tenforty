@@ -48,6 +48,7 @@ from tenforty.forms import f1120s as form_f1120s
 from tenforty.forms import f100s as form_f100s
 from tenforty.forms import f100s_k1 as form_f100s_k1
 from tenforty.forms import sch_ca as form_sch_ca
+from tenforty.ca_minimum_tax_items import refuse_minimum_tax_answers
 from tenforty.california_answers import refuse_problem_answers
 from tenforty.ca_divergences import (
     check_unaddressed_divergences,
@@ -577,6 +578,9 @@ def _ca540_to_yaml_dict(ca540: CA540Return) -> dict:
         "full_time_student": ca540.full_time_student,
         "earned_over_half_of_support": ca540.earned_over_half_of_support,
         "business_receipts_under_limit": ca540.business_receipts_under_limit,
+        "other_minimum_tax_items": ca540.other_minimum_tax_items,
+        "typed_depreciation_old_or_accelerated":
+            ca540.typed_depreciation_old_or_accelerated,
         "voluntary_contributions": [
             # Same keys the CA YAML loader reads, so the snapshot's list can
             # be pasted back into a `ca540:` block.
@@ -4148,6 +4152,7 @@ class ReturnOrchestrator:
             effective_ca540.divergences,
             scenario.config.acknowledges_no_ic_worker_reclassification)
         refuse_problem_answers(scenario, effective_ca540)
+        refuse_minimum_tax_answers(scenario, effective_ca540)
         effective_ca540 = place_depreciation(scenario, effective_ca540)
         part_i, part_ii = form_sch_ca.split_parts(effective_ca540.divergences)
         sch_ca_results = form_sch_ca.compute(
@@ -4273,6 +4278,8 @@ class ReturnOrchestrator:
         # written.
         if amended_scenario.ca540 is not None:
             refuse_problem_answers(amended_scenario, amended_scenario.ca540)
+            refuse_minimum_tax_answers(
+                amended_scenario, amended_scenario.ca540)
 
         output_dir.mkdir(parents=True, exist_ok=True)
         year = amended_scenario.config.year

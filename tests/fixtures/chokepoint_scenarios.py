@@ -42,6 +42,7 @@ from tenforty.models import (
 from tenforty.orchestrator import ReturnOrchestrator
 from tests import _audit_workbook_fixtures as audit_fx
 from tests import _f3115_fixtures as f3115_fx
+from tests._ca_emit_helpers import NO_MINIMUM_TAX_ITEMS
 from tests._scorp_fixtures import _make_v1_scenario, set_tax_year
 from tests.fixtures import sch_c_battery
 from tests.fixtures.spine_battery import (
@@ -73,12 +74,14 @@ def _with_ca(scenario):
         scenario.config, full_year_health_care_coverage=True,
         **{k: True for k in CA_SCOPE_OUT_FIELDS})
     return dataclasses.replace(
-        scenario, config=cfg, ca540=CA540Return(interest_and_penalties=0.0))
+        scenario, config=cfg, ca540=CA540Return(
+            interest_and_penalties=0.0, **NO_MINIMUM_TAX_ITEMS))
 
 
 def _ca_yaml(tmp: Path) -> Path:
     path = tmp / "scenario.ca.yaml"
-    path.write_text(yaml.safe_dump({"ca540": {"interest_and_penalties": 0.0}}))
+    path.write_text(yaml.safe_dump({"ca540": {
+        "interest_and_penalties": 0.0, **NO_MINIMUM_TAX_ITEMS}}))
     return path
 
 

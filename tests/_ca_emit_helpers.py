@@ -15,6 +15,10 @@ from tests._ca_fixtures import _make_ca_withholding_scenario, _write_ca_yaml
 
 REPO_ROOT = Path(__file__).parent.parent
 CA_YEARS = (2021, 2022, 2023, 2024, 2025)
+# "No" to both questions a return with a business, rental or K-1 must answer
+# about California's alternative minimum tax.
+NO_MINIMUM_TAX_ITEMS = {"other_minimum_tax_items": False,
+                        "typed_depreciation_old_or_accelerated": False}
 
 
 def make_ca_scenario(year: int, filing_status: FilingStatus = FilingStatus.SINGLE,
@@ -39,11 +43,12 @@ def emit_ca(scenario, out_dir: Path | None = None, *, ca540: dict | None = None)
     ``ca540`` overrides keys of the CA YAML ``ca540:`` block. By default the
     block states ``interest_and_penalties: 0`` (filed and paid on time), which
     a balance-due emit requires; pass ``{"interest_and_penalties": None}`` to
-    leave it unstated."""
+    leave it unstated. The same goes for ``NO_MINIMUM_TAX_ITEMS``."""
     out_dir = Path(out_dir) if out_dir else Path(tempfile.mkdtemp())
     ca_yaml = _write_ca_yaml(
         {"ca540": {"estimated_payments": 0.0, "use_tax": 0.0,
-                   "interest_and_penalties": 0.0, **(ca540 or {})}},
+                   "interest_and_penalties": 0.0, **NO_MINIMUM_TAX_ITEMS,
+                   **(ca540 or {})}},
         tmp_dir=out_dir)
     orch = ReturnOrchestrator(
         spreadsheets_dir=REPO_ROOT / "spreadsheets", work_dir=out_dir / "work")

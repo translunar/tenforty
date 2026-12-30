@@ -28,6 +28,12 @@ ca540:
   earned_over_half_of_support: null  # null | true | false — did your own earnings pay
                                      # for more than half of your support?
   # Business owners only. tenforty asks if it needs this (alternative minimum tax).
+  # Needed with a business, rental, K-1 or investment interest entry (alternative minimum
+  # tax). Leave it null to see the full list of what counts.
+  other_minimum_tax_items: null      # null | true | false
+  # Needed if you typed in depreciation as a total: is any of it on property placed in
+  # service before 1999, or on a method faster than 150% declining balance?
+  typed_depreciation_old_or_accelerated: null  # null | true | false
   business_receipts_under_limit: null  # null | true | false — were gross receipts from all your
                                      # businesses together, with your share of any partnership
                                      # or S corporation, less than $1,000,000?

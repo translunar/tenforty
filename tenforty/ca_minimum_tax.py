@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING
 
-from tenforty.ca_minimum_tax_items import adjustment_limits
+from tenforty.ca_minimum_tax_items import (
+    adjustment_limits, schedule_c_receipts)
 from tenforty.forms import f540, sch_p_540
 from tenforty.models import FilingStatus
 from tenforty.params import california
@@ -241,16 +242,8 @@ def check(scenario: "Scenario", ca540: "CA540Return", ca_results: Mapping,
     config = scenario.config
     params = california.load(config.year).for_status(config.filing_status)
     limit = params.amt_business_receipts_limit
-    receipts = irs_round_total(
-        business.gross_receipts for business in scenario.schedule_c_businesses)
     under_limit = ca540.business_receipts_under_limit
-    if receipts >= limit:
-        if under_limit:
-            raise ValueError(
-                f"ca540 `business_receipts_under_limit` is true, but the "
-                f"Schedule C gross receipts on this return are "
-                f"${receipts:,}, not less than ${limit:,}. Correct one of "
-                f"them.")
+    if schedule_c_receipts(scenario) >= limit:
         under_limit = False
 
     def work_out(exclude_business: bool) -> _Outcome:

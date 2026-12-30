@@ -623,6 +623,21 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
 )
 
 
+# Schedule P (540) lines 7 to 13l, in plain words. Also asked in the `ca540`
+# block of a return with a business, rental, K-1 or investment interest. The
+# receipts limit is the same in every supported year.
+CA_MINIMUM_TAX_ITEMS = """Do not count:
+  - Anything from a business, if gross receipts from all your businesses, with your share of any partnership or S corporation, were less than $1,000,000. For most small businesses that settles it.
+  - Depreciation tenforty works out from your list of assets, or that you typed in as a total.
+Count any of these:
+  - Stock options: you exercised an incentive stock option, or left out income from a California qualified stock option.
+  - Minimum tax amounts reported to you on a K-1 from a partnership, S corporation, LLC, estate or trust, or by a cooperative.
+  - Something you sold whose cost basis is different for the minimum tax.
+  - Investment interest that is different for the minimum tax.
+  - Losses limited by what you have at risk or invested, passive losses carried from earlier years, or losses from a tax shelter farm.
+  - Depletion, or drilling, mining, research, pollution control or newspaper and magazine circulation costs.
+  - Long-term contracts, and installment sales of small business stock or from before 1990."""
+
 # CA-specific scope-out attestations (year-aware).
 # Membership is meaningful, not just ordering: tests/helpers.py derives
 # CA_SCOPE_OUT_FIELDS from this tuple, so every member is enumerated as
@@ -647,14 +662,12 @@ _CA_ATTESTATIONS = (
         triggered_when=_never,
         load_error=(
             "Scenario config field `acknowledges_no_ca_amt_preferences` is "
-            "required and must be either true or false. California Schedule "
-            "P (Alternative Minimum Tax) is not computed by tenforty v1. "
-            "Set true to affirm you have NONE of the following preferences: "
-            "bonus depreciation under IRC §168(k); §179 expense election; "
-            "ISO exercises; private-activity municipal bond interest; "
-            "real-estate operating losses outside passive limits; %-depletion. "
-            "Set false if you have any: the California return is then refused. "
-            "The federal return is not affected."
+            "required and must be either true or false. It is about items "
+            "that can lead to California's alternative minimum tax. "
+            f"{CA_MINIMUM_TAX_ITEMS}\n"
+            "Set true if you have none of these. Set false if you have any: "
+            "the California return is then refused. The federal return is not "
+            "affected."
         ),
         compute_error="",
     ),

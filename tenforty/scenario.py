@@ -989,7 +989,8 @@ def _load_ca_divergence(data: dict, year: int) -> "CASchCAAdjustment":
 # Yes-or-no answers in the `ca540` block; each may be left out.
 _CA540_ANSWERS = ("spouse_itemizes", "both_parents_deceased",
                   "full_time_student", "earned_over_half_of_support",
-                  "business_receipts_under_limit")
+                  "business_receipts_under_limit", "other_minimum_tax_items",
+                  "typed_depreciation_old_or_accelerated")
 
 
 def _load_ca540(data: dict | None, year: int) -> CA540Return | None:

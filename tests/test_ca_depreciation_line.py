@@ -17,6 +17,7 @@ from tenforty.ca_divergences import DEPRECIATION_ROWS, load_catalog
 from tenforty.mappings.pdf_sch_ca import PdfSchCa
 from tenforty.models import EntityType, RentalProperty, ScheduleCBusiness, ScheduleK1
 from tenforty.verification import emit_manifest
+from tests._ca_emit_helpers import NO_MINIMUM_TAX_ITEMS
 from tests._ca_fixtures import _make_ca_withholding_scenario, _write_ca_yaml
 
 YEARS = (2021, 2022, 2023, 2024, 2025)
@@ -55,7 +56,8 @@ class DepreciationLineTests(unittest.TestCase):
                 basis_tracked_externally=True,
                 acknowledges_no_k1_credits=True))
         path = _write_ca_yaml({"ca540": {
-            "interest_and_penalties": 0, "divergences": list(entries),
+            "interest_and_penalties": 0, **NO_MINIMUM_TAX_ITEMS,
+            "divergences": list(entries),
             "reviewed": ["federal-k-1-items-differ-from-ca-k-1-ca-k-1-required"]
             if "schedule_k1s" in income else []}}, self.tmp)
         with emit_manifest._no_workbook():

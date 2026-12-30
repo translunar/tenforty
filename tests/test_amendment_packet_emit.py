@@ -52,6 +52,7 @@ from tenforty.orchestrator import (
 )
 from tenforty.params.federal import load as load_federal_params
 from tenforty.scenario import _load_ca540
+from tests._ca_emit_helpers import NO_MINIMUM_TAX_ITEMS
 from tests.fixtures.spine_battery import (
     build_canonical_wage_investment_rental,
     build_charitable_nonitemizer_2021,
@@ -76,7 +77,8 @@ def _with_ca(scenario):
         scenario.config, full_year_health_care_coverage=True,
         **{k: True for k in CA_SCOPE_OUT_FIELDS})
     return dataclasses.replace(
-        scenario, config=cfg, ca540=CA540Return(interest_and_penalties=0.0))
+        scenario, config=cfg, ca540=CA540Return(
+            interest_and_penalties=0.0, **NO_MINIMUM_TAX_ITEMS))
 
 
 def _bump_interest(scenario, amount):
@@ -445,7 +447,7 @@ class AmendmentPacketEmitTests(unittest.TestCase):
         reviewed_entry = resolve_divergence_id(year, reviewed_id)
 
         ca540 = CA540Return(
-            interest_and_penalties=0.0,
+            interest_and_penalties=0.0, **NO_MINIMUM_TAX_ITEMS,
             rrb_tier_1_2_amount=5_000.0,
             divergences=[user_div],
             reviewed_divergence_ids=(reviewed_id,),
@@ -1359,11 +1361,22 @@ class AmendedProblemAnswerTests(unittest.TestCase):
         original = _with_ca(build_canonical_wage_investment_rental(2024))
         amended = dataclasses.replace(original, config=dataclasses.replace(
             original.config, acknowledges_no_ca_nol_carryover=False))
+        self._refused(original, amended, "acknowledges_no_ca_nol_carryover")
+
+    def test_so_is_a_missing_minimum_tax_answer(self):
+        original = _with_ca(build_canonical_wage_investment_rental(2024))
+        for name in NO_MINIMUM_TAX_ITEMS:
+            with self.subTest(answer=name):
+                self._refused(original, dataclasses.replace(
+                    original, ca540=dataclasses.replace(
+                        original.ca540, **{name: None})), name)
+
+    def _refused(self, original, amended, names):
         tmp = Path(tempfile.mkdtemp())
         orch = ReturnOrchestrator(
             spreadsheets_dir=REPO_ROOT / "spreadsheets", work_dir=tmp / "work")
         with self.assertRaisesRegex(
-                NotImplementedError, "acknowledges_no_ca_nol_carryover"):
+                NotImplementedError, names):
             orch.run_amendment_packet(
                 original, amended, None, tmp / "none", tmp / "none",
                 tmp / "packet")
@@ -1377,7 +1390,8 @@ class AmendedContributionTests(unittest.TestCase):
     def _packet(self, original, amended, year=2024, original_ca=True):
         def with_gifts(scenario, gifts):
             return dataclasses.replace(scenario, ca540=CA540Return(
-                interest_and_penalties=0.0, voluntary_contributions=[
+                interest_and_penalties=0.0, **NO_MINIMUM_TAX_ITEMS,
+                voluntary_contributions=[
                     VoluntaryContribution(code, amount)
                     for code, amount in gifts]))
 

@@ -21,7 +21,8 @@ from tenforty.models import AmendmentCase
 from tenforty.scenario import _load_ca540
 from tenforty.params import california as ca_params
 from tests import test_amendment_packet_emit as packet_tests
-from tests._ca_emit_helpers import CA_YEARS, emit_ca, make_ca_scenario
+from tests._ca_emit_helpers import (
+    CA_YEARS, NO_MINIMUM_TAX_ITEMS, emit_ca, make_ca_scenario)
 from tests._schca_tooltips import part_ii_cells
 from tests.test_sch_ca_part_ii import _fed as schedule_a
 from tests.test_ca_sch_ca_part_ii_print import (
@@ -458,8 +459,8 @@ class AmendedPacketTests(unittest.TestCase):
             return dataclasses.replace(
                 base, config=dataclasses.replace(
                     base.config, digital_assets=False), ca540=_load_ca540(
-                    {"interest_and_penalties": 0, "divergences": entries},
-                    2024))
+                    {"interest_and_penalties": 0, **NO_MINIMUM_TAX_ITEMS,
+                     "divergences": entries}, 2024))
         original, amended = scenario([]), scenario(WORKED[-1][2])
         filed, federal = self._write_federal_filed(original)
         ca_filed, ca = self._write_ca_filed(original, federal)
