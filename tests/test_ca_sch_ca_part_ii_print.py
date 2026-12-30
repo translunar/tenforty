@@ -244,6 +244,38 @@ class PartIIBlankOnAStandardDeductionReturnTests(unittest.TestCase):
                      if printed[f] is not None}, {})
 
 
+class IndependentlyWorkedReturnTests(unittest.TestCase):
+    """A 2021 itemizer worked by hand by someone who had not seen this code.
+    They also filled in lines 2 and 3 (105,200 and 7,890), which tenforty
+    leaves blank when there are no medical expenses."""
+
+    def test_every_box(self):
+        scenario = insured_scenario(wages=105_200.0, premiums=1_640.0)
+        scenario = dataclasses.replace(
+            scenario,
+            w2s=[dataclasses.replace(
+                scenario.w2s[0], state_tax_withheld=6_480.0)],
+            itemized_deductions=ItemizedDeductions(
+                property_tax=7_915.0, mortgage_interest=18_260.0,
+                mortgage_insurance_premiums=1_640.0,
+                charitable_contributions=900.0))
+        results, pdfs = emit_ca(scenario)
+        printed = _printed(pdfs["sch_ca"])
+        page = {token: int(printed[field]) for token, field in
+                part_ii_cells(_template(2021)).items()
+                if printed[field] not in (None, "0")}
+        self.assertEqual(page, {
+            "5aA": 6_480, "5aB": 6_480, "5bA": 7_915, "5dA": 14_395,
+            "5eA": 10_000, "5eB": 6_480, "5eC": 4_395,
+            "7A": 10_000, "7B": 6_480, "7C": 4_395,
+            "8aA": 18_260, "8dA": 656, "8dB": 656,
+            "8eA": 18_916, "8eB": 656, "10A": 18_916, "10B": 656,
+            "11A": 900, "14A": 900,
+            "17A": 29_816, "17B": 7_136, "17C": 4_395,
+            **dict.fromkeys(("18", "26", "28", "29", "30"), 27_075)})
+        self.assertEqual(results["sch_ca_ca_agi"], 105_200)
+
+
 class Line29LimitationIsRefusedTests(unittest.TestCase):
     """Line 29 prints line 28 unreduced. That is only right while federal AGI
     is at or under the line-29 threshold; above it the return must not emit."""
