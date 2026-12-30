@@ -272,10 +272,14 @@ def federal_itemization_applied(federal_results: dict) -> bool:
     the standard deduction won (a filer with a little mortgage interest below
     the standard deduction still has a positive ``schedule_a_total``). The
     signal for "itemized was actually taken" is ``applied_deduction ==
-    schedule_a_total`` — ``applied_deduction`` is ``max(standard, sch_a_total)``
-    on both the native-spine and workbook federal result dicts. CA Part II is
+    schedule_a_total`` — ``applied_deduction`` is the standard deduction or the
+    Schedule A total, whichever the return used, on both the native-spine and
+    workbook federal result dicts. A non-itemizer gift settles it alone: the
+    two amounts can be equal on a standard-deduction return. CA Part II is
     computed only when this is true (v1 scope: CA itemizes iff federal does).
     """
+    if federal_results.get("charitable_nonitemizer"):
+        return False
     total = federal_results.get("schedule_a_total", 0)
     return total > 0 and federal_results.get("applied_deduction") == total
 

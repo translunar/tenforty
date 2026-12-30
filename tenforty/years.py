@@ -50,9 +50,23 @@ NATIVE_SPINE_STATUSES: dict[int, tuple[str, ...]] = {
 FORM_1040_LIVED_APART_BOX_FIRST_YEAR: int = 2025
 
 
+# First tax year tenforty asks each Form 8962 eligibility question. Kept here
+# because they decide what is asked, not an amount. The first follows P.L.
+# 119-21 section 71304. The poverty-line rule is older than 2026; only asking
+# about it is new, and issue 51 lowers this year for the earlier returns.
+PTC_ENROLLMENT_QUESTION_FIRST_YEAR: int = 2026
+PTC_POVERTY_LINE_QUESTION_FIRST_YEAR: int = 2026
+
+
 def form_1040_prints_lived_apart_box(year: int) -> bool:
     """True iff that year's Form 1040 prints the MFS/HOH lived-apart box."""
     return year >= FORM_1040_LIVED_APART_BOX_FIRST_YEAR
+
+
+# First tax year whose state refund can come from a year when income reduced the
+# SALT cap (2025, P.L. 119-21), and so the first asked whether it did. A gate
+# keeps it in step with the params' `prior_year_salt_cap_floor`.
+PRIOR_YEAR_SALT_CAP_QUESTION_FIRST_YEAR: int = 2026
 
 
 def native_spine_supports(year: int, status_value: str) -> bool:
@@ -83,6 +97,12 @@ def native_eic_supports(year: int, status_value: str) -> bool:
     """True iff ``status_value`` is declared for ``year`` in
     NATIVE_EIC_STATUSES."""
     return status_value in NATIVE_EIC_STATUSES.get(year, ())
+
+
+# Tax years in which a filer may state `declines_eic`, which checks the Form
+# 1040 box for not claiming the credit (line 27c) and lifts that year's
+# refusal of returns that may qualify for it.
+EIC_DECLINABLE_YEARS: tuple[int, ...] = (2026,)
 
 
 # Full California pipeline: 540 compute + PDF emit + divergence catalog.

@@ -23,6 +23,11 @@ class FederalParams:
     # generate year-correct synthetic W-2s.
     ss_wage_base: int
     qbi_threshold: dict[str, int]
+    # The smallest QBI deduction, and the QBI from businesses the filer
+    # materially participates in that earns it (26 U.S.C. 199A(i), Form 8995).
+    # The same for every filing status. Both None = the year has no minimum.
+    qbi_minimum_deduction: int | None
+    qbi_minimum_active_income: int | None
     # SALT cap structure (replaces the removed scalar salt_cap field).
     # Keys are FilingStatus.value strings throughout.
     # salt_phaseout_threshold = None  →  flat cap, no income-based reduction.
@@ -44,6 +49,10 @@ class FederalParams:
     # Sch 1 tax-benefit-rule). A 2025 return looks back to 2024 ($10k/$5k);
     # a 2024 return looks back to 2023 (also $10k/$5k).
     prior_year_salt_cap: dict[str, int]
+    # The lowest cap that income could have produced in that same prior year.
+    # None = that year's cap did not depend on income. forms.sch_1 asks
+    # whether the cap was reduced when the tax paid is above this floor.
+    prior_year_salt_cap_floor: dict[str, int] | None
     # EIC income ceilings keyed by number of qualifying children (0, 1, 2, 3+).
     # Gate threshold only (orchestrator.eic_possible); the native childless
     # credit is figured from the eic_* fields below, not from this. Each value
@@ -59,6 +68,23 @@ class FederalParams:
     # every year the provision does not exist (it was not extended past
     # 2021). No default — each year's module must set this explicitly.
     nonitemizer_charitable_cap: int | None
+    # The cap on the deduction for cash gifts by filers who do not itemize, from
+    # 2026 (26 U.S.C. 170(p) as amended by P.L. 119-21 section 70424). None =
+    # the year has no such deduction. 2021's was a different provision, held
+    # in nonitemizer_charitable_cap above; no year has both.
+    nonitemizer_gift_cap: dict[str, int] | None
+    # Itemized gifts count only above this share of AGI (26 U.S.C.
+    # 170(b)(1)(I)). Zero = the year has no such floor.
+    charitable_agi_floor_pct: float
+    # The largest share of AGI deductible as cash gifts to public charities
+    # (26 U.S.C. 170(b)(1)(G)(i)). Read only in a year with a floor or a
+    # nonitemizer_gift_cap: tenforty does not apply it to 2021-2025 yet (issue
+    # 50). A temporary 2021 rule outside section 170(b) let filers elect a
+    # higher limit; that issue has to settle it.
+    charitable_cash_agi_limit_pct: float
+    # Income above which itemized deductions are reduced (26 U.S.C. 68(a)(2)).
+    # None = the year has no reduction. Only a refusal reads it.
+    itemized_limitation_threshold: dict[str, int] | None
     # IRC §1211(b) net-capital-loss limitation: the maximum net capital loss
     # deductible against ordinary income in a single year (Schedule D line
     # 21). $3,000 for all statuses except $1,500 for married filing
@@ -105,11 +131,13 @@ class FederalParams:
 
     def for_status(self, status: "FilingStatus | str") -> "StatusView":
         """Projection of these params onto one filing status. Per-status
-        fields (PER_STATUS_FEDERAL_FIELDS) read that status's column, raising
-        UnsupportedStatusError when it is missing; other fields pass
-        through."""
+        fields (PER_STATUS_FEDERAL_FIELDS and PER_STATUS_YEAR_SCOPED_FIELDS)
+        read that status's column, raising UnsupportedStatusError when it is
+        missing; other fields pass through."""
         from tenforty.params.status_view import StatusView
-        return StatusView(self, status, PER_STATUS_FEDERAL_FIELDS)
+        return StatusView(
+            self, status,
+            PER_STATUS_FEDERAL_FIELDS + PER_STATUS_YEAR_SCOPED_FIELDS)
 
 
 # Every FederalParams field whose value is a dict keyed by FilingStatus value
@@ -150,6 +178,14 @@ EIC_SCALAR_FIELDS: tuple[str, ...] = (
     "eic_min_earned_income",
     "eic_min_age",
     "eic_max_age",
+)
+
+# Per-status fields for provisions that exist only in some years. None means
+# the year has no such provision; otherwise every filing status has a column.
+PER_STATUS_YEAR_SCOPED_FIELDS: tuple[str, ...] = (
+    "itemized_limitation_threshold",
+    "nonitemizer_gift_cap",
+    "prior_year_salt_cap_floor",
 )
 
 

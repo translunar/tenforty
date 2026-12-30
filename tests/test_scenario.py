@@ -148,10 +148,10 @@ class TestNonitemizerCharitableCash(unittest.TestCase):
         scenario = self._load_with_config(config_body)
         self.assertEqual(scenario.config.charitable_cash_nonitemizer, 250.0)
 
-    def test_nonitemizer_charitable_cash_defaults_to_zero_when_omitted(self) -> None:
+    def test_nonitemizer_charitable_cash_is_unstated_when_omitted(self) -> None:
         config_body = self._make_config_body(year=2021)
         scenario = self._load_with_config(config_body)
-        self.assertEqual(scenario.config.charitable_cash_nonitemizer, 0.0)
+        self.assertIsNone(scenario.config.charitable_cash_nonitemizer)
 
     def test_negative_nonitemizer_charitable_cash_refused(self) -> None:
         config_body = self._make_config_body(

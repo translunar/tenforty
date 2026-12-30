@@ -190,7 +190,7 @@ class TestPdf1040Line1zPlacement(unittest.TestCase):
             ],
         )
         params = load_federal_params(year)
-        results = compute_spine(scenario, params, {"sch_a": {"sch_a_line_17_total": 0}})
+        results = compute_spine(scenario, params, {"sch_a": {"schedule_a_total": 0}})
 
         mapping = Pdf1040.get_mapping(year)
         template = REPO_ROOT / "pdfs" / "federal" / str(year) / "f1040.pdf"
@@ -325,7 +325,7 @@ class TestPdf1040Line14DeductionsPlusQbi(unittest.TestCase):
 
         results = compute_spine(
             scenario, params,
-            {"sch_a": {"sch_a_line_17_total": 0}, "f8995": f8995_results},
+            {"sch_a": {"schedule_a_total": 0}, "f8995": f8995_results},
         )
         return results, qbi_deduction
 
@@ -434,7 +434,7 @@ class TestPdf1040_2021Line12bCharitablePlacement(unittest.TestCase):
         )
         params = load_federal_params(2021)
         return compute_spine(
-            scenario, params, {"sch_a": {"sch_a_line_17_total": 0}},
+            scenario, params, {"sch_a": {"schedule_a_total": 0}},
         )
 
     def _fill_and_read(self, results: dict) -> dict[str, str | None]:

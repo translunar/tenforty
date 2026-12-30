@@ -194,6 +194,10 @@ class ScheduleK1:
     section_1231_gain: float = 0.0
     section_179_deduction: float = 0.0
     partnership_self_employment_earnings: float = 0.0
+    # False on the K-1 built from an 1120-S whose shareholder did not say:
+    # `material_participation` is then an assumption, and must not support the
+    # QBI minimum deduction. A K-1 entered by hand always states it.
+    material_participation_stated: bool = True
 
     def __post_init__(self) -> None:
         # YAML loaders yield plain strings; coerce to the typed enum so all
@@ -320,6 +324,10 @@ class ScheduleCBusiness:
     depreciable_assets: tuple[DepreciableAsset, ...] = ()
     acknowledges_depreciation_stated_outside_macrs: bool = False
     depreciation_override: DepreciationOverride | None = None
+    # Line G, "Did you materially participate". None = unanswered, and the
+    # line still prints "Yes" (issue 52). False is refused: see attestations,
+    # `schedule_c_not_materially_participating`.
+    material_participation: bool | None = None
 
 
 @dataclass
@@ -627,6 +635,12 @@ class TaxReturnConfig:
     # designee name / phone / PIN cells are unmodeled. The CA 540 already
     # hardwires "No" in its presentation layer; this field only gates True.
     third_party_designee: bool | None = None
+    # Form 1040 line 27c (TY2026), "If you do not want to claim the EIC, check
+    # here". True = the filer does not want the credit, or knows they do not
+    # qualify. None = unstated. Only the filer sets this: declining can give up
+    # money they are owed, so nothing may default or infer it. California's own
+    # earned income credit is separate and never reads it.
+    declines_eic: bool | None = None
     # Schedule E page 1 lines A and B (federal TY2022+): "Did you make any
     # payments that would require you to file Form(s) 1099?" and "If 'Yes,' did
     # you or will you file required Form(s) 1099?". None = UNSTATED (boxes left
@@ -807,18 +821,30 @@ class TaxReturnConfig:
     # prior_year_itemized is True. Enables the true SALT-cap benefit limitation
     # on the Sch 1 line-1 recovery (vs the old flat-ceiling approximation).
     prior_year_salt_paid: float | None = None
+    # Whether income reduced the SALT cap on the prior-year return. None =
+    # unanswered. Asked only when the refund's taxable part could depend on
+    # it (attestations, `prior_year_salt_cap_reduced`).
+    prior_year_salt_cap_was_reduced: bool | None = None
     # Filer's stated total federal estimated tax payments (Form 1040 line
     # 26). Verbatim passthrough: carried through exactly as supplied, never
     # computed, capped, or clamped. A negative value is refused at load
     # time, not silently set to 0.
     estimated_tax_payments: float = 0.0
+    # Cash gifts by a filer who does not itemize. None = not stated, which
+    # counts as zero before 2026.
+    #
+    # From 2026 (Form 1040 line 12f): state all cash gifts to public charities
+    # that qualify; the year's cap is applied. Also list them in
+    # ``itemized_deductions.charitable_contributions`` when itemizing is
+    # possible.
+    #
     # Filer's stated 2021 Form 1040 line 12b above-the-line cash-charitable
     # contribution for non-itemizers (CARES Act §2204 / CAA 2021 §212).
     # Verbatim passthrough: carried through exactly as supplied, or refused
     # at load time (negative, or nonzero outside the one year the provision
     # existed) — never silently capped or clamped. The field>cap and
     # itemizer-status guards are compute-time concerns handled elsewhere.
-    charitable_cash_nonitemizer: float = 0.0
+    charitable_cash_nonitemizer: float | None = None
     # Filer's stated self-employed health-insurance deduction (Schedule 1
     # line 17). Verbatim passthrough: carried through exactly as supplied,
     # never computed, capped, or clamped. A negative value is refused at load
@@ -1001,6 +1027,14 @@ class Form1095A:
     # `form_1095a_tax_exempt_interest`). Zero is still accepted because
     # existing scenario files state it.
     tax_exempt_interest: float = 0.0
+    # Eligibility answers, stated by the filer. None = unanswered. Each is
+    # asked only when it matters (forms/f8962.compute), and only from its
+    # first year (tenforty.years).
+    # True: no month's coverage came from an income-based special enrollment.
+    ptc_no_income_based_enrollment: bool | None = None
+    # True: income is below the poverty line, and the filer meets every
+    # condition of the exception in the Form 8962 instructions.
+    ptc_below_poverty_line_exception_met: bool | None = None
 
 
 @dataclass
@@ -1045,6 +1079,10 @@ class SCorpShareholder:
     # "estate_trust", "qualified_exempt_organization", "single_member_llc".
     ca_resident: bool | None = None
     ca_entity_type: str | None = None
+    # Whether this shareholder materially participates in the corporation's
+    # business. None = unanswered: the K-1 is treated as nonpassive. False
+    # makes it passive.
+    material_participation: bool | None = None
 
 
 @dataclass
@@ -1492,6 +1530,8 @@ class K1AllocationShareholder:
     name: str
     ssn_or_ein: str
     address: Address
+    # As the shareholder answered it (SCorpShareholder); not a printed item.
+    material_participation: bool | None = None
 
 
 @dataclass

@@ -70,7 +70,7 @@ class UnflooredTaxableIncomeBeforeQBITests(unittest.TestCase):
         scenario = _low_income_scenario()
         params = load_federal_params(2025)
         out = compute_spine(
-            scenario, params, {"sch_a": {"sch_a_line_17_total": 0}}
+            scenario, params, {"sch_a": {"schedule_a_total": 0}}
         )
         std = params.standard_deduction[scenario.config.filing_status.value]
 

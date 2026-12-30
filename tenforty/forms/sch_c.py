@@ -168,7 +168,7 @@ def _compute_business(
         "sch_c_line_f_cash_method": True,
         # Line G, "Did you materially participate": Yes. A modeled-SCOPE
         # constant: material participation is universal in what tenforty
-        # models (passive sole proprietorships are unmodeled). A
+        # models (a stated "no" refuses; unanswered prints Yes, issue 52). A
         # passive-activity feature must change this key, not the mapping.
         "sch_c_line_g_material_participation": True,
         # Line 32a is answered only on a loss; a profit business leaves line

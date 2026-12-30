@@ -66,12 +66,34 @@ EXERCISED: dict[str, tuple[str, ...]] = {
 # field -> reason it is consciously NOT exercised. Shrinking this map is
 # progress; growing it is a decision that belongs in review.
 WAIVED: dict[str, str] = {
+    "charitable_agi_floor_pct":
+        "zero in every declared year; driven at its boundary in "
+        "tests/test_itemized_rules_2026.py",
+    "charitable_cash_agi_limit_pct":
+        "read only in a year with a gift floor or a non-itemizer gift cap, "
+        "and no declared year has either; driven at its boundary in "
+        "tests/test_itemized_rules_2026.py",
+    "nonitemizer_gift_cap":
+        "None in every declared year; driven at its boundaries in "
+        "tests/test_itemized_rules_2026.py",
+    "itemized_limitation_threshold":
+        "None in every declared year; a refusal trip-wire, driven at its "
+        "boundary in tests/test_itemized_rules_2026.py",
     "salt_phaseout_rate": "OBBBA >$500k phaseout math is scoped out "
                           "(sch_a raises NotImplementedError above threshold)",
     "medical_agi_floor_pct": "no medical-expense battery scenario yet; "
                              "add one when a medical itemizer enters scope",
     "prior_year_salt_cap": "battery pins prior_year_itemized=False, "
                            "short-circuiting the Sch 1 tax-benefit rule",
+    "prior_year_salt_cap_floor":
+        "None in every declared year; a refusal trip-wire, driven at its "
+        "boundary in tests/test_state_refund_salt_phase_down.py",
+    "qbi_minimum_deduction":
+        "None in every declared year; driven at its boundaries in "
+        "tests/test_qbi_minimum_deduction.py",
+    "qbi_minimum_active_income":
+        "None in every declared year; driven at its boundaries in "
+        "tests/test_qbi_minimum_deduction.py",
     "eic_income_ceiling": "exercised as the routing guard (scope gate), "
                           "not as a computed value",
     "excess_business_loss_threshold":

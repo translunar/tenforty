@@ -24,6 +24,14 @@ from tests.test_eic_routing import HOH_EIC_REFUSAL
 from tests.test_f8962_spine_wiring import _months
 
 PREFIX = "eic_2021_not_modeled: "
+FULL_TEXT_2021 = (
+    "eic_2021_not_modeled: this return may qualify for the Earned Income "
+    "Credit: its earned income and estimated AGI are below the 2021 EIC "
+    "income ceiling. That test is deliberately conservative, so the return "
+    "may not actually qualify. tenforty does not model the 2021 Earned Income "
+    "Credit: the American Rescue Plan Act's one-year rules are permanently "
+    "out of scope. Computing without the credit could understate the refund, "
+    "so this return is refused. File this return by hand.")
 SINGLE, MFJ, MFS, HOH = (
     FilingStatus.SINGLE, FilingStatus.MARRIED_FILING_JOINTLY,
     FilingStatus.MARRIED_FILING_SEPARATELY, FilingStatus.HEAD_OF_HOUSEHOLD)
@@ -86,6 +94,9 @@ class Eic2021RefusesTests(_RoutedTestCase):
                       "refused"):
             with self.subTest(words=words):
                 self.assertIn(words, message)
+
+    def test_the_full_text(self):
+        self.assertEqual(self._refusal(_scenario()), FULL_TEXT_2021)
 
     def test_every_status_with_no_child_candidate_refuses_here(self):
         # Married filing separately is outside the native grid, so without

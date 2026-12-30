@@ -32,6 +32,30 @@ from tests.helpers import (
 
 # refusal name -> "tests.module::Class::test_method" that makes it fire.
 FIRING_PROOFS: dict[str, str] = {
+    "itemized_deduction_limitation":
+        "tests.test_itemized_rules_2026::ItemizedLimitationTests::test_it_fires_from_a_loaded_return",
+    "nonitemizer_gift_exceeds_itemized_gifts":
+        "tests.test_itemized_rules_2026::GiftLargerThanItemizedGiftsTests::test_it_fires_from_a_loaded_return",
+    "nonitemizer_gift_not_stated":
+        "tests.test_itemized_rules_2026::GiftNotStatedTests::test_it_fires_from_a_loaded_return",
+    "charitable_carryover_not_modeled":
+        "tests.test_itemized_rules_2026::GiftFloorTests::test_the_refusal_fires_from_a_loaded_return",
+    "declines_eic_wrong_year":
+        "tests.test_eic_2026_refusal::OtherYearsTests::test_the_answer_refuses_at_load_in_another_year",
+    "ptc_answer_wrong_year":
+        "tests.test_f8962_2026_rules::EarlierYearsAreNotAskedTests::test_an_answer_refuses_at_load_before_its_first_year",
+    "ptc_below_poverty_line":
+        "tests.test_f8962_2026_rules::PovertyLineQuestionTests::test_unanswered_refuses_from_a_loaded_return",
+    "ptc_income_based_enrollment":
+        "tests.test_f8962_2026_rules::EnrollmentQuestionTests::test_unanswered_refuses_from_a_loaded_return",
+    "prior_year_salt_cap_answer_wrong_year":
+        "tests.test_state_refund_salt_phase_down::AnswerBeforeTheQuestionTests::test_any_answer_refuses_at_load",
+    "prior_year_salt_cap_reduced":
+        "tests.test_state_refund_salt_phase_down::RefusalTests::test_unanswered_refuses_from_a_loaded_return",
+    "qbi_minimum_participation_unanswered":
+        "tests.test_qbi_minimum_deduction::WholeReturnTests::test_an_unanswered_schedule_c_refuses",
+    "schedule_c_not_materially_participating":
+        "tests.test_material_participation::ScheduleCTests::test_no_refuses_at_load_in_every_year",
     "form_1095a_tax_exempt_interest":
         "tests.test_tax_exempt_interest::Form1095AFieldRefusalTests::test_a_nonzero_amount_refuses_at_load",
     "invalid_tax_exempt_interest":
@@ -502,6 +526,18 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "depreciation_audit_unbuildable",
                 "form_1095a_tax_exempt_interest",
                 "invalid_tax_exempt_interest",
+                "declines_eic_wrong_year",
+                "ptc_answer_wrong_year",
+                "ptc_below_poverty_line",
+                "ptc_income_based_enrollment",
+                "prior_year_salt_cap_answer_wrong_year",
+                "prior_year_salt_cap_reduced",
+                "schedule_c_not_materially_participating",
+                "qbi_minimum_participation_unanswered",
+                "charitable_carryover_not_modeled",
+                "nonitemizer_gift_exceeds_itemized_gifts",
+                "nonitemizer_gift_not_stated",
+                "itemized_deduction_limitation",
             ])
 
     def test_whole_return_entries_are_exactly_the_return_wide_ones(self):
@@ -511,7 +547,17 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "unacknowledged_listed_property",
              "depreciation_audit_unbuildable",
              "form_1095a_tax_exempt_interest",
-             "invalid_tax_exempt_interest"])
+             "invalid_tax_exempt_interest",
+             "declines_eic_wrong_year",
+             "ptc_answer_wrong_year",
+             "ptc_below_poverty_line",
+             "ptc_income_based_enrollment",
+             "prior_year_salt_cap_answer_wrong_year",
+             "prior_year_salt_cap_reduced",
+             "charitable_carryover_not_modeled",
+             "nonitemizer_gift_exceeds_itemized_gifts",
+             "nonitemizer_gift_not_stated",
+             "itemized_deduction_limitation"])
 
     def test_names_are_unique(self):
         names = [r.name for r in attestations._SCOPED_REFUSALS]

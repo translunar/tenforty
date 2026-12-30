@@ -47,6 +47,12 @@ PARAMS = F8962Params(
     # the federal poverty line. Enter 401 here and on line 5 of Form
     # 8962." — strict: exactly 400% leaves line 5 at 400.
     line5_400_boundary_inclusive=False,
+    # 26 U.S.C. 36B(c)(1)(E): for tax years 2021 through 2025 the 400% income
+    # limit in 36B(c)(1)(A) does not apply.
+    credit_income_ceiling_applies=False,
+    # 2022 Instructions for Form 8962, line 28 and Table 5: below 400% of the
+    # poverty line, the repayment is limited.
+    repayment_limited=True,
     # Source: 2022 Instructions for Form 8962
     # (https://www.irs.gov/pub/irs-prior/i8962--2022.pdf),
     # sha256 de69b83a5d1630b8193f6a61ebf7c140916d1cc3f47bea1634126b9dc182afb0.

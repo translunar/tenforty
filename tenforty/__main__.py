@@ -48,7 +48,10 @@ def print_results(results: dict, stream: TextIO = sys.stdout) -> None:
     applied = irs_round(float(results.get("total_deductions") or 0))
     print(f"  {'standard_deduction':25s} ${std:>12,}", file=stream)
     print(f"  {'schedule_a_total':25s} ${sch_a:>12,}", file=stream)
-    label = _which_applied(std, sch_a, applied)
+    gift = irs_round(float(results.get("charitable_nonitemizer") or 0))
+    if gift:
+        print(f"  {'charitable_nonitemizer':25s} ${gift:>12,}", file=stream)
+    label = _which_applied(std, sch_a, applied, gift)
     print(f"  {'total_deductions':25s} ${applied:>12,}   ({label})", file=stream)
 
     _print_depreciation_recon(results, stream)
@@ -88,14 +91,18 @@ def _print_depreciation_recon(results: dict, stream: TextIO) -> None:
             print(f"    NOTE: {group['note']}", file=stream)
 
 
-def _which_applied(standard: float, schedule_a: float, applied: float) -> str:
+def _which_applied(standard: float, schedule_a: float, applied: float,
+                   gift: float = 0) -> str:
     """Derive the human-readable 'which was applied' label.
+
+    ``gift`` is the non-itemizer gift, which ``applied`` includes. Only the
+    standard route has one, even below a larger Schedule A total.
 
     Returns 'standard applied', 'itemized applied', or 'indeterminate'
     (when neither amount matches the applied total within a dollar;
     should not happen in practice but avoids a misleading label).
     """
-    if abs(applied - standard) < 1 and standard >= schedule_a:
+    if abs(applied - gift - standard) < 1 and (gift or standard >= schedule_a):
         return "standard applied"
     if abs(applied - schedule_a) < 1 and schedule_a >= standard:
         return "itemized applied"

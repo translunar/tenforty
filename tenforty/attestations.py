@@ -29,10 +29,11 @@ from decimal import Decimal
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
+from tenforty import years as _years
 from tenforty.models import (
     FORM_3115_ASSET_ACCOUNTS, PERSONAL_PROPERTY_CLASSES,
     REAL_PROPERTY_CLASSES, SUPPORTED_RECOVERY_CLASSES, EntityType,
-    FilingStatus, Form3115, Form3115Asset, Scenario,
+    FilingStatus, Form1095A, Form3115, Form3115Asset, Scenario,
 )
 from tenforty.rounding import irs_round
 
@@ -2672,12 +2673,316 @@ _TAX_EXEMPT_INTEREST_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Declining the earned income credit ------------------------------------
+
+def _declines_eic_in_another_year(s: Scenario) -> list[int]:
+    if (s.config.declines_eic is None
+            or s.config.year in _years.EIC_DECLINABLE_YEARS):
+        return []
+    return [s.config.year]
+
+
+_EIC_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="declines_eic_wrong_year",
+        stage="load",
+        offenders=_declines_eic_in_another_year,
+        message=lambda o: (
+            f"config.declines_eic is stated on a tax year {_join(o)} return, "
+            f"but tenforty supports declining the Earned Income Credit only "
+            f"for tax year {_years.describe(_years.EIC_DECLINABLE_YEARS)}. "
+            f"Remove declines_eic."),
+        whole_return=True,
+    ),
+)
+
+
+# --- Premium tax credit: who may claim it ----------------------------------
+
+@dataclass(frozen=True)
+class PremiumCreditFacts:
+    """What the two eligibility questions turn on, once Form 8962 is figured.
+    `forms.f8962.compute` poses them by name with this subject; the ordinary
+    "schedules" pass carries a different one and finds nothing."""
+    block: Form1095A
+    year: int
+    percent_of_poverty_line: int    # line 5
+    credit: int                     # line 24
+
+
+def _ptc_answers_before_their_first_year(s: Scenario) -> list[str]:
+    if s.form_1095a is None:
+        return []
+    return [
+        f"form_1095a.{key} is stated on a tax year {s.config.year} return, "
+        f"but tenforty reads it only from tax year {first_year} on"
+        for key, first_year in (
+            ("ptc_no_income_based_enrollment",
+             _years.PTC_ENROLLMENT_QUESTION_FIRST_YEAR),
+            ("ptc_below_poverty_line_exception_met",
+             _years.PTC_POVERTY_LINE_QUESTION_FIRST_YEAR))
+        if getattr(s.form_1095a, key) is not None
+        and s.config.year < first_year]
+
+
+def _below_poverty_line(subject) -> list:
+    if (not isinstance(subject, PremiumCreditFacts)
+            or subject.year < _years.PTC_POVERTY_LINE_QUESTION_FIRST_YEAR
+            or subject.percent_of_poverty_line >= 100
+            or subject.block.ptc_below_poverty_line_exception_met is True):
+        return []
+    return [subject.block.ptc_below_poverty_line_exception_met]
+
+
+def _income_based_enrollment(subject) -> list:
+    if (not isinstance(subject, PremiumCreditFacts)
+            or subject.year < _years.PTC_ENROLLMENT_QUESTION_FIRST_YEAR
+            or subject.credit <= 0
+            or subject.block.ptc_no_income_based_enrollment is True):
+        return []
+    return [subject.block.ptc_no_income_based_enrollment]
+
+
+_PREMIUM_CREDIT_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="ptc_answer_wrong_year",
+        stage="load",
+        offenders=_ptc_answers_before_their_first_year,
+        message=lambda o: f"{'; '.join(o)}. Remove it.",
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="ptc_below_poverty_line",
+        stage="schedules",
+        offenders=_below_poverty_line,
+        message=lambda o: (
+            "Household income on Form 8962 line 5 is below 100% of the "
+            "federal poverty line, where the premium tax credit is allowed "
+            "only under an exception. "
+            + ("`form_1095a.ptc_below_poverty_line_exception_met` is false, "
+               "so no credit is allowed and any advance payments must be "
+               "worked out by hand: tenforty does not yet support this case."
+               if o[0] is False else
+               "`form_1095a.ptc_below_poverty_line_exception_met` is not "
+               "answered. The exception's conditions are in the Form 8962 "
+               "instructions, under household income below 100% of the "
+               "federal poverty line. Answer true if you meet all of them, "
+               "or false if you do not.")),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="ptc_income_based_enrollment",
+        stage="schedules",
+        offenders=_income_based_enrollment,
+        message=lambda o: (
+            "No premium tax credit is allowed for months of coverage that "
+            "came from a special enrollment period based only on income. "
+            + ("`form_1095a.ptc_no_income_based_enrollment` is false, so the "
+               "affected months must be removed from the credit, which "
+               "tenforty does not support. File this return by hand."
+               if o[0] is False else
+               "`form_1095a.ptc_no_income_based_enrollment` is not answered. "
+               "Answer true if none of your months came from such an "
+               "enrollment, or false if any did.")),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
+# --- State refunds: a prior-year SALT cap that depended on income ----------
+
+def _prior_year_salt_cap_may_be_reduced(s: Scenario) -> list:
+    """[(prior year, answer)] when the refund's taxable part turns on it."""
+    cfg = s.config
+    # Before loading params: a return with no refund to tax must not depend
+    # on this year having any.
+    if (not cfg.prior_year_itemized
+            or not sum(g.state_tax_refund for g in s.form1099_g)):
+        return []
+    from tenforty.params.federal import load
+    params = load(cfg.year)
+    if params.prior_year_salt_cap_floor is None:
+        return []
+    # Read for THIS year's filing status, though the cap followed the prior
+    # year's. A filer who was married filing separately and no longer is can
+    # have had a lower floor than the one read here, and so not be asked.
+    # `prior_year_salt_cap` in forms.sch_1 has the same limit in every year.
+    floor = params.for_status(cfg.filing_status).prior_year_salt_cap_floor
+    # At or under the floor, no reduction could have cut the deduction.
+    if ((cfg.prior_year_salt_paid or 0) <= floor
+            or cfg.prior_year_salt_cap_was_reduced is False):
+        return []
+    return [(cfg.year - 1, cfg.prior_year_salt_cap_was_reduced)]
+
+
+def _prior_year_salt_cap_answered_too_early(s: Scenario) -> list[str]:
+    cfg = s.config
+    first_year = _years.PRIOR_YEAR_SALT_CAP_QUESTION_FIRST_YEAR
+    if cfg.prior_year_salt_cap_was_reduced is None or cfg.year >= first_year:
+        return []
+    return [f"config.prior_year_salt_cap_was_reduced is stated on a tax year "
+            f"{cfg.year} return, but tenforty reads it only from tax year "
+            f"{first_year} on"]
+
+
+def _prior_year_salt_cap_message(offenders: Sequence) -> str:
+    (year, answer), = offenders
+    why = (f"This return has a state tax refund, and its taxable part depends "
+           f"on the limit your {year} return put on state and local taxes. ")
+    if answer is None:
+        return why + (
+            f"High income reduced that limit for some filers. "
+            f"`config.prior_year_salt_cap_was_reduced` is not answered. Look "
+            f"at how your {year} Schedule A line 5e was figured: answer false "
+            f"if it used the full limit for your filing status, or true if "
+            f"income reduced the limit.")
+    return why + (
+        "`config.prior_year_salt_cap_was_reduced` is true, and tenforty "
+        "cannot work out the taxable part of a refund under a reduced limit. "
+        "File this return by hand.")
+
+
+_STATE_REFUND_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="prior_year_salt_cap_answer_wrong_year",
+        stage="load",
+        offenders=_prior_year_salt_cap_answered_too_early,
+        message=lambda o: f"{'; '.join(o)}. Remove it.",
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="prior_year_salt_cap_reduced",
+        stage="compute",
+        offenders=_prior_year_salt_cap_may_be_reduced,
+        message=_prior_year_salt_cap_message,
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
+# --- Material participation ------------------------------------------------
+
+def _passive_schedule_c_businesses(s: Scenario) -> list[str]:
+    return [repr(biz.description) for biz in s.schedule_c_businesses
+            if biz.material_participation is False]
+
+
+_PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="schedule_c_not_materially_participating",
+        stage="load",
+        offenders=_passive_schedule_c_businesses,
+        message=lambda o: (
+            f"You answered that you did not materially participate in "
+            f"Schedule C business {_join(o)}. tenforty cannot prepare this "
+            f"return: its Schedule C line G always prints \"Yes\", and it "
+            f"does not apply the passive activity rules to a Schedule C "
+            f"business. Prepare the return another way. Do not change a true "
+            f"answer to get past this."),
+        exception=NotImplementedError,
+    ),
+    # Asked by name from forms/f8995, which alone knows when an answer would
+    # change the deduction; a finished Form 8995 has no such question left.
+    ScopedRefusal(
+        name="qbi_minimum_participation_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("f8995", {}).get(
+            "participation_unanswered", []),
+        message=lambda o: (
+            f"This return may be owed the minimum qualified business income "
+            f"deduction, which depends on whether you materially participate "
+            f"in {_join(o)}. State true or false for each."),
+    ),
+)
+
+
+# --- Itemized deductions ---------------------------------------------------
+
+def _gift_over_itemized_gifts_message(
+        stated: float, itemized: float, from_1098s_alone: bool) -> str:
+    if from_1098s_alone:
+        return (
+            f"You stated a cash gift of ${stated:,.2f} in "
+            f"`charitable_cash_nonitemizer`, but your home costs come from "
+            f"`form1098s`, which has no place for gifts. With the gift, "
+            f"itemizing could be better. Put your mortgage interest, property "
+            f"tax and gifts (`charitable_contributions`) all in the "
+            f"`itemized_deductions` block: when that block is present, "
+            f"tenforty ignores `form1098s`.")
+    return (
+        f"You stated a cash gift of ${stated:,.2f} in "
+        f"`charitable_cash_nonitemizer`, but only ${itemized:,.2f} in "
+        f"`itemized_deductions.charitable_contributions`. That figure must "
+        f"include every gift, or itemizing is compared unfairly. Correct "
+        f"whichever one is wrong.")
+
+
+# Asked by name from the code that has the figures; no finished form records
+# these questions, so the stage passes never find an offender.
+_ITEMIZED_DEDUCTION_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="charitable_carryover_not_modeled",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_a", {}).get("gifts_over_limit", []),
+        message=lambda o: (
+            f"Your charitable gifts of ${o[0][0]:,.2f} are more than the "
+            f"${o[0][1]:,.2f} that can be deducted this year. The rest carry "
+            f"to later years, and so can gifts below this year's floor. "
+            f"tenforty does not work out that carryover. Prepare the return "
+            f"another way."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="nonitemizer_gift_exceeds_itemized_gifts",
+        stage="schedules",
+        offenders=lambda r: r.get("f1040", {}).get(
+            "gift_over_itemized_gifts", []),
+        message=lambda o: _gift_over_itemized_gifts_message(*o[0]),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="nonitemizer_gift_not_stated",
+        stage="schedules",
+        offenders=lambda r: r.get("f1040", {}).get("unstated_gift", []),
+        message=lambda o: (
+            f"You listed ${o[0]:,.2f} of gifts in `itemized_deductions."
+            f"charitable_contributions`. Without itemizing you may still "
+            f"deduct cash gifts to public charities, which could lower your "
+            f"tax. State your total cash gifts in the config field "
+            f"`charitable_cash_nonitemizer`, or 0 if none were cash."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="itemized_deduction_limitation",
+        stage="schedules",
+        offenders=lambda r: r.get("f1040", {}).get(
+            "income_over_itemized_limit", []),
+        message=lambda o: (
+            f"This return itemizes, and its income of ${o[0][0]:,} (before "
+            f"itemized deductions) is over ${o[0][1]:,}. Above that, itemized "
+            f"deductions are reduced (26 U.S.C. 68), and tenforty does not "
+            f"work out the reduction. Prepare the return another way."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     _DEPRECIATION_SHAPE_REFUSALS + _DEPRECIATION_RESOLVER_REFUSALS
     + _DEPRECIATION_CONVENTION_REFUSALS + _DEPRECIATION_FORM_TRIGGER_REFUSALS
     + _PASSIVE_LOSS_REFUSALS + _SCHEDULE_E_PRINT_REFUSALS
     + _FORM_3115_REFUSALS + _DIRECT_DEPOSIT_REFUSALS
     + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
+    + _EIC_REFUSALS
+    + _PREMIUM_CREDIT_REFUSALS
+    + _STATE_REFUND_REFUSALS
+    + _PARTICIPATION_REFUSALS
+    + _ITEMIZED_DEDUCTION_REFUSALS
 )
 
 

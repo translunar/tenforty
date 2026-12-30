@@ -121,6 +121,9 @@ PARAMS = FederalParams(
         _HOH: 164_900,
         _QSS: 164_900,
     },
+    # 26 U.S.C. 199A(i) applies to tax years beginning after 2025.
+    qbi_minimum_deduction=None,
+    qbi_minimum_active_income=None,
     # 2021 Instructions for Schedule A, Line 5: SALT deduction "generally
     # limited to $10,000 ($5,000 if married filing separately)."
     # IRC §164(b)(6), pre-OBBBA flat cap.
@@ -154,6 +157,22 @@ PARAMS = FederalParams(
     # + verified workbook over-cap semantics. MFJ $600 unmodeled.
     # One-year-only provision, not extended past 2021.
     nonitemizer_charitable_cap=300,
+    # 26 U.S.C. 170(b)(1)(I), the floor on itemized gifts, begins in 2026
+    # (P.L. 119-21 section 70425(c)).
+    charitable_agi_floor_pct=0.0,
+    # 26 U.S.C. 170(b)(1)(G)(i): 60 percent of the contribution base, for tax
+    # years from 2018 (P.L. 115-97 section 11023).
+    # Not reflected here: for 2021 a filer could elect a limit of 100 percent
+    # for cash gifts paid that year, except to supporting organizations and
+    # donor advised funds (P.L. 116-136 section 2205, as amended by P.L.
+    # 116-260 section 213). Issue 50 has to settle it.
+    charitable_cash_agi_limit_pct=0.60,
+    # The amended 26 U.S.C. 170(p) begins in 2026 (P.L. 119-21 section
+    # 70424(b)).
+    nonitemizer_gift_cap=None,
+    # Former 26 U.S.C. 68 was suspended for 2018-2025 (section 68(f)); its
+    # replacement begins in 2026 (P.L. 119-21 section 70111).
+    itemized_limitation_threshold=None,
     # SALT cap that applied in the prior year (2020) for the state-refund
     # tax-benefit lookback. 2020 was also the pre-OBBBA flat cap
     # ($10,000; $5,000 MFS), IRC §164(b)(6).
@@ -164,6 +183,9 @@ PARAMS = FederalParams(
         _HOH: 10_000,
         _QSS: 10_000,
     },
+    # 26 U.S.C. 164(b)(6): the TY2020 cap was flat; income first reduced it
+    # in TY2025.
+    prior_year_salt_cap_floor=None,
     # EITC completed-phaseout amounts (highest AGI ceiling = MFJ column).
     # Pub. 596 (2021) income limits, which reflect the ARPA temporary
     # expansion of the childless (0-child) EITC for 2021 — $27,380 MFJ,

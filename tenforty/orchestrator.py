@@ -194,11 +194,15 @@ def _make_k1_from_1120s_allocation(alloc: K1Allocation) -> ScheduleK1:
     for them — the v1 Schedule K compute is line-1-only — not because the
     bridge drops them.
     """
+    answer = alloc.shareholder.material_participation
     return ScheduleK1(
         entity_name=alloc.entity.name,
         entity_ein=alloc.entity.ein,
         entity_type=EntityType.S_CORP,
-        material_participation=True,  # v1 default; caller-configurable later
+        # Unanswered is treated as active, as it always has been, and marked
+        # as unstated.
+        material_participation=answer is not False,
+        material_participation_stated=isinstance(answer, bool),
         ordinary_business_income=alloc.box_1_ordinary_business_income,
         # Box 17 code V. Without this the emitted K-1 and its §199A
         # Statement A report QBI of $X while the shareholder's Form 8995
@@ -1117,9 +1121,10 @@ def _niit_income_bound(scenario: Scenario, results: dict) -> int:
     NOT counted, and the limits of the guard:
 
       * Schedule C income. Every modeled business is one the filer materially
-        participates in (line G).
-      * Ordinary business income of a K-1 marked `material_participation`,
-        which is how the K-1 of the return's own S corporation is built.
+        participates in (line G); a stated "no" refuses.
+      * Ordinary business income of a K-1 marked `material_participation`.
+        The K-1 of the return's own S corporation is marked so unless the
+        shareholder answers no.
       * A business of trading in securities or commodities, whose income is
         investment income even with material participation (IRC §1411(c)(2)).
         No scenario field says a business is one.
@@ -1360,22 +1365,11 @@ def refuse_eic_with_child_candidate(scenario: Scenario) -> None:
         "hand.")
 
 
-# Ruling R-S8-21: tax year 2021 is feature-frozen and its native EIC will never
-# be built, so the transitional workbook route is closed for this year.
-EIC_NEVER_NATIVE_YEAR = 2021
-
-
-def refuse_eic_2021_not_modeled(scenario: Scenario) -> None:
-    """FAIL-CLOSED, pre-split (ruling R-S8-21): a 2021 return that may qualify
-    for the EIC refuses on every filing status, rather than reach the workbook
-    or compute natively with no credit. Keys on ``eic_possible``, which leans
-    toward refusing. Runs after ``refuse_dependents`` and
-    ``refuse_eic_with_child_candidate`` in the compute core and the emit
-    chokepoint, so a return those refuse names that year-independent cause."""
-    if (scenario.config.year != EIC_NEVER_NATIVE_YEAR
-            or not eic_possible(scenario)):
-        return
-    raise NotImplementedError(
+# Tax years whose EIC-possible returns refuse, and why. 2021 (ruling R-S8-21):
+# feature-frozen, its native EIC will never be built, so the transitional
+# workbook route is closed for it.
+_EIC_NOT_MODELED: dict[int, str] = {
+    2021: (
         "eic_2021_not_modeled: this return may qualify for the Earned Income "
         "Credit: its earned income and estimated AGI are below the 2021 EIC "
         "income ceiling. That test is deliberately conservative, so the "
@@ -1383,7 +1377,41 @@ def refuse_eic_2021_not_modeled(scenario: Scenario) -> None:
         "Earned Income Credit: the American Rescue Plan Act's one-year rules "
         "are permanently out of scope. Computing without the credit could "
         "understate the refund, so this return is refused. File this return "
-        "by hand.")
+        "by hand."),
+    2026: (
+        "eic_2026_schedule_3a_not_modeled: this return may qualify for the "
+        "Earned Income Credit (EIC). For 2026 the credit requires Schedule "
+        "3-A, which is not final and which tenforty does not support. This "
+        "test is deliberately broad, so you may not qualify. You have two "
+        "choices. (1) If you may want the credit, wait until tenforty "
+        "supports Schedule 3-A. (2) If you do not want the credit, or know "
+        "that you do not qualify, set `declines_eic: true` under `config` in "
+        "the scenario. That checks Form 1040 line 27c and claims no credit. "
+        "If you do qualify, declining may give up money you are owed."),
+}
+
+
+def declines_eic(config: TaxReturnConfig) -> bool:
+    """The filer declined the EIC, in a year whose Form 1040 lets them.
+    Exactly True: a scenario built in code skips the loader's type check."""
+    from tenforty import years as year_manifest
+    return (config.declines_eic is True
+            and config.year in year_manifest.EIC_DECLINABLE_YEARS)
+
+
+def refuse_eic_not_modeled(scenario: Scenario) -> None:
+    """FAIL-CLOSED, pre-split: in a year listed in ``_EIC_NOT_MODELED``, a
+    return that may qualify for the EIC refuses on every filing status, rather
+    than reach the workbook or compute natively with no credit. Keys on
+    ``eic_possible``, which leans toward refusing. Runs after
+    ``refuse_dependents`` and ``refuse_eic_with_child_candidate`` in the
+    compute core and the emit chokepoint, so a return those refuse names that
+    year-independent cause. A filer who declined the credit is let through."""
+    message = _EIC_NOT_MODELED.get(scenario.config.year)
+    if (message is None or declines_eic(scenario.config)
+            or not eic_possible(scenario)):
+        return
+    raise NotImplementedError(message)
 
 
 _EIC_FACT_LABELS = {
@@ -1618,9 +1646,12 @@ class ReturnOrchestrator:
         # deleted when that grid covers every SINGLE/MFJ spine cell
         # (TransitionalRoutingEndpointTests goes red then). 2021's row stays
         # empty for good (ruling R-S8-21): those returns refuse ahead of this
-        # predicate (refuse_eic_2021_not_modeled), so that row is
+        # predicate (refuse_eic_not_modeled), so that row is
         # refusal-terminal, never native, and takes no workbook route.
+        # A declined credit needs no native EIC. This replaces the EIC clause
+        # only: the status check above still decides who is on the spine.
         return (year_manifest.native_eic_supports(year, status)
+                or declines_eic(effective_scenario.config)
                 or not eic_possible(effective_scenario))
 
 
@@ -1805,7 +1836,7 @@ class ReturnOrchestrator:
         # and none computes the EIC with a qualifying child (spec §7.1).
         refuse_dependents(effective_scenario)
         refuse_eic_with_child_candidate(effective_scenario)
-        refuse_eic_2021_not_modeled(effective_scenario)
+        refuse_eic_not_modeled(effective_scenario)
         if not self._scenario_in_spine_scope(effective_scenario):
             if effective_scenario.form_1095a is not None:
                 # Form 8962 is supported only on the native spine. A 1095-A
@@ -2679,7 +2710,7 @@ class ReturnOrchestrator:
         # prepared (the same refusals the compute core runs).
         refuse_dependents(scenario)
         refuse_eic_with_child_candidate(scenario)
-        refuse_eic_2021_not_modeled(scenario)
+        refuse_eic_not_modeled(scenario)
         refuse_unmodeled_niit(scenario, results)
         if (scenario.schedule_c_businesses
                 and scenario.config.year
@@ -4198,9 +4229,10 @@ class ReturnOrchestrator:
         )
 
     def _should_emit_sch_a(self, scenario: Scenario, results: dict) -> bool:
-        """Emit Sch A when itemizing beats the standard deduction.
+        """Emit Sch A when itemizing beats the standard deduction, with any
+        non-itemizer gift counted on the standard side.
 
-        Runs sch_a.compute to get line 17 total and compares to the
+        Runs sch_a.compute to get the Schedule A total and compares to the
         standard deduction for the filing status. ``results`` must carry
         ``{"f1040": {...}}`` with ``agi`` (and ideally ``magi``) set, so
         the sales-tax gate and phaseout scope-out fire correctly.
@@ -4211,14 +4243,16 @@ class ReturnOrchestrator:
         if "agi" not in f1040:
             return False
         sch_a = form_sch_a.compute(scenario, upstream={"f1040": f1040})
-        total = sch_a.get("sch_a_line_17_total", 0)
+        total = sch_a["schedule_a_total"]
         from tenforty.forms import f1040_spine
         from tenforty.params.federal import load as _load_federal_params
         _params = _load_federal_params(scenario.config.year)
         # Through the chokepoint: an aged filer's comparison is against the
         # aged standard deduction, the same figure the compute side uses.
         std = f1040_spine.standard_deduction_for(scenario.config, _params)
-        return total > std
+        resolved = f1040_spine.resolve_deductions(
+            scenario, _params, f1040["agi"], sch_a)
+        return total > std and not resolved.standard_deduction_applied
 
     def _should_emit_sch_b(self, scenario: Scenario, results: dict) -> bool:
         """Emit Sch B when either total interest or total dividends >= $1,500
@@ -4394,6 +4428,9 @@ class ReturnOrchestrator:
         # upstream); unstated leaves the pair blank.
         if scenario.config.third_party_designee is False:
             values["third_party_designee_no"] = True
+        # Line 27c. Absent unless the filer declined the credit.
+        if declines_eic(scenario.config):
+            values["eic_declined"] = True
         if aged_born_before is not None:
             values.update(form_1040_age_box_values(
                 scenario.config, aged_born_before))
@@ -4442,7 +4479,8 @@ class ReturnOrchestrator:
 
     def _should_emit_8995(self, f8995_values: dict) -> bool:
         """Emit Form 8995 when the computed form claims a QBI deduction
-        (line 15) OR reports a loss carryforward (line 16).
+        (the final figure, so a minimum with a zero line 15 attaches it) OR
+        reports a loss carryforward (line 16).
 
         Takes the SAME values dict the fill renders, so the gate and the
         printed form cannot disagree, and it is source-agnostic: a deduction
@@ -4452,7 +4490,7 @@ class ReturnOrchestrator:
         nothing.
         """
         return bool(
-            f8995_values.get("f8995_line_15_qbi_deduction")
+            f8995_values.get("qbi_deduction")
             or f8995_values.get("f8995_line_16_qbi_loss_carryforward")
         )
 

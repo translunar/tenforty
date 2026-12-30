@@ -137,7 +137,9 @@ _KNOWN_TOP_LEVEL_KEYS: frozenset[str] = frozenset(
 
 # Keys recognized inside the form_1095a block and inside each month row.
 _KNOWN_FORM_1095A_KEYS: frozenset[str] = frozenset(
-    {"months", "received_unemployment_2021", "tax_exempt_interest"})
+    {"months", "received_unemployment_2021", "tax_exempt_interest",
+     "ptc_no_income_based_enrollment",
+     "ptc_below_poverty_line_exception_met"})
 _KNOWN_FORM_1095A_MONTH_KEYS: frozenset[str] = frozenset(
     {"premium", "slcsp", "aptc"})
 
@@ -713,7 +715,7 @@ def _load_section_199a(data: dict | None) -> SCorp199AInfo | None:
 _KNOWN_SHAREHOLDER_KEYS: frozenset[str] = frozenset({
     "name", "ssn_or_ein", "address", "ownership_percentage",
     "shares_beginning", "shares_end", "loans_beginning", "loans_end",
-    "final_k1", "ca_resident", "ca_entity_type",
+    "final_k1", "ca_resident", "ca_entity_type", "material_participation",
 })
 
 CA_K1_ENTITY_TYPES = (
@@ -844,6 +846,9 @@ def _load_shareholder(sh: dict) -> SCorpShareholder:
             sh, "loans_beginning", non_negative=False),
         loans_end=_load_stated_amount(sh, "loans_end", non_negative=False),
         final_k1=final_k1,
+        material_participation=_load_optional_bool(
+            sh.get("material_participation"),
+            "shareholders[].material_participation"),
         ca_resident=_load_optional_bool(sh.get("ca_resident"), "ca_resident"),
         ca_entity_type=_load_ca_entity_type(sh.get("ca_entity_type")),
     )
@@ -1164,10 +1169,17 @@ def _load_form_1095a(data: dict | None, config: TaxReturnConfig) -> Form1095A | 
             f"{stated!r}. Remove the key: tax-exempt interest is entered on "
             f"the 1099-INT or 1099-DIV.") from None
 
+    answers = {
+        key: (None if data.get(key) is None
+              else _load_stated_bool(data[key], f"form_1095a.{key}"))
+        for key in ("ptc_no_income_based_enrollment",
+                    "ptc_below_poverty_line_exception_met")}
+
     return Form1095A(
         months=months,
         received_unemployment_2021=received_unemployment_2021,
         tax_exempt_interest=tax_exempt_interest,
+        **answers,
     )
 
 
@@ -1822,6 +1834,15 @@ def _validate_scenario_config(
     validate_load_time(cfg)
     validate_sche_1099_answers(cfg)
     validate_third_party_designee(cfg)
+    if cfg.declines_eic is not None and not isinstance(cfg.declines_eic, bool):
+        raise ValueError(
+            f"config.declines_eic must be true, false, or null; got "
+            f"{cfg.declines_eic!r}")
+    reduced = cfg.prior_year_salt_cap_was_reduced
+    if reduced is not None and not isinstance(reduced, bool):
+        raise ValueError(
+            f"config.prior_year_salt_cap_was_reduced must be true, false, or "
+            f"null; got {reduced!r}")
 
     # has_foreign_accounts=True is an immediate NotImplementedError regardless
     # of trigger predicate — there is no scenario context that makes a foreign
@@ -1881,7 +1902,12 @@ def _validate_scenario_config(
             "refused instead."
         )
 
-    if cfg.charitable_cash_nonitemizer < 0:
+    gift = cfg.charitable_cash_nonitemizer
+    if gift is not None and gift < 0:
+        if _has_nonitemizer_gift_cap(cfg.year):
+            raise ValueError(
+                "Scenario config field `charitable_cash_nonitemizer` must be "
+                ">= 0: it is the total of your cash gifts for the year.")
         raise ValueError(
             "Scenario config field `charitable_cash_nonitemizer` must be "
             ">= 0. The filer's stated 2021 above-the-line non-itemizer "
@@ -1907,14 +1933,18 @@ def _validate_scenario_config(
     )
     if cfg.charitable_cash_nonitemizer or not scorp_only_year:
         params = load_federal_params(cfg.year)
-        if cfg.charitable_cash_nonitemizer and params.nonitemizer_charitable_cap is None:
+        # These three rules are 2021's. A year with nonitemizer_gift_cap covers
+        # every filing status and caps the amount in forms/f1040_spine.
+        gift_2021 = (None if _has_nonitemizer_gift_cap(cfg.year)
+                     else cfg.charitable_cash_nonitemizer)
+        if gift_2021 and params.nonitemizer_charitable_cap is None:
             raise ValueError(
                 "Scenario config field `charitable_cash_nonitemizer` is a 2021-only "
                 "provision (the CARES/CAA above-the-line charitable deduction for "
                 f"non-itemizers); it must be 0 for tax year {cfg.year}."
             )
 
-        if cfg.charitable_cash_nonitemizer and cfg.filing_status is not FilingStatus.SINGLE:
+        if gift_2021 and cfg.filing_status is not FilingStatus.SINGLE:
             raise ValueError(
                 "Scenario config field `charitable_cash_nonitemizer` (2021 line 12b) "
                 "is certified in tenforty for SINGLE filers only. Non-single 12b "
@@ -1924,8 +1954,7 @@ def _validate_scenario_config(
             )
 
         cap = params.nonitemizer_charitable_cap
-        if cfg.charitable_cash_nonitemizer and cap is not None \
-                and cfg.charitable_cash_nonitemizer > cap:
+        if gift_2021 and cap is not None and gift_2021 > cap:
             raise ValueError(
                 f"Scenario config field `charitable_cash_nonitemizer` "
                 f"({cfg.charitable_cash_nonitemizer}) exceeds the 2021 single-filer "
@@ -2014,6 +2043,7 @@ def load_scenario(path: Path) -> Scenario:
     _validate_scenario_config(
         config, has_scorp_return=data.get("s_corp_return") is not None)
 
+    _check_k1_participation(data.get("schedule_k1s") or [])
     form_data: dict[str, list] = {}
     for yaml_key, (model_cls, field_name) in _FORM_REGISTRY.items():
         items = data.get(yaml_key, [])
@@ -2065,8 +2095,20 @@ def load_scenario(path: Path) -> Scenario:
     return scenario
 
 
+def _has_nonitemizer_gift_cap(year: int) -> bool:
+    """Whether the year has the non-itemizer gift deduction that began in
+    2026. A year without federal params has none here: its refusal belongs to
+    the checks that read them."""
+    if year not in _years.FEDERAL_YEARS + _years.FEDERAL_COMPUTE_ONLY_YEARS:
+        return False
+    return load_federal_params(year).nonitemizer_gift_cap is not None
+
+
 def _validate_charitable_itemizer(scenario) -> None:
-    """12b is for NON-ITEMIZERS. Itemization is decided at compute time
+    """2021 only: from 2026 a filer states gifts in both places, and
+    forms/f1040_spine compares the two routes.
+
+    12b is for NON-ITEMIZERS. Itemization is decided at compute time
     (Sch A total vs standard), so at load we can only see whether itemized
     inputs were SUPPLIED. Conservative refusal: a nonzero 12b amount together
     with a supplied itemized_deductions block is contradictory (a non-itemizer
@@ -2075,13 +2117,33 @@ def _validate_charitable_itemizer(scenario) -> None:
     deductions. Refuse rather than risk a silently-wrong return. (Documented
     conservatism: a filer who supplies Sch A but would take the standard
     deduction must drop the Sch A inputs to claim 12b.)"""
-    if scenario.config.charitable_cash_nonitemizer and scenario.itemized_deductions is not None:
+    if (scenario.config.charitable_cash_nonitemizer
+            and scenario.itemized_deductions is not None
+            and not _has_nonitemizer_gift_cap(scenario.config.year)):
         raise ValueError(
             "Scenario config field `charitable_cash_nonitemizer` (2021 line 12b) "
             "is for non-itemizers only, but this scenario supplies an "
             "`itemized_deductions` block. Refusing: 12b cannot be combined with "
             "itemized deductions (drop the itemized_deductions block to claim 12b)."
         )
+
+
+def _check_k1_participation(items: list[dict]) -> None:
+    """Refuse a K-1 entry whose `material_participation` is not a plain true
+    or false (a quoted "false" is truthy), or that sets the internal
+    `material_participation_stated`. Reads the raw entries: once built, a K-1
+    no longer shows that a file set the internal field."""
+    for idx, item in enumerate(items):
+        label = f"schedule_k1s[{idx}] ({item.get('entity_name')!r})"
+        if "material_participation_stated" in item:
+            raise ValueError(
+                f"{label}: `material_participation_stated` is internal to "
+                f"tenforty. Remove it.")
+        answer = item.get("material_participation")
+        if not isinstance(answer, bool):
+            raise ValueError(
+                f"{label}: `material_participation` must be true or false, "
+                f"without quotes; got {answer!r}")
 
 
 def _validate_schedule_k1s(scenario: Scenario) -> None:
@@ -2102,7 +2164,8 @@ def _validate_schedule_k1s(scenario: Scenario) -> None:
 
 
 def _validate_schedule_c_businesses(scenario: Scenario) -> None:
-    """Refuse any NEGATIVE per-business Schedule C amount at load.
+    """Refuse any NEGATIVE per-business Schedule C amount at load, and a
+    `material_participation` answer that is not a plain true or false.
 
     Schedule C per-business amounts (gross receipts, every Part II expense
     category, and the unmodeled-feature amount fields) are carried through
@@ -2112,6 +2175,12 @@ def _validate_schedule_c_businesses(scenario: Scenario) -> None:
     in `_validate_scenario_config`. `description` (str) and `statutory_employee`
     (bool) are not amounts and are excluded (see `_SCHEDULE_C_AMOUNT_FIELDS`)."""
     for idx, biz in enumerate(scenario.schedule_c_businesses):
+        participates = biz.material_participation
+        if participates is not None and not isinstance(participates, bool):
+            raise ValueError(
+                f"Schedule C business #{idx} ({biz.description!r}) field "
+                f"`material_participation` must be true, false, or null; got "
+                f"{participates!r}")
         for field_name in _SCHEDULE_C_AMOUNT_FIELDS:
             if getattr(biz, field_name) < 0:
                 raise ValueError(

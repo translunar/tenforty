@@ -165,6 +165,18 @@ class CapitalLossLimitAllYearsAllStatusesTests(unittest.TestCase):
                     self.assertEqual(p.capital_loss_limit[status], 3_000)
 
 
+class QbiMinimumSchemaTests(unittest.TestCase):
+    def test_both_amounts_or_neither_every_year(self):
+        # One without the other would silently switch the minimum off, or
+        # leave it with no condition.
+        from tenforty import years
+        for year in years.FEDERAL_YEARS + years.FEDERAL_COMPUTE_ONLY_YEARS:
+            p = load(year)
+            with self.subTest(year=year):
+                self.assertEqual(p.qbi_minimum_deduction is None,
+                                 p.qbi_minimum_active_income is None)
+
+
 class BracketSchemaTests(unittest.TestCase):
     def test_brackets_are_status_keyed_every_year(self):
         from tenforty import years

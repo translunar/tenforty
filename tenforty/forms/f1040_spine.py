@@ -20,7 +20,7 @@ sub-dict (the orchestrator is responsible for providing these keys):
         per-line breakdown keys (see OUTPUTS[2025])
 
     schedule_results["sch_a"]  — Schedule A itemized total
-        "sch_a_line_17_total"  — line 17 total itemized deductions
+        "schedule_a_total"  — total itemized deductions, every year
         "sch_a_line_5e_salt_capped"
 
     schedule_results["sch_d"]  — Schedule D cap-gain/loss
@@ -36,7 +36,7 @@ sub-dict (the orchestrator is responsible for providing these keys):
         "f8959_line_24"        — additional Medicare withheld
 
     schedule_results["f8995"]  — Form 8995 QBI deduction
-        "f8995_line_15_qbi_deduction" — QBI deduction (1040 line 13)
+        "qbi_deduction"             — final QBI deduction (1040 line 13)
 
     schedule_results["f8582"]  — Form 8582 passive activity
         "f8582_line_11_allowed_loss"
@@ -49,6 +49,7 @@ import datetime
 from dataclasses import dataclass
 
 from tenforty import years as year_manifest
+from tenforty.attestations import enforce_named_refusal
 from tenforty.forms import f8962 as form_f8962
 from tenforty.forms.eic import compute_eic
 from tenforty.forms.f1040_tax import qdcgt_tax
@@ -411,6 +412,53 @@ class DeductionResolution:
     taxable_income_before_qbi_unfloored: int = 0
 
 
+def _nonitemizer_gift(
+    scenario: Scenario, params: FederalParams, agi: int, std_deduction: int,
+    schedule_a_total: int,
+) -> int:
+    """The gift a filer who does not itemize deducts from 2026: Form 1040 line
+    12f. Zero in a year without ``nonitemizer_gift_cap``.
+
+    26 U.S.C. 170(p) switches off the floor on gifts and the carryover, but not
+    (b)(1)(G)(i), the percentage-of-AGI limit on cash gifts.
+    RE-CHECK the limit against the final 2026 Form 1040 instructions, line 12f.
+
+    Refuses when the gift stated here and the gifts stated for Schedule A
+    disagree, or when one is missing and could change the deduction."""
+    if params.nonitemizer_gift_cap is None:
+        return 0
+    cap = params.for_status(scenario.config.filing_status).nonitemizer_gift_cap
+    limit = max(0, agi) * params.charitable_cash_agi_limit_pct
+
+    def countable(amount: float) -> int:
+        return irs_round(min(amount, cap, limit))
+
+    stated = scenario.config.charitable_cash_nonitemizer
+    block = scenario.itemized_deductions
+    itemized_gifts = block.charitable_contributions if block else 0.0
+    if stated is None:
+        gift = countable(itemized_gifts)
+        if gift and std_deduction + gift > schedule_a_total:
+            enforce_named_refusal(
+                "nonitemizer_gift_not_stated",
+                {"f1040": {"unstated_gift": [itemized_gifts]}})
+        return 0
+
+    gift = countable(stated)
+    if stated > itemized_gifts:
+        # A Form 1098 has no gifts, so Schedule A lacks this one. That matters
+        # only if itemizing could win or tie with all of it added.
+        from_1098s_alone = block is None and bool(scenario.form1098s)
+        if block is not None or (
+                from_1098s_alone
+                and schedule_a_total + stated >= std_deduction + gift):
+            enforce_named_refusal(
+                "nonitemizer_gift_exceeds_itemized_gifts",
+                {"f1040": {"gift_over_itemized_gifts": [
+                    (stated, itemized_gifts, from_1098s_alone)]}})
+    return gift
+
+
 def resolve_deductions(
     scenario: Scenario,
     params: FederalParams,
@@ -419,26 +467,31 @@ def resolve_deductions(
 ) -> DeductionResolution:
     """Select std vs. itemized deduction and derive taxable income before QBI.
 
-    Mirrors Form 1040 line 12: deduction = max(standard, itemized). Also
-    applies the 2021 line-12b non-itemizer cash-charitable deduction
-    (CARES §2204 / CAA 2021 §212) with the same refuse-don't-cap guards as
-    ``compute_spine``. ``taxable_income_before_qbi`` is floored at 0.
+    Mirrors Form 1040 line 12: the larger of the standard deduction and the
+    itemized total, itemizing on a tie. From 2026 a non-itemizer's gift counts
+    on the standard side of that comparison (``_nonitemizer_gift``). In 2021
+    it does not: the line-12b deduction (CARES §2204 / CAA 2021 §212) refuses
+    an itemizer or an amount over its cap. ``total_deductions`` includes the
+    gift in both. ``taxable_income_before_qbi`` is floored at 0.
     """
     std_deduction = standard_deduction_for(scenario.config, params)
-    schedule_a_total = sch_a.get("sch_a_line_17_total", 0)
+    schedule_a_total = sch_a["schedule_a_total"] if sch_a else 0
 
-    if schedule_a_total >= std_deduction:
+    gift = _nonitemizer_gift(
+        scenario, params, agi, std_deduction, schedule_a_total)
+    if schedule_a_total >= std_deduction + gift:
+        gift = 0
         standard_deduction_amount = 0
         total_deductions = schedule_a_total
         standard_deduction_applied = False
     else:
         standard_deduction_amount = std_deduction
-        total_deductions = std_deduction
+        total_deductions = std_deduction + gift
         standard_deduction_applied = True
 
-    charitable_nonitemizer = 0
+    charitable_nonitemizer = gift
     field = scenario.config.charitable_cash_nonitemizer
-    if field:
+    if field and params.nonitemizer_gift_cap is None:
         cap = params.nonitemizer_charitable_cap
         if not standard_deduction_applied:
             raise ValueError(
@@ -649,7 +702,8 @@ def compute_spine(
     # value defaults to 0 so no-block scenarios are numerically unperturbed.
     f8962 = schedule_results.get("f8962", {})
     f8962_net_ptc = f8962.get("f8962_line_26_net_ptc", 0)
-    f8962_repayment = f8962.get("f8962_line_29_repayment", 0)
+    f8962_repayment = (
+        f8962["f8962_repayment_to_schedule_2"] if f8962 else 0)
 
     # -----------------------------------------------------------------------
     # Page 1 — Income + Adjustments → AGI (shared preamble)
@@ -699,9 +753,25 @@ def compute_spine(
     total_deductions = _ded.total_deductions
     charitable_nonitemizer = _ded.charitable_nonitemizer
 
-    # 1040 line 13 — QBI deduction from Form 8995 line 15.
-    # Real producer key: "f8995_line_15_qbi_deduction" from forms.f8995.compute.
-    qbi_deduction = f8995.get("f8995_line_15_qbi_deduction", 0)
+    # 1040 line 13 — the final QBI deduction from forms.f8995.compute, which
+    # may be the statutory minimum and so above its line 15. Strict read: a
+    # Form 8995 result without the key must not become a zero deduction.
+    qbi_deduction = f8995["qbi_deduction"] if f8995 else 0
+
+    # 26 U.S.C. 68 reduces itemized deductions once taxable income, with those
+    # deductions added back, passes a threshold. That income is AGI less the
+    # QBI deduction. (A Schedule 1-A deduction would come off here too, but
+    # this spine has none.) The reduction is not modeled.
+    if (params.itemized_limitation_threshold is not None
+            and not _ded.standard_deduction_applied):
+        threshold = params.for_status(
+            scenario.config.filing_status).itemized_limitation_threshold
+        limitation_income = agi - qbi_deduction
+        if limitation_income > threshold:
+            enforce_named_refusal(
+                "itemized_deduction_limitation",
+                {"f1040": {"income_over_itemized_limit": [
+                    (limitation_income, threshold)]}})
 
     # 1040 line 15 — Taxable income before QBI deduction (no named range in XLS;
     # derived here as AGI − deduction).
@@ -1046,7 +1116,9 @@ def compute_spine(
             - max(0, _total_premiums - sch_1_line_17_se_health)
         )
         _year = scenario.config.year
-        _probe = form_f8962.compute(
+        # `figures`, not `compute`: this income is a trial value, so it must
+        # not pose the eligibility questions.
+        _probe = form_f8962.figures(
             block=_block, magi=_probe_magi, year=_year,
             params=params_f8962.load(_year),
             filing_status=scenario.config.filing_status,
@@ -1079,7 +1151,7 @@ def compute_spine(
     sch_a_line_5e_salt_capped = sch_a.get("sch_a_line_5e_salt_capped", 0)
 
     # Form 8995 line 15 oracle (same value as f8995_line_15 — for cross-check).
-    f8995_line_15_oracle = qbi_deduction
+    f8995_line_15_oracle = f8995.get("f8995_line_15_qbi_deduction", 0)
 
     # Form 8582 line 11 oracle — allowed passive loss.
     # Key: "f8582_line_11_allowed_loss" from forms.f8582.compute.
@@ -1140,11 +1212,15 @@ def compute_spine(
         "schedule_a_total": schedule_a_total,
         "sch_a_line_5e_salt_capped": sch_a_line_5e_salt_capped,
         "total_deductions": total_deductions,
-        "charitable_nonitemizer": charitable_nonitemizer,  # 2021 line 12b
-        # Form 1040 line 12 — the deduction actually applied (std or itemized).
+        "charitable_nonitemizer": charitable_nonitemizer,  # line 12b in 2021, 12f in 2026
+        # Form 1040 line 12 — the deduction actually applied (std or itemized),
+        # without the gift above. Taken from the route chosen: a gift can make
+        # the standard route win although Schedule A's total is larger.
         # `standard_deduction` above is 0 when itemizing, so the line-12 PDF
-        # cell reads this instead (see pdf_1040 f2_02). Equals total_deductions.
-        "applied_deduction": max(standard_deduction_amount, schedule_a_total),
+        # cell reads this instead (see pdf_1040 f2_02).
+        "applied_deduction": (
+            standard_deduction_amount if _ded.standard_deduction_applied
+            else schedule_a_total),
         # Taxable income
         "taxable_income_before_qbi_deduction": taxable_income_before_qbi,
         "_qbi_deduction_1040": qbi_deduction,
