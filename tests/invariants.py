@@ -427,7 +427,8 @@ def assert_sch_d_no_double_count(
 
 
 def assert_deduction_choice_consistent(testcase, results: dict) -> None:
-    """Assert total_deductions equals max(standard_deduction, schedule_a_total).
+    """Assert total_deductions equals the larger of schedule_a_total and the
+    standard deduction plus any non-itemizer gift.
 
     ASSUMES filing status not in {MFS-forced-itemize, dependent, dual-status/NRA}.
     MFS where the other spouse itemizes forces itemization regardless of which
@@ -437,10 +438,12 @@ def assert_deduction_choice_consistent(testcase, results: dict) -> None:
     """
     std = int(results.get("standard_deduction") or 0)
     sch_a = int(results.get("schedule_a_total") or 0)
+    gift = int(results.get("charitable_nonitemizer") or 0)
     applied = int(results.get("total_deductions") or 0)
     testcase.assertEqual(
-        applied, max(std, sch_a),
-        f"Expected total_deductions=max(standard={std}, schedule_a={sch_a}) "
+        applied, max(std + gift, sch_a),
+        f"Expected total_deductions=max(standard={std} + gift={gift}, "
+        f"schedule_a={sch_a}) "
         f"but got {applied}. If this filer is MFS-forced-itemize, a dependent, "
         f"or dual-status/NRA, this invariant does not apply and the test should "
         f"be suppressed rather than weakened.",

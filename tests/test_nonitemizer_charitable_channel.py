@@ -45,7 +45,7 @@ class NonitemizerCharitableChannelTests(unittest.TestCase):
 
         scenario_default = make_simple_scenario()
         scenario_default.config.year = 2021
-        # charitable_cash_nonitemizer defaults to 0.0
+        # charitable_cash_nonitemizer defaults to None
         out_default = compute_spine(scenario_default, params, schedule_results)
 
         scenario_explicit_zero = make_simple_scenario()

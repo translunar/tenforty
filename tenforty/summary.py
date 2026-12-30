@@ -380,7 +380,11 @@ def _deduction(r: Mapping) -> _Cell | None:
         return None
     itemized = _num(r, "schedule_a_total") or 0
     standard = _num(r, "standard_deduction") or 0
-    tag = "itemized" if itemized > 0 and itemized >= standard else "std"
+    # Only a filer who does not itemize has this gift, and it can make the
+    # standard deduction win over a larger Schedule A total.
+    gift = _num(r, "charitable_nonitemizer") or 0
+    tag = ("itemized" if itemized > 0 and itemized >= standard and not gift
+           else "std")
     return _money(amount, tag=tag)
 
 

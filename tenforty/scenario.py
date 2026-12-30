@@ -1902,7 +1902,12 @@ def _validate_scenario_config(
             "refused instead."
         )
 
-    if cfg.charitable_cash_nonitemizer < 0:
+    gift = cfg.charitable_cash_nonitemizer
+    if gift is not None and gift < 0:
+        if _has_nonitemizer_gift_cap(cfg.year):
+            raise ValueError(
+                "Scenario config field `charitable_cash_nonitemizer` must be "
+                ">= 0: it is the total of your cash gifts for the year.")
         raise ValueError(
             "Scenario config field `charitable_cash_nonitemizer` must be "
             ">= 0. The filer's stated 2021 above-the-line non-itemizer "
@@ -1928,14 +1933,18 @@ def _validate_scenario_config(
     )
     if cfg.charitable_cash_nonitemizer or not scorp_only_year:
         params = load_federal_params(cfg.year)
-        if cfg.charitable_cash_nonitemizer and params.nonitemizer_charitable_cap is None:
+        # These three rules are 2021's. A year with nonitemizer_gift_cap covers
+        # every filing status and caps the amount in forms/f1040_spine.
+        gift_2021 = (None if _has_nonitemizer_gift_cap(cfg.year)
+                     else cfg.charitable_cash_nonitemizer)
+        if gift_2021 and params.nonitemizer_charitable_cap is None:
             raise ValueError(
                 "Scenario config field `charitable_cash_nonitemizer` is a 2021-only "
                 "provision (the CARES/CAA above-the-line charitable deduction for "
                 f"non-itemizers); it must be 0 for tax year {cfg.year}."
             )
 
-        if cfg.charitable_cash_nonitemizer and cfg.filing_status is not FilingStatus.SINGLE:
+        if gift_2021 and cfg.filing_status is not FilingStatus.SINGLE:
             raise ValueError(
                 "Scenario config field `charitable_cash_nonitemizer` (2021 line 12b) "
                 "is certified in tenforty for SINGLE filers only. Non-single 12b "
@@ -1945,8 +1954,7 @@ def _validate_scenario_config(
             )
 
         cap = params.nonitemizer_charitable_cap
-        if cfg.charitable_cash_nonitemizer and cap is not None \
-                and cfg.charitable_cash_nonitemizer > cap:
+        if gift_2021 and cap is not None and gift_2021 > cap:
             raise ValueError(
                 f"Scenario config field `charitable_cash_nonitemizer` "
                 f"({cfg.charitable_cash_nonitemizer}) exceeds the 2021 single-filer "
@@ -2087,8 +2095,20 @@ def load_scenario(path: Path) -> Scenario:
     return scenario
 
 
+def _has_nonitemizer_gift_cap(year: int) -> bool:
+    """Whether the year has the non-itemizer gift deduction that began in
+    2026. A year without federal params has none here: its refusal belongs to
+    the checks that read them."""
+    if year not in _years.FEDERAL_YEARS + _years.FEDERAL_COMPUTE_ONLY_YEARS:
+        return False
+    return load_federal_params(year).nonitemizer_gift_cap is not None
+
+
 def _validate_charitable_itemizer(scenario) -> None:
-    """12b is for NON-ITEMIZERS. Itemization is decided at compute time
+    """2021 only: from 2026 a filer states gifts in both places, and
+    forms/f1040_spine compares the two routes.
+
+    12b is for NON-ITEMIZERS. Itemization is decided at compute time
     (Sch A total vs standard), so at load we can only see whether itemized
     inputs were SUPPLIED. Conservative refusal: a nonzero 12b amount together
     with a supplied itemized_deductions block is contradictory (a non-itemizer
@@ -2097,7 +2117,9 @@ def _validate_charitable_itemizer(scenario) -> None:
     deductions. Refuse rather than risk a silently-wrong return. (Documented
     conservatism: a filer who supplies Sch A but would take the standard
     deduction must drop the Sch A inputs to claim 12b.)"""
-    if scenario.config.charitable_cash_nonitemizer and scenario.itemized_deductions is not None:
+    if (scenario.config.charitable_cash_nonitemizer
+            and scenario.itemized_deductions is not None
+            and not _has_nonitemizer_gift_cap(scenario.config.year)):
         raise ValueError(
             "Scenario config field `charitable_cash_nonitemizer` (2021 line 12b) "
             "is for non-itemizers only, but this scenario supplies an "

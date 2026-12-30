@@ -5,6 +5,7 @@ here is an official figure for any year.
 """
 import contextlib
 import dataclasses
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,20 +14,33 @@ from unittest import mock
 import yaml
 
 from tenforty import years
-from tenforty.forms import sch_a, sch_ca
-from tenforty.models import FilingStatus, ItemizedDeductions, Scenario
+from tenforty.__main__ import print_results
+from tenforty.forms import f8995, sch_a, sch_ca
+from tenforty.forms.f1040_spine import resolve_deductions
+from tenforty.models import (
+    FilingStatus, Form1098, ItemizedDeductions, Scenario,
+)
 from tenforty.orchestrator import ReturnOrchestrator
 from tenforty.params.federal import load
 from tenforty.scenario import load_scenario
+from tenforty.summary import _deduction
 from tests.fixtures.spine_battery import (
-    _battery_config, _w2, build_itemizer_with_w2_state_tax,
+    _battery_config, build_itemizer_with_w2_state_tax, build_qbi_k1_deduction,
 )
 from tests.helpers import SPREADSHEETS_DIR, scope_out_attestation_defaults
+from tests.invariants import assert_deduction_choice_consistent
 
 YEAR = 2025
 STATUSES = tuple(s.value for s in FilingStatus)
 FLOOR = {"charitable_agi_floor_pct": 0.01,
          "charitable_cash_agi_limit_pct": 0.50}
+GIFT = {
+    "standard_deduction": {s: 10_000 for s in STATUSES},
+    "nonitemizer_gift_cap": {s: 400 for s in STATUSES} | {
+        "married_filing_jointly": 900},
+    "charitable_cash_agi_limit_pct": 0.50,
+}
+STD, ITEMIZE = "standard", "itemize"
 
 
 @contextlib.contextmanager
@@ -168,6 +182,269 @@ class GiftFloorEarlierYearsTests(_TestCase):
                 self.assertGreater(result["schedule_a_total"], 0)
                 self.assertEqual(result["schedule_a_total"],
                                  result["sch_a_line_17_total"])
+
+
+def _resolve(total, stated, itemized_gifts=None, *, status="single",
+             agi=50_000, form1098s=(), params=None):
+    """The deduction for a given Schedule A total. ``itemized_gifts`` None
+    means there is no ``itemized_deductions`` block."""
+    block = None if itemized_gifts is None else ItemizedDeductions(
+        charitable_contributions=float(itemized_gifts))
+    scenario = Scenario(
+        config=_battery_config(YEAR, FilingStatus(status),
+                               charitable_cash_nonitemizer=stated),
+        w2s=[], itemized_deductions=block, form1098s=list(form1098s))
+    with _params(**(params or GIFT)):
+        return resolve_deductions(
+            scenario, load(YEAR), agi, {"schedule_a_total": total})
+
+
+class NonItemizerGiftTests(_TestCase):
+
+    def _check(self, got, route, deduction, gift):
+        self.assertEqual(
+            (got.standard_deduction_applied, got.total_deductions,
+             got.charitable_nonitemizer), (route is STD, deduction, gift))
+        self.assertEqual(got.taxable_income_before_qbi_unfloored,
+                         50_000 - deduction)
+
+    def test_the_gift_competes_with_itemizing(self):
+        for total, stated, itemized_gifts, *want in (
+                (10_399, 400.0, 400, STD, 10_400, 400),
+                (10_400, 400.0, 400, ITEMIZE, 10_400, 0),
+                (10_401, 400.0, 400, ITEMIZE, 10_401, 0),
+                (10_399, 900.0, 900, STD, 10_400, 400),
+                (0, 900.0, None, STD, 10_400, 400),
+                (0, 250.0, None, STD, 10_250, 250),
+                (0, None, None, STD, 10_000, 0),
+                (10_400, None, 900, ITEMIZE, 10_400, 0),
+                (10_100, None, 100, ITEMIZE, 10_100, 0),
+                (10_099, 0.0, 100, ITEMIZE, 10_099, 0),
+                (9_999, 0.0, 100, STD, 10_000, 0)):
+            with self.subTest(total=total, stated=stated,
+                              gifts=itemized_gifts):
+                self._check(_resolve(total, stated, itemized_gifts), *want)
+
+    def test_each_status_has_its_own_cap(self):
+        for status in years.NATIVE_SPINE_STATUSES[YEAR]:
+            cap = 900 if status == "married_filing_jointly" else 400
+            for stated in (cap, cap + 1):
+                with self.subTest(status=status, stated=stated):
+                    self._check(_resolve(0, float(stated), status=status),
+                                STD, 10_000 + cap, cap)
+
+    def test_the_percentage_limit_also_caps_the_gift(self):
+        # 26 U.S.C. 170(p) leaves (b)(1)(G)(i) in force.
+        for agi, gift in ((800, 400), (600, 300), (0, 0), (-100, 0)):
+            with self.subTest(agi=agi):
+                got = _resolve(0, 400.0, agi=agi)
+                self.assertEqual(got.charitable_nonitemizer, gift)
+                self.assertEqual(got.total_deductions, 10_000 + gift)
+
+    def test_the_floor_does_not_apply_to_the_gift(self):
+        # 26 U.S.C. 170(p) switches (b)(1)(I) off.
+        got = _resolve(0, 400.0, params={**GIFT, **FLOOR})
+        self.assertEqual(got.charitable_nonitemizer, 400)
+
+
+class GiftLargerThanItemizedGiftsTests(_TestCase):
+
+    def test_a_block_with_smaller_gifts_refuses_on_either_route(self):
+        for total in (0, 10_399, 12_000):
+            with self.subTest(total=total):
+                with self.assertRaisesRegex(
+                        ValueError, "charitable_contributions"):
+                    _resolve(total, 400.01, 400)
+
+    def test_it_fires_from_a_loaded_return(self):
+        with _params(**GIFT):
+            for gifts in (400.0, 399.0):
+                scenario = self._load(
+                    config={"charitable_cash_nonitemizer": 400.0},
+                    itemized_deductions={"charitable_contributions": gifts})
+                if gifts == 400.0:
+                    self.orch.compute_federal(scenario)
+                    continue
+                with self.assertRaisesRegex(
+                        ValueError, "charitable_contributions"):
+                    self.orch.compute_federal(scenario)
+
+    def test_form_1098s_alone_refuse_only_if_itemizing_could_win(self):
+        # The whole gift, uncapped and before the floor, is added to the
+        # Schedule A total: 900 stated against a 10,400 standard route.
+        homeowner = (Form1098(lender="Example Bank", mortgage_interest=1.0),)
+        self.assertEqual(
+            _resolve(9_499, 900.0,
+                     form1098s=homeowner).charitable_nonitemizer, 400)
+        for total in (9_500, 12_000):
+            with self.subTest(total=total):
+                with self.assertRaises(ValueError) as ctx:
+                    _resolve(total, 900.0, form1098s=homeowner)
+                for words in ("itemized_deductions", "mortgage interest",
+                              "property tax", "charitable_contributions",
+                              "form1098s"):
+                    self.assertIn(words, str(ctx.exception))
+
+    def test_a_homeowner_without_a_gift_is_not_refused(self):
+        homeowner = (Form1098(lender="Example Bank", mortgage_interest=1.0),)
+        for stated in (None, 0.0):
+            with self.subTest(stated=stated):
+                self.assertEqual(_resolve(
+                    12_000, stated, form1098s=homeowner).total_deductions,
+                    12_000)
+
+
+class GiftNotStatedTests(_TestCase):
+
+    def test_asks_when_the_answer_could_change_the_deduction(self):
+        for total, gifts in ((10_399, 900), (10_099, 100), (0, 100)):
+            with self.subTest(total=total, gifts=gifts):
+                with self.assertRaisesRegex(
+                        ValueError, "charitable_cash_nonitemizer"):
+                    _resolve(total, None, gifts)
+
+    def test_does_not_ask_when_no_gift_could_count(self):
+        self.assertEqual(
+            _resolve(0, None, 100, agi=0).total_deductions, 10_000)
+        self.assertEqual(_resolve(0, None, 0).total_deductions, 10_000)
+
+    def test_it_fires_from_a_loaded_return(self):
+        block = {"charitable_contributions": 900.0}
+        with _params(**GIFT):
+            with self.assertRaises(ValueError) as ctx:
+                self.orch.compute_federal(
+                    self._load(itemized_deductions=block))
+            for answer, gift in ((0.0, 0), (900.0, 400)):
+                with self.subTest(answer=answer):
+                    result = self.orch.compute_federal(self._load(
+                        config={"charitable_cash_nonitemizer": answer},
+                        itemized_deductions=block))
+                    self.assertEqual(result["charitable_nonitemizer"], gift)
+        for words in ("charitable_cash_nonitemizer", "cash", "0"):
+            self.assertIn(words, str(ctx.exception))
+
+
+class GiftOnTheWholeReturnTests(_TestCase):
+    """Form 1040 prints the deduction, the gift, and their sum separately."""
+
+    def _return(self, mortgage_interest):
+        base = build_qbi_k1_deduction(YEAR)
+        scenario = dataclasses.replace(
+            base,
+            config=dataclasses.replace(
+                base.config, charitable_cash_nonitemizer=400.0),
+            w2s=[dataclasses.replace(w, state_tax_withheld=0.0)
+                 for w in base.w2s],
+            itemized_deductions=ItemizedDeductions(
+                mortgage_interest=float(mortgage_interest),
+                charitable_contributions=400.0))
+        # The floor is above the gifts, so Schedule A holds only the interest.
+        compute_8995, self.form_8995s = f8995.compute, []
+
+        def record(*args, **kwargs):
+            self.form_8995s.append(compute_8995(*args, **kwargs))
+            return self.form_8995s[-1]
+
+        with _params(**{**GIFT, **FLOOR}), mock.patch.object(
+                f8995, "compute", side_effect=record):
+            result = self.orch.compute_federal(scenario)
+            prints = self.orch._should_emit_sch_a(
+                scenario, {"f1040": result})
+        self.assertTrue(self.form_8995s)
+        self.assertGreater(result["_qbi_deduction_1040"], 0)
+        self.assertGreaterEqual(result["agi"], 40_000)
+        self.assertEqual(result["schedule_a_total"], mortgage_interest)
+        return result, prints
+
+    def _label(self, result):
+        out = io.StringIO()
+        print_results(result, out)
+        return out.getvalue()
+
+    def test_the_gift_makes_the_standard_route_win(self):
+        result, prints = self._return(10_399)
+        self.assertEqual(result["applied_deduction"], 10_000)
+        self.assertEqual(result["standard_deduction"], 10_000)
+        self.assertEqual(result["charitable_nonitemizer"], 400)
+        self.assertEqual(result["total_deductions"], 10_400)
+        qbi = result["_qbi_deduction_1040"]
+        self.assertEqual(result["deductions_plus_qbi"], 10_400 + qbi)
+        self.assertEqual(result["taxable_income"],
+                         result["agi"] - 10_400 - qbi)
+        for form in self.form_8995s:
+            self.assertEqual(form["f8995_line_11_taxable_income"],
+                             result["agi"] - 10_400)
+        self.assertFalse(prints)
+        self.assertFalse(sch_ca.federal_itemization_applied(result))
+        self.assertIn("(standard applied)", self._label(result))
+        self.assertIn("charitable_nonitemizer", self._label(result))
+        self.assertTrue(_deduction(result).text.startswith("std "))
+        assert_deduction_choice_consistent(self, result)
+
+    def test_itemizing_wins_with_the_gift_stated(self):
+        result, prints = self._return(10_401)
+        self.assertEqual(result["applied_deduction"], 10_401)
+        self.assertEqual(result["charitable_nonitemizer"], 0)
+        self.assertEqual(result["total_deductions"], 10_401)
+        qbi = result["_qbi_deduction_1040"]
+        self.assertEqual(result["deductions_plus_qbi"], 10_401 + qbi)
+        self.assertEqual(result["taxable_income"],
+                         result["agi"] - 10_401 - qbi)
+        for form in self.form_8995s:
+            self.assertEqual(form["f8995_line_11_taxable_income"],
+                             result["agi"] - 10_401)
+        self.assertTrue(prints)
+        self.assertTrue(sch_ca.federal_itemization_applied(result))
+        self.assertIn("(itemized applied)", self._label(result))
+        self.assertNotIn("charitable_nonitemizer", self._label(result))
+        self.assertTrue(
+            _deduction(result).text.startswith("itemized "))
+        assert_deduction_choice_consistent(self, result)
+
+    def test_a_schedule_a_total_equal_to_the_standard_deduction(self):
+        # The amounts alone look like an itemized return.
+        result, prints = self._return(10_000)
+        self.assertEqual(result["applied_deduction"], 10_000)
+        self.assertEqual(result["total_deductions"], 10_400)
+        self.assertFalse(prints)
+        self.assertFalse(sch_ca.federal_itemization_applied(result))
+        self.assertIn("(standard applied)", self._label(result))
+        self.assertTrue(_deduction(result).text.startswith("std "))
+
+
+class GiftFieldTests(_TestCase):
+
+    def test_unstated_null_and_zero_agree_before_the_provision(self):
+        for year in years.FEDERAL_YEARS:
+            with self.subTest(year=year):
+                absent = self._load(year=year)
+                self.assertIsNone(absent.config.charitable_cash_nonitemizer)
+                results = [self.orch.compute_federal(s) for s in (
+                    absent, *(self._load(year=year, config={
+                        "charitable_cash_nonitemizer": v})
+                        for v in (None, 0.0)))]
+                self.assertEqual(results[0], results[1])
+                self.assertEqual(results[0], results[2])
+
+    def test_a_negative_gift_refuses_in_the_years_own_words(self):
+        config = {"charitable_cash_nonitemizer": -1.0}
+        with self.assertRaisesRegex(ValueError, "2021"):
+            self._load(config=config)
+        with _params(**GIFT), self.assertRaises(ValueError) as ctx:
+            self._load(config=config)
+        self.assertIn(">= 0", str(ctx.exception))
+        self.assertNotIn("2021", str(ctx.exception))
+
+    def test_a_gift_over_the_cap_loads_and_not_only_for_single(self):
+        with _params(**GIFT):
+            for status in ("single", "married_filing_separately"):
+                with self.subTest(status=status):
+                    extra = ({"mfs_lived_with_spouse_any_time": False}
+                             if status == "married_filing_separately" else {})
+                    loaded = self._load(status=status, config={
+                        "charitable_cash_nonitemizer": 5_000.0, **extra})
+                    self.assertEqual(
+                        loaded.config.charitable_cash_nonitemizer, 5_000.0)
 
 
 class CaliforniaTests(_TestCase):

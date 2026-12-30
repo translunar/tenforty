@@ -830,13 +830,21 @@ class TaxReturnConfig:
     # computed, capped, or clamped. A negative value is refused at load
     # time, not silently set to 0.
     estimated_tax_payments: float = 0.0
+    # Cash gifts by a filer who does not itemize. None = not stated, which
+    # counts as zero before 2026.
+    #
+    # From 2026 (Form 1040 line 12f): state all cash gifts to public charities
+    # that qualify; the year's cap is applied. Also list them in
+    # ``itemized_deductions.charitable_contributions`` when itemizing is
+    # possible.
+    #
     # Filer's stated 2021 Form 1040 line 12b above-the-line cash-charitable
     # contribution for non-itemizers (CARES Act §2204 / CAA 2021 §212).
     # Verbatim passthrough: carried through exactly as supplied, or refused
     # at load time (negative, or nonzero outside the one year the provision
     # existed) — never silently capped or clamped. The field>cap and
     # itemizer-status guards are compute-time concerns handled elsewhere.
-    charitable_cash_nonitemizer: float = 0.0
+    charitable_cash_nonitemizer: float | None = None
     # Filer's stated self-employed health-insurance deduction (Schedule 1
     # line 17). Verbatim passthrough: carried through exactly as supplied,
     # never computed, capped, or clamped. A negative value is refused at load

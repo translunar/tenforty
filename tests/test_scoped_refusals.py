@@ -32,6 +32,10 @@ from tests.helpers import (
 
 # refusal name -> "tests.module::Class::test_method" that makes it fire.
 FIRING_PROOFS: dict[str, str] = {
+    "nonitemizer_gift_exceeds_itemized_gifts":
+        "tests.test_itemized_rules_2026::GiftLargerThanItemizedGiftsTests::test_it_fires_from_a_loaded_return",
+    "nonitemizer_gift_not_stated":
+        "tests.test_itemized_rules_2026::GiftNotStatedTests::test_it_fires_from_a_loaded_return",
     "charitable_carryover_not_modeled":
         "tests.test_itemized_rules_2026::GiftFloorTests::test_the_refusal_fires_from_a_loaded_return",
     "declines_eic_wrong_year":
@@ -529,6 +533,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "schedule_c_not_materially_participating",
                 "qbi_minimum_participation_unanswered",
                 "charitable_carryover_not_modeled",
+                "nonitemizer_gift_exceeds_itemized_gifts",
+                "nonitemizer_gift_not_stated",
             ])
 
     def test_whole_return_entries_are_exactly_the_return_wide_ones(self):
@@ -545,7 +551,9 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "ptc_income_based_enrollment",
              "prior_year_salt_cap_answer_wrong_year",
              "prior_year_salt_cap_reduced",
-             "charitable_carryover_not_modeled"])
+             "charitable_carryover_not_modeled",
+             "nonitemizer_gift_exceeds_itemized_gifts",
+             "nonitemizer_gift_not_stated"])
 
     def test_names_are_unique(self):
         names = [r.name for r in attestations._SCOPED_REFUSALS]

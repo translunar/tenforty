@@ -2901,6 +2901,25 @@ _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
 
 # --- Itemized deductions ---------------------------------------------------
 
+def _gift_over_itemized_gifts_message(
+        stated: float, itemized: float, from_1098s_alone: bool) -> str:
+    if from_1098s_alone:
+        return (
+            f"You stated a cash gift of ${stated:,.2f} in "
+            f"`charitable_cash_nonitemizer`, but your home costs come from "
+            f"`form1098s`, which has no place for gifts. With the gift, "
+            f"itemizing could be better. Put your mortgage interest, property "
+            f"tax and gifts (`charitable_contributions`) all in the "
+            f"`itemized_deductions` block: when that block is present, "
+            f"tenforty ignores `form1098s`.")
+    return (
+        f"You stated a cash gift of ${stated:,.2f} in "
+        f"`charitable_cash_nonitemizer`, but only ${itemized:,.2f} in "
+        f"`itemized_deductions.charitable_contributions`. That figure must "
+        f"include every gift, or itemizing is compared unfairly. Correct "
+        f"whichever one is wrong.")
+
+
 # Asked by name from the code that has the figures; no finished form records
 # these questions, so the stage passes never find an offender.
 _ITEMIZED_DEDUCTION_REFUSALS: tuple[ScopedRefusal, ...] = (
@@ -2915,6 +2934,26 @@ _ITEMIZED_DEDUCTION_REFUSALS: tuple[ScopedRefusal, ...] = (
             f"tenforty does not work out that carryover. Prepare the return "
             f"another way."),
         exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="nonitemizer_gift_exceeds_itemized_gifts",
+        stage="schedules",
+        offenders=lambda r: r.get("f1040", {}).get(
+            "gift_over_itemized_gifts", []),
+        message=lambda o: _gift_over_itemized_gifts_message(*o[0]),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="nonitemizer_gift_not_stated",
+        stage="schedules",
+        offenders=lambda r: r.get("f1040", {}).get("unstated_gift", []),
+        message=lambda o: (
+            f"You listed ${o[0]:,.2f} of gifts in `itemized_deductions."
+            f"charitable_contributions`. Without itemizing you may still "
+            f"deduct cash gifts to public charities, which could lower your "
+            f"tax. State your total cash gifts in the config field "
+            f"`charitable_cash_nonitemizer`, or 0 if none were cash."),
         whole_return=True,
     ),
 )

@@ -4229,7 +4229,8 @@ class ReturnOrchestrator:
         )
 
     def _should_emit_sch_a(self, scenario: Scenario, results: dict) -> bool:
-        """Emit Sch A when itemizing beats the standard deduction.
+        """Emit Sch A when itemizing beats the standard deduction, with any
+        non-itemizer gift counted on the standard side.
 
         Runs sch_a.compute to get the Schedule A total and compares to the
         standard deduction for the filing status. ``results`` must carry
@@ -4249,7 +4250,9 @@ class ReturnOrchestrator:
         # Through the chokepoint: an aged filer's comparison is against the
         # aged standard deduction, the same figure the compute side uses.
         std = f1040_spine.standard_deduction_for(scenario.config, _params)
-        return total > std
+        resolved = f1040_spine.resolve_deductions(
+            scenario, _params, f1040["agi"], sch_a)
+        return total > std and not resolved.standard_deduction_applied
 
     def _should_emit_sch_b(self, scenario: Scenario, results: dict) -> bool:
         """Emit Sch B when either total interest or total dividends >= $1,500
