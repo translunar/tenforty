@@ -153,6 +153,28 @@ class DeclarationTests(_Case):
             self.assertIn(2026, missing())
 
 
+class QualifiedDividendTests(_Case):
+    def test_line_3a_never_exceeds_3b(self):
+        # All qualified: 400.50 and 350.50 are 751 on both lines, not 752.
+        for kind, scenario in {
+                "two 1099s": full_return(dividends=(400.50, 350.50)),
+                "1099 and K-1": self._with_k1(400.50, 350.50),
+                "three K-1s": self._with_k1(0.0, 100.20, 100.20, 100.10),
+                }.items():
+            with self.subTest(kind):
+                results = self.orch.compute_federal(scenario)
+                self.assertEqual(results["qualified_dividends"],
+                                 results["ordinary_dividends"])
+
+    def _with_k1(self, on_1099, *on_k1s):
+        scenario = full_return(
+            dividends=(on_1099,) if on_1099 else (),
+            k1s=[(0.0, amount) for amount in on_k1s])
+        for k1 in scenario.schedule_k1s:
+            k1.qualified_dividends = k1.ordinary_dividends
+        return scenario
+
+
 class HeaderTests(_Case):
     def _name(self, scenario):
         _, emitted = self.orch.run_full_return(scenario, self.tmp / "out")

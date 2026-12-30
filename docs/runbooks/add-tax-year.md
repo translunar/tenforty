@@ -119,6 +119,8 @@ A form in `tenforty/declarations/forms.py` also needs a declaration for the
 new year, or its emit refuses. Write its line inventory with
 `tenforty.declarations.inventory.write`, derive the year from the last one,
 and run the harness checks on a real print as `tests/test_sch_b_2026.py` does.
+If the person who wrote the mapping also writes the declaration, it is not
+independent evidence of the mapping; the printed-line table is.
 
 The printed-line test covers federal individual forms from 2026. For other
 forms and earlier years, only a rendered-position read is evidence.
