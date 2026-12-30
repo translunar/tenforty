@@ -7,7 +7,7 @@ from pathlib import Path
 
 import yaml
 
-from tenforty import mortgage_insurance
+from tenforty import charitable, mortgage_insurance
 from tenforty.attestations import (
     enforce_compute_time, enforce_form_3115_refusals,
     enforce_named_refusal, enforce_scoped_refusals, refund_direct_deposit,
@@ -4013,6 +4013,8 @@ class ReturnOrchestrator:
                 _scenario_with_effective_itemized(scenario),
                 {"f1040": federal_results},
             )
+            charitable.refuse_over_california_limit(
+                scenario, federal_results["agi"])
             ca_part_ii = form_sch_ca.compute_part_ii_itemized(sch_a_full)
         # Attribution guard for CA 540 line 71. There are TWO CA-return entry
         # points and this covers the one __post_init__ CANNOT:
@@ -4267,6 +4269,7 @@ class ReturnOrchestrator:
         # Required attachments tenforty does not produce (e.g. Form 7203 for
         # an S corporation K-1 loss) are named so the preparer adds them.
         caveats.extend(form_sch_e_part_ii.hand_attachment_notes(eff_amended))
+        caveats.extend(charitable.notes(corrected_federal))
         manifest = PacketManifest(
             year=year, mailed_files=tuple(mailed),
             dropped=dropped, caveats=tuple(caveats),

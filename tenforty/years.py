@@ -116,6 +116,12 @@ WORK_AUTHORIZATION_QUESTION_FIRST_YEAR: int = 2026
 FOREIGN_TRUST_QUESTION_FIRST_YEAR: int = 2026
 
 
+# The one year that let a filer elect a higher limit on cash gifts ("qualified
+# contributions"): CARES Act section 2205(a), extended to 2021 by P.L. 116-260
+# div. EE section 213.
+QUALIFIED_CONTRIBUTIONS_YEAR: int = 2021
+
+
 # First tax year whose Form 1040 has a line for Form 1062 (line 24b), and so
 # the first asked whether a gain could be a farmland sale paid in installments.
 FORM_1062_FIRST_YEAR: int = 2026

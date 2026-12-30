@@ -11,7 +11,7 @@ from typing import TextIO
 
 import pypdf
 
-from tenforty import mortgage_insurance, pdf_packet, years
+from tenforty import charitable, mortgage_insurance, pdf_packet, years
 from tenforty.forms.depreciation.resolver import recon_groups
 from tenforty.orchestrator import NIIT_NOT_COMPUTED_KEY, ReturnOrchestrator
 from tenforty.rounding import irs_round
@@ -296,6 +296,9 @@ def _run_federal(args: argparse.Namespace) -> int:
     print()
     print_results(results)
     _print_mortgage_insurance_note(scenario)
+    for note in charitable.notes(results):
+        print()
+        print(note)
 
     if emitted is not None:
         combined, retained = _assemble_packets_and_prune(

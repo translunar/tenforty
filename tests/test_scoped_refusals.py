@@ -32,6 +32,16 @@ from tests.helpers import (
 
 # refusal name -> "tests.module::Class::test_method" that makes it fire.
 FIRING_PROOFS: dict[str, str] = {
+    "charitable_gift_kinds_unanswered":
+        "tests.test_charitable_limits::QuestionTests::test_unanswered",
+    "charitable_gifts_not_all_cash":
+        "tests.test_charitable_limits::QuestionTests::test_not_all_cash",
+    "charitable_2021_election_unanswered":
+        "tests.test_charitable_limits::QuestionTests::test_the_election_when_it_matters",
+    "charitable_2021_election_wrong_year":
+        "tests.test_charitable_limits::QuestionTests::test_the_election_belongs_to_2021",
+    "california_charitable_limit":
+        "tests.test_charitable_limits::CaliforniaTests::test_over_half_of_agi_refuses",
     "negative_mortgage_insurance_premium":
         "tests.test_mortgage_insurance::QuestionTests::test_a_negative_premium",
     "mortgage_insurance_premiums_not_in_block":
@@ -563,6 +573,11 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "schedule_c_not_materially_participating",
                 "qbi_minimum_participation_unanswered",
                 "charitable_carryover_not_modeled",
+                "charitable_gift_kinds_unanswered",
+                "charitable_gifts_not_all_cash",
+                "charitable_2021_election_unanswered",
+                "charitable_2021_election_wrong_year",
+                "california_charitable_limit",
                 "nonitemizer_gift_exceeds_itemized_gifts",
                 "nonitemizer_gift_not_stated",
                 "itemized_deduction_limitation",
@@ -594,6 +609,11 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "prior_year_salt_cap_answer_wrong_year",
              "prior_year_salt_cap_reduced",
              "charitable_carryover_not_modeled",
+             "charitable_gift_kinds_unanswered",
+             "charitable_gifts_not_all_cash",
+             "charitable_2021_election_unanswered",
+             "charitable_2021_election_wrong_year",
+             "california_charitable_limit",
              "nonitemizer_gift_exceeds_itemized_gifts",
              "nonitemizer_gift_not_stated",
              "itemized_deduction_limitation",

@@ -1220,6 +1220,13 @@ def compute_spine(
         "sch_a_line_5e_salt_capped": sch_a_line_5e_salt_capped,
         "total_deductions": total_deductions,
         "charitable_nonitemizer": charitable_nonitemizer,  # line 12b in 2021, 12f in 2026
+        **({"charitable_carryforward": sch_a["charitable_carryforward"]}
+           if "charitable_carryforward" in sch_a else {}),
+        # The election is made on Schedule A, so only an itemizer makes it.
+        **({"qualified_contributions_elected":
+            sch_a["qualified_contributions_elected"]}
+           if "qualified_contributions_elected" in sch_a
+           and not _ded.standard_deduction_applied else {}),
         # Form 1040 line 12 — the deduction actually applied (std or itemized),
         # without the gift above. Taken from the route chosen: a gift can make
         # the standard route win although Schedule A's total is larger.

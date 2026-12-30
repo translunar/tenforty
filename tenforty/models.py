@@ -1768,6 +1768,12 @@ class Scenario:
     # Whether the stated mortgage insurance premiums meet every condition on
     # Schedule A line 8d. None = unstated; asked only when it matters.
     mortgage_insurance_premiums_qualify: bool | None = None
+    # Whether every gift in itemized_deductions.charitable_contributions is
+    # this year's cash to a public charity, and the 2021-only election to
+    # deduct those above 60% of AGI. None = unstated; asked only when it
+    # matters (tenforty/charitable.py).
+    charitable_gifts_all_cash_to_public_charities: bool | None = None
+    elects_2021_qualified_charitable_contributions: bool | None = None
     # Accepted but inert: a nonzero net premium tax credit is refused by the
     # 1040 payments-footing guard whether or not this is stated (rulings
     # R-P1, R-S4-2); kept so existing scenarios still load (its removal is a

@@ -3117,6 +3117,77 @@ _ITEMIZED_DEDUCTION_REFUSALS: tuple[ScopedRefusal, ...] = (
         whole_return=True,
     ),
     ScopedRefusal(
+        name="charitable_gift_kinds_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_a", {}).get(
+            "gifts_over_lowest_limit", []),
+        message=lambda o: (
+            f"Your charitable gifts of ${o[0]:,.2f} are more than 20% of your "
+            f"adjusted gross income, so the limits in IRS Publication 526 may "
+            f"apply. Set the top-level field "
+            f"`charitable_gifts_all_cash_to_public_charities` to true only if "
+            f"every gift was made this year, by cash or check, to a public "
+            f"charity (one of Publication 526's \"50% limit "
+            f"organizations\"), and was given to it, not held in trust \"for "
+            f"the use of\" it. Otherwise set it to false."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="charitable_gifts_not_all_cash",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_a", {}).get(
+            "gifts_over_lowest_limit", []),
+        message=lambda o: (
+            f"Your charitable gifts of ${o[0]:,.2f} are more than 20% of your "
+            f"adjusted gross income, and not all of them were this year's "
+            f"cash to public charities. Several limits may then apply, "
+            f"depending on what you gave and to whom, and tenforty does not "
+            f"work them out. See IRS Publication 526 and prepare this return "
+            f"another way."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="charitable_2021_election_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_a", {}).get(
+            "gifts_election_would_change", []),
+        message=lambda o: (
+            f"Your cash gifts of ${o[0][0]:,} are more than ${o[0][1]:,}, the "
+            f"usual limit of 60% of your adjusted gross income. For 2021 you "
+            f"may elect to deduct them up to 100% of it, unless any went to a "
+            f"donor advised fund or a supporting organization (Internal "
+            f"Revenue Code section 509(a)(3)). Set the top-level field "
+            f"`elects_2021_qualified_charitable_contributions` to true to "
+            f"make the election for all of them, or to false to deduct up to "
+            f"60% now and carry the rest to later years."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="charitable_2021_election_wrong_year",
+        stage="load",
+        offenders=lambda s: [s.config.year] if (
+            s.elects_2021_qualified_charitable_contributions is not None
+            and s.config.year != _years.QUALIFIED_CONTRIBUTIONS_YEAR) else [],
+        message=lambda o: (
+            f"`elects_2021_qualified_charitable_contributions` applies only "
+            f"to tax year 2021, and this return is for {o[0]}. Remove it."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="california_charitable_limit",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_ca", {}).get("gifts_over_limit", []),
+        message=lambda o: (
+            f"Your charitable gifts of ${o[0][0]:,.2f} are more than "
+            f"${o[0][1]:,.2f}, California's limit of 50% of your federal "
+            f"adjusted gross income. tenforty does not yet work out the "
+            f"smaller California deduction. Prepare the California return "
+            f"another way."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
         name="nonitemizer_gift_exceeds_itemized_gifts",
         stage="schedules",
         offenders=lambda r: r.get("f1040", {}).get(
