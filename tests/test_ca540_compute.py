@@ -399,7 +399,7 @@ class SignConventionTests(unittest.TestCase):
         with_vc = compute(
             **self.BASELINE_KWARGS,
             ca540=CA540Return(
-                voluntary_contributions=[VoluntaryContribution("WLD", 50.0)],
+                voluntary_contributions=[VoluntaryContribution("403", 50.0)],
             ),
         )
         self.assertEqual(
@@ -492,9 +492,9 @@ class VoluntaryContributionAggregationTests(unittest.TestCase):
             **self.BASELINE_KWARGS,
             ca540=CA540Return(
                 voluntary_contributions=[
-                    VoluntaryContribution("WLD", 25.0),
-                    VoluntaryContribution("KID", 30.0),
-                    VoluntaryContribution("ALZ", 45.0),
+                    VoluntaryContribution("403", 25.0),
+                    VoluntaryContribution("422", 30.0),
+                    VoluntaryContribution("401", 45.0),
                 ],
             ),
         )
@@ -792,7 +792,7 @@ class F540AmountDueLinesTests(unittest.TestCase):
                 f = self._face(
                     year, withholding=200, use_tax=500,
                     voluntary_contributions=[
-                        VoluntaryContribution(fund_code="WLD", amount=50.0)])
+                        VoluntaryContribution(fund_code="403", amount=50.0)])
                 self.assertEqual(f[94], 300)                # use tax 500 - payments 200
                 self.assertEqual(f[100], self._tax(year))   # no payments left for tax
                 self.assertEqual(f[111], f[94] + f[100] + 50)
@@ -814,7 +814,7 @@ class F540AmountDueLinesTests(unittest.TestCase):
                 f = self._face(
                     year, withholding=self._tax(year) + 30,
                     voluntary_contributions=[
-                        VoluntaryContribution(fund_code="WLD", amount=50.0)])
+                        VoluntaryContribution(fund_code="403", amount=50.0)])
                 self.assertEqual(f[99], 30)
                 self.assertEqual(f[111], 50 - 30)
                 self.assertEqual(f[114], f[111])
@@ -1003,7 +1003,7 @@ class F540NonrefundableCreditClampTests(unittest.TestCase):
             dict(agi=80_000, estimated_tax_penalty=40),
             dict(agi=80_000, use_tax=75, withholding=20),
             dict(agi=8_000, voluntary_contributions=[
-                VoluntaryContribution(fund_code="WLD", amount=50.0)]),
+                VoluntaryContribution(fund_code="403", amount=50.0)]),
         ]
         for year in self.YEARS:
             d = PdfF540.get_derivations(year)
@@ -1055,13 +1055,13 @@ class F540CentsRoundOnceTests(unittest.TestCase):
                     r = self._compute(year, withholding=stated)
                     self.assertEqual(r["f540_line71_ca_withholding"], printed)
 
-    def test_voluntary_contributions_add_their_cents_then_round_once(self):
-        gifts = [VoluntaryContribution("WLD", 10.40),
-                 VoluntaryContribution("ALZ", 10.40)]
+    def test_each_voluntary_contribution_line_rounds_then_adds(self):
+        gifts = [VoluntaryContribution("403", 10.40),
+                 VoluntaryContribution("401", 10.40)]
         for year in ca_years():
             with self.subTest(year=year):
                 r = self._compute(year, voluntary_contributions=gifts)
-                self.assertEqual(r["f540_voluntary_contributions"], 21)
+                self.assertEqual(r["f540_voluntary_contributions"], 20)
 
     def test_total_liability_is_the_sum_of_the_printed_amounts(self):
         # Every amount carries cents that round, some up and some down, so
@@ -1071,7 +1071,7 @@ class F540CentsRoundOnceTests(unittest.TestCase):
                 r = _printed(year, self._compute(
                     year, withholding=300.50, estimated_payments=200.50,
                     use_tax=40.40, estimated_tax_penalty=30.40,
-                    voluntary_contributions=[VoluntaryContribution("WLD", 5.40)]))
+                    voluntary_contributions=[VoluntaryContribution("403", 5.40)]))
                 due = r.get("f540_line_114_total_amount_due")
                 self.assertIsNotNone(due)
                 self.assertEqual(r["f540_total_liability"], due)

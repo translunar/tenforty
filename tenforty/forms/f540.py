@@ -13,6 +13,7 @@ import datetime
 import math
 from collections.abc import Mapping, Sequence
 
+from tenforty import voluntary_contributions
 from tenforty.attestations import refund_direct_deposit
 from tenforty.forms.presentation_dates import mm_dd_yyyy as _mm_dd_yyyy
 from tenforty.models import CA540Return, FilingStatus, parse_filing_status
@@ -242,15 +243,17 @@ def compute(
     params = ca_params.load(year)
 
     # Form 540 takes whole dollars, so each line rounds half up here, once,
-    # and everything below works from the printed amounts. An amount that
-    # several items feed (withholding, contributions) arrives as a sum that
-    # still has its cents.
+    # and everything below works from the printed amounts. Withholding, which
+    # several W-2s feed, arrives as a sum that still has its cents.
     estimated_payments = irs_round(ca540.estimated_payments)
     use_tax = irs_round(ca540.use_tax)
     estimated_tax_penalty = irs_round(ca540.estimated_tax_penalty)
     withholding = irs_round(ca_withholding)
-    voluntary_total = irs_round(
-        sum(vc.amount for vc in ca540.voluntary_contributions))
+    # Each fund prints on its own line; line 110 adds the printed lines.
+    fund_lines = voluntary_contributions.fund_lines(
+        ca540.voluntary_contributions, year, num_seniors,
+        params.senior_exemption_credit)
+    voluntary_total = sum(fund_lines.values())
     # Line 112: rounded, stays None when unstated (the emit step
     # decides whether unstated is acceptable). Deliberately NOT part of
     # f540_total_liability, which is the tax position.
@@ -354,6 +357,8 @@ def compute(
         "f540_renter_credit": renters,
         "f540_ptet_credit": ptet_credit,
         "f540_total_credits": irs_round(total_credits),
+        **{voluntary_contributions.result_key(code): amount
+           for code, amount in fund_lines.items()},
         "f540_voluntary_contributions": voluntary_total,
         "f540_use_tax": use_tax,
         "f540_estimated_tax_penalty": estimated_tax_penalty,

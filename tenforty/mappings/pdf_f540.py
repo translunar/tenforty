@@ -37,6 +37,7 @@ known-brittle FTB encoding anomaly from caller code.
 
 from collections.abc import Callable, Mapping
 
+from tenforty import voluntary_contributions
 from tenforty.forms import f540 as _f540
 from tenforty.mappings.registry import PdfFormMapping
 from tenforty.models import FilingStatus
@@ -972,6 +973,27 @@ AMENDED_RETURN_KEY = "f540_amended_return_checkbox"
 AMENDED_RETURN_ON = "/Yes"
 
 
+# Side 4 voluntary contributions: one box for each fund on that year's form, in
+# the form's order. Each box's own tooltip names its code.
+_FUND_BOXES = {
+    2021: ("4003", "4004", "4005", "4006", "4007", "4008", "4009", "4010",
+           "4011", "4012", "4013", "4014", "4015", "4016", "4017", "4018",
+           "4019", "4022", "4023", "4025", "4026"),
+    2022: ("4006", "4007", "4008", "4009", "4010", "4011", "4012", "4013",
+           "4014", "4015", "4016", "4017", "4018", "4019", "4020", "4021",
+           "4022", "4023", "4024", "4025"),
+    2023: ("4006", "4007", "4008", "4009", "4010", "4011", "4012a", "4013",
+           "4014", "4015", "4016", "4017", "4018", "4020", "4021", "4022",
+           "4023", "4024"),
+    2024: ("4006", "4007", "4008", "4009", "4010", "4011", "4012", "4013",
+           "4014", "4015", "4016", "4017", "4018", "4019", "4020", "4021",
+           "4022", "4023"),
+    2025: ("4006", "4007", "4008", "4009", "4010", "4011", "4012", "4013",
+           "4014", "4015", "4016", "4017", "4018", "4019", "4020", "4021",
+           "4022", "4023"),
+}
+
+
 def _install_presentation(year, mapping, derivations):
     (prefix, l7, l10, l11, l12, name_fields, ssn_fields,
      (use_tax_radio, no_use_tax), (designee_radio, designee_no)) = _YEAR_PRESENTATION[year]
@@ -989,6 +1011,10 @@ def _install_presentation(year, mapping, derivations):
         "f540_line11_exemption_amount": prefix + l11,
         "f540_line12_state_wages": prefix + l12,
     })
+    mapping.update({
+        voluntary_contributions.result_key(code): prefix + box
+        for code, box in zip(voluntary_contributions.for_year(year),
+                             _FUND_BOXES[year], strict=True)})
     l14, l15, l16, l71 = _ADJUSTMENT_LINES[year]
     mapping["f540_line71_ca_withholding"] = prefix + l71
     derivations[prefix + l14] = lambda c: c["sch_ca_total_subtractions"]

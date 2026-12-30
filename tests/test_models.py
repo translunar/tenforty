@@ -702,13 +702,13 @@ class TestK1FanoutData(unittest.TestCase):
 class TestVoluntaryContribution(unittest.TestCase):
     def test_fields(self) -> None:
         from tenforty.models import VoluntaryContribution
-        vc = VoluntaryContribution(fund_code="WLD", amount=10.0)
-        self.assertEqual(vc.fund_code, "WLD")
+        vc = VoluntaryContribution(fund_code="403", amount=10.0)
+        self.assertEqual(vc.fund_code, "403")
         self.assertEqual(vc.amount, 10.0)
 
     def test_frozen(self) -> None:
         from tenforty.models import VoluntaryContribution
-        vc = VoluntaryContribution(fund_code="WLD", amount=10.0)
+        vc = VoluntaryContribution(fund_code="403", amount=10.0)
         with self.assertRaises(Exception):  # FrozenInstanceError
             vc.amount = 20.0  # type: ignore[misc]
 

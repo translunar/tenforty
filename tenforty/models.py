@@ -576,11 +576,11 @@ class K1FanoutData:
 
 @dataclass(frozen=True)
 class VoluntaryContribution:
-    """A single CA 540 voluntary-contribution line item. Declared in Pass 1
-    for Sub-plan 3's CA540PersonalOverlay; no Pass 1 consumer.
+    """A gift to one of the funds on Form 540, side 4.
 
-    fund_code follows FTB-defined fund abbreviations (e.g. "WLD" = California
-    Seniors Special Fund; "KID" = Child Victims of Human Trafficking Fund).
+    ``fund_code`` is the code printed beside the fund on that year's form,
+    e.g. "401". The funds change from year to year; see
+    ``voluntary_contributions.py``.
     """
     fund_code: str
     amount: float

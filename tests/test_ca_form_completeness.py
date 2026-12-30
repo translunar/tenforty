@@ -74,7 +74,8 @@ F540_BLANK_BY_DESIGN = [
      "zero, which holds because the full-year coverage box on line 92 is checked (a coverage gap "
      "refuses instead of printing a blank penalty)"),
     (r"Line 98\.", "line 98 carryover to next-year estimated tax: not modeled"),
-    (r"Code \d+\.|Contributions\. Code", "voluntary-contribution fund lines: only the line-110 total is modeled"),
+    (r"Code \d+\.|Contributions\. Code", "voluntary contribution funds: blank unless the filer gives to them "
+     "(every line is read back in test_ca_voluntary_contributions)"),
     (r"Line 113\. Underpayment of estimated tax\. Check the box",
      "FTB 5805 / 5805F attachment boxes: no Form 5805 modeled (documented limitation in "
      "pdf_f540; line 113 itself is a stated amount and prints)"),

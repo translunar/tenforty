@@ -8,6 +8,7 @@ import pypdf
 import yaml
 
 from tenforty import attestations as _attestations
+from tenforty import voluntary_contributions
 from tenforty import years as _years
 from tenforty.attestations import validate_load_time
 from tenforty.ca_divergences import (
@@ -925,9 +926,14 @@ def _load_s_corp_return(data: dict | None) -> SCorpReturn | None:
     )
 
 
-def _load_voluntary_contribution(data: dict) -> VoluntaryContribution:
+def _load_voluntary_contribution(data: dict, year: int) -> VoluntaryContribution:
+    if not isinstance(data, dict) or set(data) != {"fund_code", "amount"}:
+        raise ValueError(
+            "Each ca540 `voluntary_contributions` entry needs exactly two "
+            "keys: `fund_code`, the code printed beside the fund on that "
+            f"year's Form 540, and `amount`. Got {data!r}.")
     return VoluntaryContribution(
-        fund_code=data["fund_code"],
+        fund_code=voluntary_contributions.fund_code(data["fund_code"], year),
         amount=float(data["amount"]),
     )
 
@@ -1027,7 +1033,7 @@ def _load_ca540(data: dict | None, year: int) -> CA540Return | None:
     return CA540Return(
         spouse_itemizes=spouse_itemizes,
         voluntary_contributions=[
-            _load_voluntary_contribution(vc)
+            _load_voluntary_contribution(vc, year)
             for vc in data.get("voluntary_contributions", [])
         ],
         estimated_payments=float(data.get("estimated_payments", 0.0)),

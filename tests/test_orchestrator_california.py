@@ -358,9 +358,9 @@ class ResolvedSnapshotTests(unittest.TestCase):
         from tenforty.models import CA540Return, VoluntaryContribution
         from tenforty.orchestrator import _ca540_to_yaml_dict
         got = _ca540_to_yaml_dict(CA540Return(voluntary_contributions=[
-            VoluntaryContribution(fund_code="WLD", amount=50.0)]))
+            VoluntaryContribution(fund_code="403", amount=50.0)]))
         self.assertEqual(
-            got["voluntary_contributions"], [{"fund_code": "WLD", "amount": 50.0}])
+            got["voluntary_contributions"], [{"fund_code": "403", "amount": 50.0}])
 
     def test_snapshot_is_written_for_a_return_with_a_contribution(self):
         import yaml
@@ -372,7 +372,7 @@ class ResolvedSnapshotTests(unittest.TestCase):
                     "estimated_payments": 0.0, "use_tax": 0.0,
                     "interest_and_penalties": 0.0,
                     "voluntary_contributions": [
-                        {"fund_code": "WLD", "amount": 50.0}],
+                        {"fund_code": "403", "amount": 50.0}],
                 }
                 ca_yaml = _write_ca_yaml({"ca540": block}, tmp_dir=out)
                 orch = ReturnOrchestrator(
@@ -388,7 +388,7 @@ class ResolvedSnapshotTests(unittest.TestCase):
                     (out / "synthetic_return.ca-resolved.yaml").read_text())
                 self.assertEqual(
                     snapshot["ca540"]["voluntary_contributions"],
-                    [{"fund_code": "WLD", "amount": 50.0}])
+                    [{"fund_code": "403", "amount": 50.0}])
                 # The snapshot's contribution entries are in the loader's own
                 # shape: they load back to the same contributions.
                 reloaded = _load_ca540(
@@ -396,7 +396,7 @@ class ResolvedSnapshotTests(unittest.TestCase):
                         snapshot["ca540"]["voluntary_contributions"]}, year)
                 self.assertEqual(
                     [(v.fund_code, v.amount) for v in reloaded.voluntary_contributions],
-                    [("WLD", 50.0)])
+                    [("403", 50.0)])
 
     def test_snapshot_is_written_without_contributions(self):
         # Control: the snapshot path already worked when there was nothing to
