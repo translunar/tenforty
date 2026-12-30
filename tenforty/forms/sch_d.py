@@ -74,13 +74,18 @@ def compute(
                + line_10["gain"] + k1_long + line_13)
     line_16 = line_7 + line_15
 
-    line_18, line_19 = _special_rate_lines(f8949, line_7, line_15, line_16)
-    enforce_named_refusal("schedule_d_special_rate_gain", {"sch_d": {
-        "special_rate_sales": [
-            (lot.description, bool(line_19 and lot.is_section_1250))
-            for lot in scenario.form1099_b if not lot.short_term
-            and (line_18 and lot.is_28_rate_collectible
-                 or line_19 and lot.is_section_1250)]}})
+    line_18, line_19 = _special_rate_lines(
+        scenario, f8949, line_7, line_15, line_16)
+    asked = {"sch_d": {
+        "special_rate_gains": _special_rate_gains(scenario, line_18, line_19),
+        "section_1202_gains": [
+            f.payer for f in scenario.form1099_div if f.section_1202_gain],
+        "special_rate_unanswered": _special_rate_unanswered(
+            scenario, line_17_yes=line_15 > 0 and line_16 > 0)}}
+    # A stated amount first: it refuses whatever the missing answers are.
+    enforce_named_refusal("schedule_d_special_rate_gain", asked)
+    enforce_named_refusal("fund_section_1202_gain", asked)
+    enforce_named_refusal("special_rate_gain_unanswered", asked)
 
     # --- Line 21: IRC §1211(b) net-capital-loss limitation ---------------
     # "If line 16 is a loss, enter here and on Form 1040 line 7 the SMALLER
@@ -279,18 +284,87 @@ def compute(
 
 
 def _special_rate_lines(
-        f8949: dict, line_7: int, line_15: int, line_16: int) -> tuple[int, int]:
+        scenario: Scenario, f8949: dict, line_7: int, line_15: int,
+        line_16: int) -> tuple[int, int]:
     """Lines 18 and 19, from the 28% Rate Gain Worksheet and the Unrecaptured
     Section 1250 Gain Worksheet. Both are 0 unless line 17 is "Yes".
 
     A short-term loss reduces both, and a loss on collectibles reduces line
     19. A long-term carryover would too, but line 14 is always 0 here. The
-    unrecaptured gain on a sale is at most its whole gain, which is used."""
+    unrecaptured gain on a sale is at most its whole gain, which is used.
+
+    Funds and K-1s: the 28% worksheet's line 4 asks for a K-1's collectibles
+    gain, so a loss there is not subtracted. A partnership or S corporation's
+    section 1250 gain counts only up to a Form 4797 gain; tenforty has no Form
+    4797, so it cannot show the gain drops out, and counts all of it."""
     if line_15 <= 0 or line_16 <= 0:
         return 0, 0
-    net = f8949.get("f8949_total_28_rate_gain", 0) + min(0, line_7)
+    sources = [*scenario.form1099_div, *scenario.schedule_k1s]
+    collectibles = irs_round(sum(
+        max(0, s.collectibles_gain or 0) for s in sources))
+    section_1250 = irs_round(sum(
+        s.unrecaptured_section_1250_gain or 0 for s in sources))
+    net = (f8949.get("f8949_total_28_rate_gain", 0) + collectibles
+           + min(0, line_7))
     return max(0, net), max(
-        0, f8949.get("f8949_total_unrecap_1250", 0) + min(0, net))
+        0, f8949.get("f8949_total_unrecap_1250", 0) + section_1250
+        + min(0, net))
+
+
+def _special_rate_gains(
+        scenario: Scenario, line_18: int, line_19: int
+        ) -> list[tuple[str, bool]]:
+    """What puts an amount on line 18 or 19, and whether it is a sale of
+    section 1250 property."""
+    found = [
+        (f"form1099_b {lot.description!r}",
+         bool(line_19 and lot.is_section_1250))
+        for lot in scenario.form1099_b if not lot.short_term
+        and (line_18 and lot.is_28_rate_collectible
+             or line_19 and lot.is_section_1250)]
+    for section, name, entry in (
+            *(("form1099_div", f.payer, f) for f in scenario.form1099_div),
+            *(("schedule_k1s", k.entity_name, k)
+              for k in scenario.schedule_k1s)):
+        for line, field in ((line_18, "collectibles_gain"),
+                            (line_19, "unrecaptured_section_1250_gain")):
+            if line and (getattr(entry, field) or 0) > 0:
+                found.append((f"{section} {name!r} `{field}`", False))
+    return found
+
+
+def _special_rate_unanswered(
+        scenario: Scenario, *, line_17_yes: bool) -> list[str]:
+    """The amounts nobody has stated that could change the tax.
+
+    Lines 18 and 19 are skipped unless line 17 is "Yes". Section 1202 gain is
+    asked for regardless: its exclusion changes the net gain itself."""
+    missing = []
+    for f in scenario.form1099_div:
+        if f.capital_gain_distributions <= 0:
+            continue
+        boxes = [f"{box} (`{field}`)" for box, field, needed in (
+            ("box 2b", "unrecaptured_section_1250_gain", line_17_yes),
+            ("box 2c", "section_1202_gain", True),
+            ("box 2d", "collectibles_gain", line_17_yes))
+            if needed and getattr(f, field) is None]
+        if boxes:
+            missing.append(
+                f"the 1099-DIV from {f.payer!r}: {', '.join(boxes)}")
+    for k1 in scenario.schedule_k1s:
+        if not line_17_yes or (k1.net_long_term_capital_gain <= 0
+                               and k1.section_1231_gain <= 0):
+            continue
+        items = [f"{item} (`{field}`)" for item, field in (
+            ("collectibles (28%) gain", "collectibles_gain"),
+            ("unrecaptured section 1250 gain",
+             "unrecaptured_section_1250_gain"))
+            if getattr(k1, field) is None]
+        if items:
+            missing.append(
+                f"the Schedule K-1 from {k1.entity_name!r}: "
+                f"{', '.join(items)}")
+    return missing
 
 
 def routing_answers(values: dict, qualified_dividends: float) -> dict:

@@ -65,7 +65,8 @@ def _k1_capital_gains(year):
         entity_name="Example Ventures LP", entity_ein="00-0000000",
         entity_type=EntityType.PARTNERSHIP, material_participation=True,
         net_short_term_capital_gain=2_000.0,
-        net_long_term_capital_gain=5_000.0)
+        net_long_term_capital_gain=5_000.0,
+        unrecaptured_section_1250_gain=0.0, collectibles_gain=0.0)
     return dataclasses.replace(
         _base(year), schedule_k1s=[k1],
         form1099_b=[_lot(year, short_term=False)])
@@ -74,7 +75,9 @@ def _k1_capital_gains(year):
 def _capital_gain_distributions(year):
     div = Form1099DIV(payer="Example Fund Co", ordinary_dividends=3_000.0,
                       qualified_dividends=2_000.0,
-                      capital_gain_distributions=1_200.0)
+                      capital_gain_distributions=1_200.0,
+                      unrecaptured_section_1250_gain=0.0,
+                      section_1202_gain=0.0, collectibles_gain=0.0)
     return dataclasses.replace(
         _base(year), form1099_div=[div],
         form1099_b=[_lot(year, short_term=False)])

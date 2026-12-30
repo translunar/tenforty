@@ -96,6 +96,12 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_qbi_minimum_deduction::WholeReturnTests::test_an_unanswered_schedule_c_refuses",
     "schedule_d_special_rate_gain":
         "tests.test_special_rate_sales::SpecialRateSaleTests::test_a_whole_return_refuses_every_year",
+    "fund_section_1202_gain":
+        "tests.test_special_rate_fund_and_k1_gains::AmountTests::test_section_1202_gain_refuses_even_when_losses_exceed_it",
+    "special_rate_gain_unanswered":
+        "tests.test_special_rate_fund_and_k1_gains::QuestionTests::test_an_unanswered_fund_gain_refuses_every_year",
+    "special_rate_amount_unusable":
+        "tests.test_special_rate_fund_and_k1_gains::LoadTests::test_an_unusable_amount_refuses_naming_field_and_source",
     "schedule_c_not_materially_participating":
         "tests.test_material_participation::ScheduleCTests::test_no_refuses_at_load_in_every_year",
     "form_1095a_tax_exempt_interest":
@@ -587,6 +593,9 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "schedule_c_loss_participation_unanswered",
                 "qbi_minimum_participation_unanswered",
                 "schedule_d_special_rate_gain",
+                "fund_section_1202_gain",
+                "special_rate_gain_unanswered",
+                "special_rate_amount_unusable",
                 "charitable_carryover_not_modeled",
                 "charitable_gift_kinds_unanswered",
                 "charitable_gifts_not_all_cash",
@@ -626,6 +635,9 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "opportunity_fund_answer_unusable",
              "opportunity_fund_disposition",
              "schedule_d_special_rate_gain",
+             "fund_section_1202_gain",
+             "special_rate_gain_unanswered",
+             "special_rate_amount_unusable",
              "charitable_carryover_not_modeled",
              "charitable_gift_kinds_unanswered",
              "charitable_gifts_not_all_cash",
