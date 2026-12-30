@@ -110,6 +110,11 @@ EIC_DECLINABLE_YEARS: tuple[int, ...] = (2026,)
 WORK_AUTHORIZATION_QUESTION_FIRST_YEAR: int = 2026
 
 
+# First tax year whose Form 4868 and Schedule B name both spouses of a joint
+# return (tenforty/filing/names.py). Earlier years print the filer alone.
+BOTH_NAMES_FIRST_YEAR: int = 2026
+
+
 # First tax year that refuses "no section 1231 gain" beside a K-1 showing one.
 # Earlier years still accept it and leave the gain out of the tax.
 SECTION_1231_CONFLICT_FIRST_YEAR: int = 2026
@@ -203,7 +208,6 @@ IRS_FORM_NOT_FINAL = "the IRS has not published the final form"
 NOT_MAPPED = "the form is final, but tenforty cannot fill it yet"
 FEDERAL_FORMS_WAITING: dict[int, dict[str, str]] = {
     2026: {
-        "4868": NOT_MAPPED,
         "sch_1": NOT_MAPPED,
         "sch_2": NOT_MAPPED,
         "sch_a": IRS_FORM_NOT_FINAL,

@@ -162,11 +162,18 @@ class RefusalTests(_Case):
                 "run_full_return": lambda out: self.orch.run_full_return(
                     scenario, out),
             }.items():
+                waiting = (needs | _ALWAYS) & set(
+                    years.FEDERAL_FORMS_WAITING[self.YEAR])
                 with self.subTest(name, entry=entry):
+                    if not waiting:
+                        printed = call(self.tmp / f"{name} {entry}")
+                        if entry == "run_full_return":
+                            printed = printed[1]
+                        self.assertEqual(set(printed),
+                                         needs | {"1040", "4868"})
+                        continue
                     named = self._named(self._refusal(call))
-                    self.assertEqual(
-                        named, (needs | _ALWAYS)
-                        & set(years.FEDERAL_FORMS_WAITING[self.YEAR]))
+                    self.assertEqual(named, waiting)
                     reached |= named
         # f8962 and f8582 have their own tests below.
         self.assertEqual(

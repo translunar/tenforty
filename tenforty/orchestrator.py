@@ -56,6 +56,7 @@ from tenforty.models import (
 from tenforty.forms import sch_d_540 as form_sch_d_540
 from tenforty.forms import f540 as form_f540
 from tenforty.forms import ftb3532 as form_ftb3532
+from tenforty.filing.names import printed_names
 from tenforty.filing.pdf import PdfFiller
 from tenforty.form_1040_sources import (
     FIRST_YEAR as FORM_1040_SOURCES_FIRST_YEAR)
@@ -2853,12 +2854,17 @@ class ReturnOrchestrator:
             specs.append(self._form_1040_spec(scenario, results))
 
         if _prepare("4868"):
+            f4868_values = form_4868.compute(scenario, upstream=upstream)
+            if year >= year_manifest.BOTH_NAMES_FIRST_YEAR:
+                f4868_values["full_name"] = printed_names(
+                    scenario.config, _fed("f4868.pdf"),
+                    Pdf4868.get_mapping(year)["full_name"], "Form 4868")
             specs.append(_FederalFormSpec(
                 name="4868", template=_fed("f4868.pdf"),
                 output_name=f"f4868_{year}.pdf",
                 form=("federal", "4868"), key=year,
                 fill_spec=fill_spec_for(Pdf4868, year),
-                values=form_4868.compute(scenario, upstream=upstream),
+                values=f4868_values,
             ))
 
         if self._should_emit_sch_b(scenario, results) and _prepare("sch_b"):

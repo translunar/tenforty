@@ -108,6 +108,9 @@ For each form, in this order:
    render, read the markers, and write the mapping from what you SEE. Commit
    the probe PDF as evidence. Never type a field name you didn't probe. Share an earlier year's payload only if it then
    passes step 3.
+   A form with a "name(s)" line takes it from
+   `tenforty/filing/names.py::printed_names`, which names both spouses of a
+   joint return and refuses names that do not fit the box.
 3. **Printed-line test.** `tests/test_mapping_printed_lines.py` compares the
    two. If they disagree, neither is presumed right: re-read the form. Never
    edit a row to agree with the mapping.

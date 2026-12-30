@@ -138,7 +138,7 @@ Every form listed below is Compute-and-Emit for **tax years 2021–2025**; **For
 | Schedule E Part I (rentals) and Part II (K-1s) | yes | yes | any rental property or K-1; Part II holds up to 4 K-1 rows |
 | Schedule SE | yes, native path only; a married-filing-jointly return refuses | yes | self-employment tax nonzero |
 | Form 4562 | yes (Part III lines 17, 19 and 22 only) | yes | some property was placed in service in the return year; in an ongoing year depreciation prints on Schedule E line 18 / Schedule C line 13 with no Form 4562 |
-| Form 4868 | yes | yes | always |
+| Form 4868 | yes; the boxes on lines 8 to 10 (out of the country, Form 1040-NR and, from 2026, a declared disaster) are left blank | yes | always |
 | Form 8582 | yes | yes | passive loss or carryforward, or a net rental loss |
 | Form 8949 | yes | yes | at least one lot off the Box A/D aggregate path |
 | Form 8959 | yes (Parts I–II; Part III RRTA is zero) | yes | workbook says required, or Medicare wages over the threshold |
