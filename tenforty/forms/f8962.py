@@ -2,9 +2,10 @@
 
 Pure compute over a ``Form1095A`` block, a MAGI figure, the tax year, and
 that year's ``F8962Params`` — no spine/orchestrator wiring here (that is
-a separate seam). Callers use only ``f8962_line_26_net_ptc``,
-``f8962_line_29_repayment``, and ``f8962_ui_box_checked``; every other
-key exists for the mapping/oracle layer.
+a separate seam). ``figures`` does the arithmetic; ``compute`` adds the
+eligibility questions, which only a filer's real income may pose. Callers use
+only ``f8962_line_26_net_ptc``, ``f8962_repayment_to_schedule_2``, and
+``f8962_ui_box_checked``; every other key exists for the mapping/oracle layer.
 
 Line disposition (per the printed form; the oracle battery is the
 authority if instructions ever disagree with this module):
@@ -77,6 +78,12 @@ authority if instructions ever disagree with this module):
                 line 5 >= 400% for the standard table without hardcoding
                 that threshold here).
     line 29     repayment = min(line27, line28) when capped, else line27.
+                When ``params.repayment_limited`` is False, lines 28 and 29
+                are blank and all of line 27 is repaid.
+    over the    When ``params.credit_income_ceiling_applies`` and line 5 is
+    ceiling     401, no credit is allowed: line 24 is 0, line 27 is all of
+                line 25, and lines 7-8b, 11 and 12-23 are left out (which of
+                them print is for the mapping to settle).
     lines 27-29 (printed cells: blank unless line25 > line24 -- see
                 ``f8962_line_27_printed`` / ``_28_printed`` / ``_29_printed``)
 
@@ -90,6 +97,7 @@ needed — this is the marked seam.
 
 from dataclasses import astuple
 
+from tenforty.attestations import PremiumCreditFacts, enforce_named_refusal
 from tenforty.models import (
     FilingStatus,
     Form1095A,
@@ -100,6 +108,10 @@ from tenforty.params.f8962 import F8962Params, fpl_for_family_size
 from tenforty.rounding import irs_round
 
 _MONTH_CELLS = ("a", "b", "c", "d", "e", "f")
+# What line 5 holds when income is more than 400% of the poverty line.
+_OVER_400_PERCENT = 401
+_CREDIT_CALCULATION_KEYS = (
+    "f8962_line_7", "f8962_line_8", "f8962_line_11_", "f8962_month_")
 
 
 def ptc_family_refusal(config: TaxReturnConfig) -> str | None:
@@ -146,6 +158,23 @@ def tax_family_size(config: TaxReturnConfig) -> int:
 
 def compute(block: Form1095A, magi: float, year: int, params: F8962Params,
             *, filing_status: FilingStatus, family_size: int) -> dict:
+    """Form 8962 for the filer's own income: ``figures``, then the
+    eligibility questions, each asked only when its answer matters."""
+    result = figures(block, magi, year, params,
+                     filing_status=filing_status, family_size=family_size)
+    facts = PremiumCreditFacts(
+        block=block, year=year,
+        percent_of_poverty_line=result["f8962_line_5"],
+        credit=result["f8962_line_24"])
+    enforce_named_refusal("ptc_below_poverty_line", facts)
+    enforce_named_refusal("ptc_income_based_enrollment", facts)
+    return result
+
+
+def figures(block: Form1095A, magi: float, year: int, params: F8962Params,
+            *, filing_status: FilingStatus, family_size: int) -> dict:
+    """The arithmetic alone. Safe to call at a trial income: it never asks
+    the filer anything."""
     assert params.year == year, f"params.year {params.year} != requested year {year}"
     view = params.for_status(filing_status)
     if block.received_unemployment_2021 and not params.unemployment_rule:
@@ -199,7 +228,7 @@ def compute(block: Form1095A, magi: float, year: int, params: F8962Params,
         # clamped to the applicable-figure table's domain edges (those
         # edges only govern the line-7 lookup below, via
         # _applicable_figure's floor-keying).
-        line_5 = 401 if over_400 else line5_raw
+        line_5 = _OVER_400_PERCENT if over_400 else line5_raw
 
     line_7 = _applicable_figure(params.applicable_figures, line_5)
 
@@ -282,13 +311,23 @@ def compute(block: Form1095A, magi: float, year: int, params: F8962Params,
         line_24 = sum(c[4] for c in month_rows.values())  # sum of 12(e)-23(e)
         line_25 = sum(c[5] for c in month_rows.values())  # sum of 12(f)-23(f)
 
+    if params.credit_income_ceiling_applies and line_5 == _OVER_400_PERCENT:
+        line_24 = 0
+        result = {k: v for k, v in result.items()
+                  if not k.startswith(_CREDIT_CALCULATION_KEYS)}
+
     result["f8962_line_24"] = line_24
     result["f8962_line_25"] = line_25
 
     line_26 = max(0, line_24 - line_25)
     line_27 = max(0, line_25 - line_24)
-    line_28 = _repayment_cap(view.repayment_caps, line_5)
-    line_29 = min(line_27, line_28) if line_28 is not None else line_27
+    if params.repayment_limited:
+        line_28 = _repayment_cap(view.repayment_caps, line_5)
+        line_29 = min(line_27, line_28) if line_28 is not None else line_27
+        repayment = line_29
+    else:
+        line_28 = line_29 = None
+        repayment = line_27
 
     result["f8962_line_26_net_ptc"] = line_26
     # Line 26 as PRINTED (i8962, lines 26 and 27): the difference when line 24
@@ -299,12 +338,14 @@ def compute(block: Form1095A, magi: float, year: int, params: F8962Params,
     result["f8962_line_27"] = line_27
     result["f8962_line_28"] = line_28
     result["f8962_line_29_repayment"] = line_29
+    # Schedule 2 line 1a, in every year. The spine reads this, never line 29.
+    result["f8962_repayment_to_schedule_2"] = repayment
     # Part III (lines 27-29) as PRINTED. The form reaches it only from line
     # 26's "If line 25 is greater than line 24, leave this line blank and
     # continue to line 27"; with line 24 equal ("enter -0-. Stop here.") or
     # greater (line 26 is the credit) the three lines stay blank. The numeric
-    # keys above are unchanged in every case: the spine reads line 29 for
-    # Schedule 2, and line 28 is the limitation whether or not it binds.
+    # keys above are unchanged in every case: line 28 is the limitation
+    # whether or not it binds.
     part_iii_applies = line_25 > line_24
     result["f8962_line_27_printed"] = line_27 if part_iii_applies else None
     result["f8962_line_28_printed"] = line_28 if part_iii_applies else None

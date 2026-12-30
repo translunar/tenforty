@@ -1,0 +1,89 @@
+first_name: {kind: caption, words: "Your first name and middle initial", side: "above"}
+last_name: {kind: caption, words: "Last name", side: "above"}
+ssn: {kind: caption, words: "Your social security number", side: "above"}
+spouse_first_name: {kind: caption, words: "If a joint return, spouse’s first name and", side: "above"}
+spouse_last_name: {kind: caption, words: "Last name", side: "above"}
+spouse_ssn: {kind: caption, words: "Spouse’s social security number", side: "above"}
+address: {kind: caption, words: "Home address (number and street). If you have", side: "above"}
+apt_no: {kind: caption, words: "Apt. no.", side: "above"}
+city: {kind: caption, words: "City, town, or post office. If you have a", side: "above"}
+state: {kind: caption, words: "State", side: "above"}
+zip_code: {kind: caption, words: "ZIP code", side: "above"}
+filing_status_single: {kind: box, words: "Single", side: "right"}
+filing_status_mfj: {kind: box, words: "Married filing jointly (even if only one had", side: "right"}
+filing_status_mfs: {kind: box, words: "Married filing separately (MFS). Enter spouse’s SSN above", side: "right"}
+filing_status_hoh: {kind: box, words: "Head of household (HOH)", side: "right"}
+filing_status_qss: {kind: box, words: "Qualifying surviving spouse (QSS)", side: "right"}
+hoh_qualifying_child_name: {kind: caption, words: "if the qualifying person is a child but not your dependent:", side: "left"}
+hoh_lived_apart_from_spouse: {kind: box, words: "Check if your filing status is MFS or", side: "right"}
+digital_assets_yes: {kind: box, words: "Yes", side: "right", row: "dispose of a digital asset (or a financial interest in"}
+digital_assets_no: {kind: box, words: "No", side: "right", row: "dispose of a digital asset (or a financial interest in"}
+wages: {kind: line, line: "1a", words: "Total amount from Form(s) W-2, box 1 (see"}
+other_earned_income_type: {kind: caption, words: "Enter type and amount:", side: "left"}
+combat_pay_election: {kind: line, line: "1i", words: "Nontaxable combat pay election (see instructions)"}
+total_w2_income: {kind: line, line: "1z", words: "Add lines 1a through 1h"}
+tax_exempt_interest: {kind: line, line: "2a", words: "Tax-exempt interest"}
+taxable_interest: {kind: line, line: "2b", words: "Taxable interest"}
+qualified_dividends: {kind: line, line: "3a", words: "Qualified dividends"}
+ordinary_dividends: {kind: line, line: "3b", words: "Ordinary dividends"}
+ira_distributions: {kind: line, line: "4a", words: "IRA distributions"}
+ira_taxable: {kind: line, line: "4b", words: "Taxable amount"}
+pensions: {kind: line, line: "5a", words: "Pensions and annuities"}
+pensions_taxable: {kind: line, line: "5b", words: "Taxable amount"}
+pensions_other_explanation: {kind: caption, words: "PSO 3", side: "left"}
+social_security: {kind: line, line: "6a", words: "Social security benefits"}
+social_security_taxable: {kind: line, line: "6b", words: "Taxable amount"}
+capital_gain_loss: {kind: line, line: "7a", words: "Capital gain or (loss). Attach Schedule D if"}
+sch_d_not_required: {kind: box, words: "Schedule D not required", side: "right"}
+child_capital_gain: {kind: caption, words: "Includes child’s capital gain or (loss)", side: "left"}
+sch_1_line_10: {kind: line, line: "8", words: "Additional income from Schedule 1, line 10"}
+total_income: {kind: line, line: "9", words: "Add lines 1z, 2b, 3b, 4b, 5b, 6b,"}
+adjustments: {kind: line, line: "10", words: "Adjustments to income from Schedule 1, line 26"}
+agi: {kind: line, line: "11a", words: "Subtract line 10 from line 9. This is"}
+agi_page2: {kind: line, line: "11b", words: "Amount from line 11a (adjusted gross income)"}
+age_taxpayer_born_before: {kind: box, words: "Were born before January 2, 1962", side: "right"}
+age_spouse_born_before: {kind: box, words: "Was born before January 2, 1962", side: "right"}
+applied_deduction: {kind: line, line: "12e", words: "Standard deduction or itemized deductions (from Schedule A)"}
+qbi_deduction: {kind: line, line: "13b", words: "Qualified business income deduction from Form 8995 or"}
+additional_deductions: {kind: line, line: "13a", words: "Additional deductions from Schedule 1-A, line 44"}
+deductions_plus_qbi: {kind: line, line: "14", words: "Add lines 12e, 12f, 13a, and 13b"}
+taxable_income: {kind: line, line: "15", words: "Subtract line 14 from line 11b. If zero or"}
+total_tax: {kind: line, line: "16", words: "Tax (see instructions). Check if any from Form(s):"}
+schedule2_tax: {kind: line, line: "17", words: "Amount from Schedule 2, line 3"}
+tax_plus_schedule2: {kind: line, line: "18", words: "Add lines 16 and 17"}
+child_tax_credit: {kind: line, line: "19", words: "Child tax credit or credit for other dependents from"}
+schedule3_credits: {kind: line, line: "20", words: "Amount from Schedule 3, line 8"}
+total_credits: {kind: line, line: "21", words: "Add lines 19 and 20"}
+tax_after_credits: {kind: line, line: "22", words: "Subtract line 21 from line 18. If zero or"}
+other_taxes: {kind: line, line: "23", words: "Additional taxes, including self-employment tax, from Schedule 2,"}
+tax_liability_line24: {kind: line, line: "24a", words: "Add lines 22 and 23. This is your"}
+federal_withheld_w2: {kind: line, line: "25a", words: "Form(s) W-2"}
+federal_withheld_1099: {kind: line, line: "25b", words: "Form(s) 1099"}
+federal_withheld_other: {kind: line, line: "25c", words: "Other forms (see instructions)"}
+federal_withheld: {kind: line, line: "25d", words: "Add lines 25a through 25c"}
+estimated_tax_payments: {kind: line, line: "26", words: "2026 estimated tax payments and amount applied from 2025"}
+eic: {kind: line, line: "27a", words: "Earned income credit (EIC)"}
+additional_child_tax_credit: {kind: line, line: "28", words: "Additional child tax credit (ACTC) from Schedule 8812"}
+american_opportunity_credit: {kind: line, line: "29", words: "Refundable American opportunity credit from Form 8863, line"}
+adoption_credit_8839: {kind: line, line: "30", words: "Refundable adoption credit from Form 8839, line 13"}
+schedule3_payments: {kind: line, line: "31", words: "Amount from Schedule 3, line 15"}
+total_other_payments: {kind: line, line: "32a", words: "Add lines 27a, 28, 29, 30, and 31"}
+total_payments: {kind: line, line: "33", words: "Add lines 25d, 26, and 32c. These are"}
+overpaid: {kind: line, line: "34", words: "If line 33 is more than line 24c, subtract"}
+refund: {kind: line, line: "35a", words: "Amount of line 34 you want refunded to you."}
+refund_routing_number: {kind: line, line: "35b", words: "Routing number", number_beside_box: "no"}
+refund_account_type_checking: {kind: box, words: "Checking", side: "right"}
+refund_account_type_savings: {kind: box, words: "Savings", side: "right"}
+refund_account_number: {kind: line, line: "35d", words: "Account number", number_beside_box: "no"}
+applied_to_next_year: {kind: line, line: "36", words: "Amount of line 34 you want applied to your"}
+amount_owed: {kind: line, line: "37", words: "Subtract line 33 from line 24c. This is the"}
+estimated_tax_penalty: {kind: line, line: "38", words: "Estimated tax penalty (see instructions)"}
+third_party_designee_no: {kind: box, words: "No", side: "right", row: "Do you want to allow another person to discuss"}
+us_work_authorized_yes: {kind: box, words: "Yes", side: "right", row: "instructions) You:"}
+us_work_authorized_no: {kind: box, words: "No", side: "right", row: "instructions) You: Yes"}
+spouse_us_work_authorized_yes: {kind: box, words: "Yes", side: "right", row: "instructions) You: Yes No Spouse:"}
+spouse_us_work_authorized_no: {kind: box, words: "No", side: "right", row: "instructions) You: Yes No Spouse: Yes"}
+charitable_nonitemizer: {kind: line, line: "12f", words: "Charitable contribution deduction for non-itemizers (see instructions)"}
+eic_declined: {kind: box, words: "not want to claim the EIC, check here", side: "left"}
+total_tax_with_form_1062: {kind: line, line: "24c", words: "Add lines 24a and 24b"}
+other_payments_after_schedule_3a: {kind: line, line: "32c", words: "Subtract line 32b from line 32a"}

@@ -45,6 +45,20 @@ SOURCES: tuple[str, ...] = (
     "https://www.irs.gov/pub/irs-prior/i1040gi--2021.pdf: 'Line 12b' "
     "(page 32) — charitable deduction for cash contributions if you don't "
     "itemize: 'Don't enter more than $300 ($600 if married filing jointly).'",
+    '26 U.S.C. 164(b)(6) '
+    'https://www.law.cornell.edu/uscode/text/26/164',
+    '26 U.S.C. 199A(i) '
+    'https://www.law.cornell.edu/uscode/text/26/199A',
+    '26 U.S.C. 170(b)(1)(I) as added by P.L. 119-21 sec. 70425(a), with '
+    'effective-date note sec. 70425(c); '
+    'https://www.law.cornell.edu/uscode/text/26/170',
+    '26 U.S.C. 170(b)(1)(G)(i)(I), taxable years beginning after December '
+    '31, 2017; https://www.law.cornell.edu/uscode/text/26/170',
+    'P.L. 119-21 sec. 70424(b) (effective-date note under 26 U.S.C. 170); '
+    'https://www.law.cornell.edu/uscode/text/26/170',
+    '26 U.S.C. 68(f) before its 2025 amendment, quoted in the Amendments '
+    'note, and P.L. 119-21 sec. 70111(c); '
+    'https://www.law.cornell.edu/uscode/text/26/68',
 )
 
 ATTESTED: dict[str, object] = {
@@ -61,6 +75,10 @@ ATTESTED: dict[str, object] = {
     # itemize may deduct cash charitable contributions, "Don't enter more than
     # $300 ($600 if married filing jointly)." SINGLE-filer cap = $300.
     "nonitemizer_charitable_cap": 300,
+    "charitable_agi_floor_pct": 0.0,
+    "charitable_cash_agi_limit_pct": 0.6,
+    "nonitemizer_gift_cap": None,
+    "itemized_limitation_threshold": None,
     # MFJ (§3.01 Table 1) and HoH (§3.01 Table 2) added 2026-10-15 by dual
     # transcription (A: worktree params fill; B: isolated scratch, pasted here
     # by team-lead; mechanical adjudication: full agreement, brackets 7/7 both
@@ -146,6 +164,8 @@ ATTESTED: dict[str, object] = {
         "head_of_household": 164900,   # all other returns: $164,900
         "qualifying_widow": 164900,    # QSS takes "all other returns" row: $164,900
     },
+    "qbi_minimum_deduction": None,
+    "qbi_minimum_active_income": None,
     "salt_cap_starting": {
         # Flat pre-OBBBA cap, IRC § 164(b)(6); 2021 Instr. Sch A, Line 5:
         # "generally limited to $10,000 ($5,000 if married filing separately)."
@@ -173,6 +193,7 @@ ATTESTED: dict[str, object] = {
     # 2021 Instr. Sch A, Line 1: medical/dental in excess of 7.5% of AGI
     # (IRC § 213(a)).
     "medical_agi_floor_pct": 0.075,
+    "prior_year_salt_cap_floor": None,
     "prior_year_salt_cap": {
         # A 2021 return's state-refund tax-benefit-rule looks back to 2020,
         # which was also under the flat TCJA § 164(b)(6) cap ($10,000;
@@ -221,6 +242,31 @@ ATTESTED: dict[str, object] = {
 }
 
 NOT_APPLICABLE: dict[str, str] = {
+    "nonitemizer_gift_cap": (
+        'Sec. 70424(b) applies the amendment only to taxable years '
+        'beginning after December 31, 2025, so it does not apply to 2021.'
+    ),
+    "itemized_limitation_threshold": (
+        'Prior sec. 68(f) says the section does not apply to taxable years '
+        'beginning after December 31, 2017 and before January 1, 2026, and '
+        'the 2025 amendment applies only to years beginning after December '
+        '31, 2025, so 2021 has no reduction.'
+    ),
+    "prior_year_salt_cap_floor": (
+        'The limit for 2020 was a flat $10,000 ($5,000 MFS) with no '
+        'income dependence; the income phasedown applies only to '
+        'years beginning after 12/31/2024.'
+    ),
+    "qbi_minimum_deduction": (
+        'Section 199A(i) minimum deduction applies only to taxable '
+        'years beginning after 12/31/2025 (Pub. L. 119-21 sec. '
+        '70105(c)); none for this year.'
+    ),
+    "qbi_minimum_active_income": (
+        'Section 199A(i) minimum active income requirement applies '
+        'only to taxable years beginning after 12/31/2025; none for '
+        'this year.'
+    ),
     "salt_phaseout_threshold": (
         "2021 SALT is the flat pre-OBBBA IRC § 164(b)(6) cap ($10,000; "
         "$5,000 MFS) with NO MAGI-based phaseout. The income-based phaseout "
@@ -229,8 +275,7 @@ NOT_APPLICABLE: dict[str, str] = {
     ),
 }
 
-PENDING_TRANSCRIPTION: dict[str, str] = {
-}
+PENDING_TRANSCRIPTION: dict[str, str] = {}
 
 
 # Childless earned income credit fields (zero qualifying children): not yet

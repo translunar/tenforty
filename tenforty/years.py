@@ -50,9 +50,23 @@ NATIVE_SPINE_STATUSES: dict[int, tuple[str, ...]] = {
 FORM_1040_LIVED_APART_BOX_FIRST_YEAR: int = 2025
 
 
+# First tax year tenforty asks each Form 8962 eligibility question. Kept here
+# because they decide what is asked, not an amount. The first follows P.L.
+# 119-21 section 71304. The poverty-line rule is older than 2026; only asking
+# about it is new, and issue 51 lowers this year for the earlier returns.
+PTC_ENROLLMENT_QUESTION_FIRST_YEAR: int = 2026
+PTC_POVERTY_LINE_QUESTION_FIRST_YEAR: int = 2026
+
+
 def form_1040_prints_lived_apart_box(year: int) -> bool:
     """True iff that year's Form 1040 prints the MFS/HOH lived-apart box."""
     return year >= FORM_1040_LIVED_APART_BOX_FIRST_YEAR
+
+
+# First tax year whose state refund can come from a year when income reduced the
+# SALT cap (2025, P.L. 119-21), and so the first asked whether it did. A gate
+# keeps it in step with the params' `prior_year_salt_cap_floor`.
+PRIOR_YEAR_SALT_CAP_QUESTION_FIRST_YEAR: int = 2026
 
 
 def native_spine_supports(year: int, status_value: str) -> bool:
@@ -83,6 +97,27 @@ def native_eic_supports(year: int, status_value: str) -> bool:
     """True iff ``status_value`` is declared for ``year`` in
     NATIVE_EIC_STATUSES."""
     return status_value in NATIVE_EIC_STATUSES.get(year, ())
+
+
+# Tax years in which a filer may state `declines_eic`, which checks the Form
+# 1040 box for not claiming the credit (line 27c) and lifts that year's
+# refusal of returns that may qualify for it.
+EIC_DECLINABLE_YEARS: tuple[int, ...] = (2026,)
+
+
+# First tax year whose Form 1040 asks whether the filer and spouse are U.S.
+# citizens, U.S. nationals, or authorized to work in the U.S.
+WORK_AUTHORIZATION_QUESTION_FIRST_YEAR: int = 2026
+
+
+# First tax year that refuses "no section 1231 gain" beside a K-1 showing one.
+# Earlier years still accept it and leave the gain out of the tax.
+SECTION_1231_CONFLICT_FIRST_YEAR: int = 2026
+
+
+# First tax year whose Form 1040 has a line for Form 1062 (line 24b), and so
+# the first asked whether a gain could be a farmland sale paid in installments.
+FORM_1062_FIRST_YEAR: int = 2026
 
 
 # Full California pipeline: 540 compute + PDF emit + divergence catalog.
@@ -160,6 +195,38 @@ def form_supported_in_year(form: str, year: int) -> bool:
 SCHEDULE_C_FAMILY_YEARS: tuple[int, ...] = tuple(
     y for y in FEDERAL_YEARS if y >= SCHEDULE_C_FAMILY_FLOOR_YEAR
 )
+
+# Forms of a year that cannot print yet, and why. A return needing one refuses
+# and names it (`federal_forms_not_ready`). A form leaves this list when its
+# template and mapping land; tests/test_forms_waiting.py keeps it true.
+IRS_FORM_NOT_FINAL = "the IRS has not published the final form"
+NOT_MAPPED = "the form is final, but tenforty cannot fill it yet"
+FEDERAL_FORMS_WAITING: dict[int, dict[str, str]] = {
+    2026: {
+        "4868": NOT_MAPPED,
+        "sch_1": NOT_MAPPED,
+        "sch_2": NOT_MAPPED,
+        "sch_a": IRS_FORM_NOT_FINAL,
+        "sch_b": NOT_MAPPED,
+        "sch_c": NOT_MAPPED,
+        "sch_d": NOT_MAPPED,
+        "sch_e": NOT_MAPPED,
+        "sch_se": NOT_MAPPED,
+        "4562": IRS_FORM_NOT_FINAL,
+        "8959": NOT_MAPPED,
+        "f8582": NOT_MAPPED,
+        "f8949": IRS_FORM_NOT_FINAL,
+        "f8962": NOT_MAPPED,
+        "f8995": IRS_FORM_NOT_FINAL,
+    },
+}
+
+
+def schedule_c_family_prints_or_waits(year: int) -> bool:
+    """True when that year's Schedule C family either prints or is refused by
+    name through FEDERAL_FORMS_WAITING. False means the policy floor."""
+    return year in SCHEDULE_C_FAMILY_YEARS or year in FEDERAL_FORMS_WAITING
+
 
 CALIFORNIA_FORMS: tuple[str, ...] = ("f540", "sch_ca", "sch_d_540", "ftb3532")
 

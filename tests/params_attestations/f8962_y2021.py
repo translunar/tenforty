@@ -20,6 +20,15 @@ SOURCES: tuple[str, ...] = (
     "unemployment compensation special rule.",
     "https://www.irs.gov/pub/irs-prior/i8962--2021.pdf, Worksheet 2 "
     "(line 5 400%-FPL boundary determination).",
+    '26 U.S.C. 36B(c)(1)(A),(E) '
+    'https://www.law.cornell.edu/uscode/text/26/36B; Instructions for '
+    "Form 8962 (2021), Line 5 (PDF p.8, 'Enter 401 here and on line 5' "
+    'when income is 400% or more of poverty line) '
+    'https://www.irs.gov/pub/irs-prior/i8962--2021.pdf',
+    '26 U.S.C. 36B(f)(2)(B) '
+    'https://www.law.cornell.edu/uscode/text/26/36B; Instructions for '
+    'Form 8962 (2021), Table 5 Repayment Limitation for line 28 (PDF '
+    'p.16) https://www.irs.gov/pub/irs-prior/i8962--2021.pdf',
 )
 
 ATTESTED: dict[str, object] = {
@@ -42,6 +51,8 @@ ATTESTED: dict[str, object] = {
     # Worksheet 2, step 3: "Is the result 400 or more? • Yes. Enter 401
     # here and on line 5 of Form 8962." — inclusive of exactly 400%.
     "line5_400_boundary_inclusive": True,
+    "credit_income_ceiling_applies": False,
+    "repayment_limited": True,
     # Line 28 repayment limitation table, single filing status:
     # <200% FPL -> $325; <300% -> $800; <400% -> $1,350; >=400% -> no limit.
     "repayment_caps": {

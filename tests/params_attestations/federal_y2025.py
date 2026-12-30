@@ -132,6 +132,20 @@ SOURCES: tuple[str, ...] = (
     "(irs.gov/pub/irs-pdf/p596.pdf): Rules 1, 6, 11, 15, EIC Eligibility "
     "Checklist (p. 24), EIC Table (pp. 29-40) — cross-check of the eic_* "
     "zero-children fields.",
+    '26 U.S.C. 164(b)(6) '
+    'https://www.law.cornell.edu/uscode/text/26/164',
+    '26 U.S.C. 199A(i) '
+    'https://www.law.cornell.edu/uscode/text/26/199A',
+    '26 U.S.C. 170(b)(1)(I) as added by P.L. 119-21 sec. 70425(a), with '
+    'effective-date note sec. 70425(c); '
+    'https://www.law.cornell.edu/uscode/text/26/170',
+    '26 U.S.C. 170(b)(1)(G)(i)(I), taxable years beginning after December '
+    '31, 2017; https://www.law.cornell.edu/uscode/text/26/170',
+    'P.L. 119-21 sec. 70424(b) (effective-date note under 26 U.S.C. 170); '
+    'https://www.law.cornell.edu/uscode/text/26/170',
+    '26 U.S.C. 68(f) before its 2025 amendment, quoted in the Amendments '
+    'note, and P.L. 119-21 sec. 70111(c); '
+    'https://www.law.cornell.edu/uscode/text/26/68',
 )
 
 # The only deliberately not-applicable field for 2025 is
@@ -140,6 +154,31 @@ SOURCES: tuple[str, ...] = (
 # no such cap exists for 2025. OBBBA gives 2025 a real SALT phaseout
 # (threshold, rate, floor all attested); ss_wage_base is human-verified.
 NOT_APPLICABLE: dict[str, str] = {
+    "nonitemizer_gift_cap": (
+        'Sec. 70424(b) applies the amendment only to taxable years '
+        'beginning after December 31, 2025, so it does not apply to 2025.'
+    ),
+    "itemized_limitation_threshold": (
+        'Prior sec. 68(f) says the section does not apply to taxable years '
+        'beginning after December 31, 2017 and before January 1, 2026, and '
+        'the 2025 amendment applies only to years beginning after December '
+        '31, 2025, so 2025 has no reduction.'
+    ),
+    "prior_year_salt_cap_floor": (
+        'The limit for 2024 was a flat $10,000 ($5,000 MFS) with no '
+        'income dependence; the income phasedown applies only to '
+        'years beginning after 12/31/2024.'
+    ),
+    "qbi_minimum_deduction": (
+        'Section 199A(i) minimum deduction applies only to taxable '
+        'years beginning after 12/31/2025 (Pub. L. 119-21 sec. '
+        '70105(c)); none for this year.'
+    ),
+    "qbi_minimum_active_income": (
+        'Section 199A(i) minimum active income requirement applies '
+        'only to taxable years beginning after 12/31/2025; none for '
+        'this year.'
+    ),
     "nonitemizer_charitable_cap": (
         "No non-itemizer charitable cash deduction exists for TY2025. The "
         "temporary CARES/TCDTRA provision (Form 1040 line 12b, up to $300 "
@@ -169,6 +208,10 @@ ATTESTED: dict[str, object] = {
     # TY2025 (see NOT_APPLICABLE). The 2020-2021 line-12b provision expired and
     # OBBBA's replacement (IRC §170(p)) does not begin until TY2026.
     "nonitemizer_charitable_cap": None,
+    "charitable_agi_floor_pct": 0.0,
+    "charitable_cash_agi_limit_pct": 0.6,
+    "nonitemizer_gift_cap": None,
+    "itemized_limitation_threshold": None,
 
     # Rev. Proc. 2024-40 TY2025 Tax Rate Tables (via IR-2024-273).
     # Status-keyed. Single column: original SINGLE-filer 2025 transcription.
@@ -273,6 +316,8 @@ ATTESTED: dict[str, object] = {
         "head_of_household": 197300,
         "qualifying_widow": 197300,  # QSS = "all other returns" per Form 8995
     },
+    "qbi_minimum_deduction": None,
+    "qbi_minimum_active_income": None,
 
     # OBBBA TY2025 SALT cap: $40,000 ($20,000 MFS). Source: 2025 Sch A instr.
     "salt_cap_starting": {
@@ -304,6 +349,7 @@ ATTESTED: dict[str, object] = {
 
     # prior_year_salt_cap: a 2025 return looks back to the 2024 SALT cap.
     # TY2024 cap = $10,000 ($5,000 MFS). Source: 2024 Instructions for Sch A.
+    "prior_year_salt_cap_floor": None,
     "prior_year_salt_cap": {
         "single": 10000,
         "married_filing_jointly": 10000,
@@ -432,5 +478,4 @@ ATTESTED: dict[str, object] = {
     "aged_born_before": datetime.date(1961, 1, 2),
 }
 
-PENDING_TRANSCRIPTION: dict[str, str] = {
-}
+PENDING_TRANSCRIPTION: dict[str, str] = {}

@@ -197,6 +197,11 @@ class F8962FamilySizeTests(unittest.TestCase):
                     # snapshot: asserted here, and excluded by its exact name
                     # only, so any other new key still fails.
                     self.assertIs(actual.pop("f8962_line_4c_other48"), True)
+                    # The same for the Schedule 2 amount: line 29 in every
+                    # year that limits repayment.
+                    self.assertEqual(
+                        actual.pop("f8962_repayment_to_schedule_2"),
+                        actual["f8962_line_29_repayment"])
                     self.assertEqual(actual, expected[key])
         # Every snapshotted scenario still exists (none silently dropped).
         self.assertEqual(seen, set(expected))

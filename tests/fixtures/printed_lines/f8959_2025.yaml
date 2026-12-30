@@ -1,0 +1,128 @@
+taxpayer_name:
+  kind: caption
+  words: "Name(s) shown on return"
+  side: "above"
+taxpayer_ssn:
+  kind: caption
+  words: "Your social security number"
+  side: "above"
+f8959_line_1:
+  kind: line
+  line: "1"
+  words: "Medicare wages and tips from Form W-2, box"
+  part: "Additional Medicare Tax on Medicare Wages"
+f8959_line_2:
+  kind: line
+  line: "2"
+  words: "Unreported tips from Form 4137, line 6"
+  part: "Additional Medicare Tax on Medicare Wages"
+f8959_line_3:
+  kind: line
+  line: "3"
+  words: "Wages from Form 8919, line 6"
+  part: "Additional Medicare Tax on Medicare Wages"
+f8959_line_4:
+  kind: line
+  line: "4"
+  words: "Add lines 1 through 3"
+  part: "Additional Medicare Tax on Medicare Wages"
+f8959_line_5:
+  kind: line
+  line: "5"
+  words: "Enter the following amount for your filing status:"
+  part: "Additional Medicare Tax on Medicare Wages"
+f8959_line_6:
+  kind: line
+  line: "6"
+  words: "Subtract line 5 from line 4. If zero"
+  part: "Additional Medicare Tax on Medicare Wages"
+f8959_line_7:
+  kind: line
+  line: "7"
+  words: "Additional Medicare Tax on Medicare wages. Multiply line"
+  part: "Additional Medicare Tax on Medicare Wages"
+f8959_line_8:
+  kind: line
+  line: "8"
+  words: "Self-employment income from Schedule SE (Form 1040), Part"
+  part: "Additional Medicare Tax on Self-Employment Income"
+f8959_line_9:
+  kind: line
+  line: "9"
+  words: "Enter the following amount for your filing status:"
+  part: "Additional Medicare Tax on Self-Employment Income"
+f8959_line_10:
+  kind: line
+  line: "10"
+  words: "Enter the amount from line 4"
+  part: "Additional Medicare Tax on Self-Employment Income"
+f8959_line_11:
+  kind: line
+  line: "11"
+  words: "Subtract line 10 from line 9. If zero"
+  part: "Additional Medicare Tax on Self-Employment Income"
+f8959_line_12:
+  kind: line
+  line: "12"
+  words: "Subtract line 11 from line 8. If zero"
+  part: "Additional Medicare Tax on Self-Employment Income"
+f8959_line_13:
+  kind: line
+  line: "13"
+  words: "Additional Medicare Tax on self-employment income. Multiply line"
+  part: "Additional Medicare Tax on Self-Employment Income"
+f8959_line_14:
+  kind: line
+  line: "14"
+  words: "Railroad retirement (RRTA) compensation and tips from Form(s)"
+  part: "Additional Medicare Tax on Railroad Retirement Tax Act (RRTA) Compensation"
+f8959_line_15:
+  kind: line
+  line: "15"
+  words: "Enter the following amount for your filing status:"
+  part: "Additional Medicare Tax on Railroad Retirement Tax Act (RRTA) Compensation"
+f8959_line_16:
+  kind: line
+  line: "16"
+  words: "Subtract line 15 from line 14. If zero"
+  part: "Additional Medicare Tax on Railroad Retirement Tax Act (RRTA) Compensation"
+f8959_line_17:
+  kind: line
+  line: "17"
+  words: "Additional Medicare Tax on railroad retirement (RRTA) compensation. Multiply"
+  part: "Additional Medicare Tax on Railroad Retirement Tax Act (RRTA) Compensation"
+f8959_line_18:
+  kind: line
+  line: "18"
+  words: "Add lines 7, 13, and 17. Also include"
+  part: "Total Additional Medicare Tax"
+f8959_line_19:
+  kind: line
+  line: "19"
+  words: "Medicare tax withheld from Form W-2, box 6."
+  part: "Withholding Reconciliation"
+f8959_line_20:
+  kind: line
+  line: "20"
+  words: "Enter the amount from line 1"
+  part: "Withholding Reconciliation"
+f8959_line_21:
+  kind: line
+  line: "21"
+  words: "Multiply line 20 by 1.45% (0.0145). This is"
+  part: "Withholding Reconciliation"
+f8959_line_22:
+  kind: line
+  line: "22"
+  words: "Subtract line 21 from line 19. If zero"
+  part: "Withholding Reconciliation"
+f8959_line_23:
+  kind: line
+  line: "23"
+  words: "Additional Medicare Tax withholding on railroad retirement (RRTA)"
+  part: "Withholding Reconciliation"
+f8959_line_24:
+  kind: line
+  line: "24"
+  words: "Total Additional Medicare Tax withholding. Add lines 22 and"
+  part: "Withholding Reconciliation"

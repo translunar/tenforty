@@ -91,6 +91,21 @@ def _field_name(widget) -> str:
     return ".".join(reversed(names))
 
 
+def all_widgets(pdf_path):
+    """Yield (page_index, field_name, rect, on_states) for every widget.
+    ``on_states`` holds a button's appearance states other than Off."""
+    for pi, page in enumerate(PdfReader(str(pdf_path)).pages):
+        for annot in page.get("/Annots", []) or []:
+            w = annot.get_object()
+            if w.get("/Subtype") != "/Widget":
+                continue
+            normal = w["/AP"].get("/N", {}) if "/AP" in w else {}
+            # A text field's /N is a stream, whose keys are not states.
+            states = (() if hasattr(normal, "get_data")
+                      else tuple(k for k in normal if k != "/Off"))
+            yield pi, _field_name(w), [float(v) for v in w["/Rect"]], states
+
+
 def checked_widgets(pdf_path):
     """Yield (page_index, field_name, rect, state) for every button widget
     whose appearance state (/AS) is anything but Off."""

@@ -514,6 +514,7 @@ def _compute_schedule_k1_allocations(
                 name=sh.name,
                 ssn_or_ein=sh.ssn_or_ein,
                 address=sh.address,
+                material_participation=sh.material_participation,
             ),
             ownership_percentage=sh.ownership_percentage,
             box_1_ordinary_business_income=sch_k_line_1 * share,

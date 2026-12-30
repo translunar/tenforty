@@ -9,7 +9,7 @@ class EstimatedPaymentsChannelTests(unittest.TestCase):
     def test_passthrough_adds_to_total_payments(self):
         scenario_zero = make_simple_scenario()  # estimated_tax_payments defaults to 0.0
         params = load(2025)
-        schedule_results = {"sch_a": {"sch_a_line_17_total": 0}}
+        schedule_results = {"sch_a": {"schedule_a_total": 0}}
         out_zero = compute_spine(scenario_zero, params, schedule_results)
 
         scenario_paid = make_simple_scenario()
@@ -24,7 +24,7 @@ class EstimatedPaymentsChannelTests(unittest.TestCase):
 
     def test_zero_field_is_byte_identical(self):
         params = load(2025)
-        schedule_results = {"sch_a": {"sch_a_line_17_total": 0}}
+        schedule_results = {"sch_a": {"schedule_a_total": 0}}
 
         scenario_default = make_simple_scenario()  # estimated_tax_payments defaults to 0.0
         out_default = compute_spine(scenario_default, params, schedule_results)
@@ -40,7 +40,7 @@ class EstimatedPaymentsChannelTests(unittest.TestCase):
     def test_overpaid_reflects_estimated_payments(self):
         scenario_zero = make_simple_scenario()  # estimated_tax_payments defaults to 0.0
         params = load(2025)
-        schedule_results = {"sch_a": {"sch_a_line_17_total": 0}}
+        schedule_results = {"sch_a": {"schedule_a_total": 0}}
         out_zero = compute_spine(scenario_zero, params, schedule_results)
 
         scenario_paid = make_simple_scenario()

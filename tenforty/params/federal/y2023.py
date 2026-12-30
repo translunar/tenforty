@@ -96,6 +96,9 @@ PARAMS = FederalParams(
     qbi_threshold={
         _S: 182_100, _MFS: 182_100, _HOH: 182_100, _MFJ: 364_200, _QW: 182_100,
     },
+    # 26 U.S.C. 199A(i) applies to tax years beginning after 2025.
+    qbi_minimum_deduction=None,
+    qbi_minimum_active_income=None,
     # 2023 SALT cap: flat pre-OBBBA $10k / $5k MFS, no income phaseout.
     # IRC §164(b)(6). salt_phaseout_threshold = None -> flat cap, never
     # raises for high MAGI.
@@ -111,11 +114,26 @@ PARAMS = FederalParams(
     # CARES/CAA above-the-line non-itemizer charitable deduction (Form 1040
     # line 12b) was a 2021-only provision, not extended to 2023.
     nonitemizer_charitable_cap=None,
+    # 26 U.S.C. 170(b)(1)(I), the floor on itemized gifts, begins in 2026
+    # (P.L. 119-21 section 70425(c)).
+    charitable_agi_floor_pct=0.0,
+    # 26 U.S.C. 170(b)(1)(G)(i): 60 percent of the contribution base, for tax
+    # years from 2018 (P.L. 115-97 section 11023).
+    charitable_cash_agi_limit_pct=0.60,
+    # The amended 26 U.S.C. 170(p) begins in 2026 (P.L. 119-21 section
+    # 70424(b)).
+    nonitemizer_gift_cap=None,
+    # Former 26 U.S.C. 68 was suspended for 2018-2025 (section 68(f)); its
+    # replacement begins in 2026 (P.L. 119-21 section 70111).
+    itemized_limitation_threshold=None,
     # Prior-year SALT cap: a 2023 return looks back to 2022 (also flat
     # $10k/$5k pre-OBBBA, IRC §164(b)(6) unchanged since TCJA).
     prior_year_salt_cap={
         _S: 10_000, _MFJ: 10_000, _HOH: 10_000, _QW: 10_000, _MFS: 5_000,
     },
+    # 26 U.S.C. 164(b)(6): the TY2022 cap was flat; income first reduced it
+    # in TY2025.
+    prior_year_salt_cap_floor=None,
     eic_income_ceiling=_EIC_CEILING,
     # IRC §1211(b) net-capital-loss limitation: $3,000 ($1,500 MFS), NOT
     # inflation-indexed — identical across all supported years.
