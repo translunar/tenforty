@@ -59,7 +59,9 @@ PREMIUMS_PART_II_ID = "se-health-insurance-above-line-if-reclassified-as"
 
 CLAIM_OF_RIGHT_ID = "claim-of-right-deduction-or-credit-ca-uses-ca-tax-rate-ss"
 # Schedule CA (540) instructions, all years: a repayment of "$3,000 or less"
-# is a line 21 expense, subject to the 2% floor.
+# is a line 21 expense, subject to the 2% floor. Line 16 takes "more than
+# $3,000". One line 21 paragraph says "less than $3,000", leaving out exactly
+# $3,000; the list of line 21 examples includes it.
 CLAIM_OF_RIGHT_LINE_21_MAX = 3_000
 
 # Schedule CA Part II lines whose adjustment `forms.sch_ca.compute_part_ii`

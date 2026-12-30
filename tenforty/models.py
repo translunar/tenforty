@@ -1528,6 +1528,9 @@ class CA540Return:
     # The California choice is made separately from the federal one, so the
     # answer can differ from what the spouse did on the federal return.
     # None means unstated; asked for when the filer has something to itemize.
+    # Once tenforty can prepare a separate filer's federal return, one with
+    # nothing to itemize needs asking too: if the spouse itemizes, California
+    # does not allow them the standard deduction.
     spouse_itemizes: bool | None = None
     divergences: list[CASchCAAdjustment] = field(default_factory=list)
     # Catalog ids the user has explicitly reviewed (spec §2.2 `reviewed:` list).

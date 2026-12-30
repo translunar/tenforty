@@ -387,6 +387,13 @@ class RefusalTests(unittest.TestCase):
         # Line 21 instructions: a claim of right repayment of "$3,000 or less".
         self.assertIn("line 21", self._message(add(CLAIM_OF_RIGHT, 3_000)))
 
+    def test_one_dollar_over_stays_on_line_16(self):
+        # "more than $3,000": 26,500 + 3,001.
+        results, pdfs = emit_ca(itemizing_scenario(2024), ca540={
+            "divergences": [add(CLAIM_OF_RIGHT, 3_001)]})
+        printed = page(2024, pdfs["sch_ca"])
+        self.assertEqual((printed["16C"], printed["30"]), ("3001", "29501"))
+
     def test_the_combined_line_27_row_points_to_its_replacements(self):
         for year in CA_YEARS:
             message = self._message(add(OLD_LINE_27, 100), year=year)
