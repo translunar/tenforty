@@ -32,6 +32,8 @@ from tests.helpers import (
 
 # refusal name -> "tests.module::Class::test_method" that makes it fire.
 FIRING_PROOFS: dict[str, str] = {
+    "prior_year_salt_cap_answer_wrong_year":
+        "tests.test_state_refund_salt_phase_down::AnswerBeforeTheQuestionTests::test_any_answer_refuses_at_load",
     "prior_year_salt_cap_reduced":
         "tests.test_state_refund_salt_phase_down::RefusalTests::test_unanswered_refuses_from_a_loaded_return",
     "form_1095a_tax_exempt_interest":
@@ -504,6 +506,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "depreciation_audit_unbuildable",
                 "form_1095a_tax_exempt_interest",
                 "invalid_tax_exempt_interest",
+                "prior_year_salt_cap_answer_wrong_year",
                 "prior_year_salt_cap_reduced",
             ])
 
@@ -515,6 +518,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "depreciation_audit_unbuildable",
              "form_1095a_tax_exempt_interest",
              "invalid_tax_exempt_interest",
+             "prior_year_salt_cap_answer_wrong_year",
              "prior_year_salt_cap_reduced"])
 
     def test_names_are_unique(self):

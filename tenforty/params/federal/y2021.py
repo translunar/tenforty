@@ -157,9 +157,6 @@ PARAMS = FederalParams(
     # SALT cap that applied in the prior year (2020) for the state-refund
     # tax-benefit lookback. 2020 was also the pre-OBBBA flat cap
     # ($10,000; $5,000 MFS), IRC §164(b)(6).
-    # 26 U.S.C. 164(b)(6): the TY2020 cap was flat; income first reduced it
-    # in TY2025.
-    prior_year_salt_cap_floor=None,
     prior_year_salt_cap={
         _S: 10_000,
         _MFJ: 10_000,
@@ -167,6 +164,9 @@ PARAMS = FederalParams(
         _HOH: 10_000,
         _QSS: 10_000,
     },
+    # 26 U.S.C. 164(b)(6): the TY2020 cap was flat; income first reduced it
+    # in TY2025.
+    prior_year_salt_cap_floor=None,
     # EITC completed-phaseout amounts (highest AGI ceiling = MFJ column).
     # Pub. 596 (2021) income limits, which reflect the ARPA temporary
     # expansion of the childless (0-child) EITC for 2021 — $27,380 MFJ,

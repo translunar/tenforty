@@ -38,7 +38,9 @@ FIELD = "prior_year_salt_cap_was_reduced"
 def _income_could_reduce_the_cap(floor=FLOOR):
     with mock.patch(f"tenforty.params.federal.y{YEAR}.PARAMS",
                     dataclasses.replace(load(YEAR),
-                                        prior_year_salt_cap_floor=floor)):
+                                        prior_year_salt_cap_floor=floor)), \
+            mock.patch.object(years, "PRIOR_YEAR_SALT_CAP_QUESTION_FIRST_YEAR",
+                              YEAR, create=True):
         yield
 
 
@@ -170,6 +172,35 @@ class NotAskedTests(_TestCase):
         scenario = _scenario(refund=0.0)
         scenario.config.year = 1999
         _enforce_refusal_ledger(scenario)
+
+
+class AnswerBeforeTheQuestionTests(_TestCase):
+    """tenforty never drops an answer: one given for a year that does not
+    ask the question refuses."""
+
+    def test_any_answer_refuses_at_load(self):
+        for year in years.FEDERAL_YEARS:
+            for answer in (True, False):
+                with self.subTest(year=year, answer=answer):
+                    with self.assertRaisesRegex(
+                            ValueError, f"{FIELD}.*tax year {year}.*Remove"):
+                        self._load(year=year, **{FIELD: answer})
+
+    def test_unanswered_loads(self):
+        for year in years.FEDERAL_YEARS:
+            with self.subTest(year=year):
+                self._load(year=year, **{FIELD: None})
+
+    def test_the_first_year_accepts_an_answer(self):
+        with _income_could_reduce_the_cap():
+            self._load(**{FIELD: False})
+
+    def test_the_floor_starts_with_the_question(self):
+        for year in years.FEDERAL_YEARS + years.FEDERAL_COMPUTE_ONLY_YEARS:
+            with self.subTest(year=year):
+                self.assertEqual(
+                    load(year).prior_year_salt_cap_floor is None,
+                    year < years.PRIOR_YEAR_SALT_CAP_QUESTION_FIRST_YEAR)
 
 
 class LoaderTests(_TestCase):

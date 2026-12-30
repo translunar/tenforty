@@ -29,6 +29,7 @@ from decimal import Decimal
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
+from tenforty import years as _years
 from tenforty.models import (
     FORM_3115_ASSET_ACCOUNTS, PERSONAL_PROPERTY_CLASSES,
     REAL_PROPERTY_CLASSES, SUPPORTED_RECOVERY_CLASSES, EntityType,
@@ -2698,6 +2699,16 @@ def _prior_year_salt_cap_may_be_reduced(s: Scenario) -> list:
     return [(cfg.year - 1, cfg.prior_year_salt_cap_was_reduced)]
 
 
+def _prior_year_salt_cap_answered_too_early(s: Scenario) -> list[str]:
+    cfg = s.config
+    first_year = _years.PRIOR_YEAR_SALT_CAP_QUESTION_FIRST_YEAR
+    if cfg.prior_year_salt_cap_was_reduced is None or cfg.year >= first_year:
+        return []
+    return [f"config.prior_year_salt_cap_was_reduced is stated on a tax year "
+            f"{cfg.year} return, but tenforty reads it only from tax year "
+            f"{first_year} on"]
+
+
 def _prior_year_salt_cap_message(offenders: Sequence) -> str:
     (year, answer), = offenders
     why = (f"This return has a state tax refund, and its taxable part depends "
@@ -2716,6 +2727,13 @@ def _prior_year_salt_cap_message(offenders: Sequence) -> str:
 
 
 _STATE_REFUND_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="prior_year_salt_cap_answer_wrong_year",
+        stage="load",
+        offenders=_prior_year_salt_cap_answered_too_early,
+        message=lambda o: f"{'; '.join(o)}. Remove it.",
+        whole_return=True,
+    ),
     ScopedRefusal(
         name="prior_year_salt_cap_reduced",
         stage="compute",
