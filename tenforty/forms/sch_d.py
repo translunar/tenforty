@@ -270,6 +270,26 @@ def compute(
     }
 
 
+def routing_answers(values: dict, qualified_dividends: float) -> dict:
+    """The yes/no answers on lines 17, 20 and 22, following the form's own
+    routing. ``values`` is ``compute``'s result; ``qualified_dividends`` is
+    Form 1040 line 3a. A question the form skips has no key.
+
+    A gain on line 16 goes to line 17, and "Yes" there goes on to line 20,
+    which ends the form. Everything else ends at line 22."""
+    answers = {}
+    if values["sch_d_line_16_total"] > 0:
+        both_gains = values["sch_d_line_15_net_long"] > 0
+        answers["sch_d_line_17_both_gains"] = both_gains
+        if both_gains:
+            # Form 4952 is not modeled, so none is ever filed.
+            answers["sch_d_line_20_no_special_rate_gain"] = not (
+                values["sch_d_28_rate_gain"] or values["sch_d_unrecap_1250"])
+            return answers
+    answers["sch_d_line_22_qualified_dividends"] = qualified_dividends > 0
+    return answers
+
+
 def _agg_line(f8949: dict, *, term: str) -> dict[str, int]:
     return {
         "proceeds": f8949.get(f"f8949_agg_{term}_proceeds", 0),

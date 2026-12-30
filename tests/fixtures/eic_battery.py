@@ -278,11 +278,13 @@ def _rows(year: int, status: str) -> dict[str, Callable[[int], Scenario]]:
             spouse_birthdate=upper_age_spouse),
         "sch_c_worksheet_b": lambda y: row(y, 3000, schedule_c=[
             ScheduleCBusiness(description="Example Route",
-                              gross_receipts=3000.0)]),
+                              gross_receipts=3000.0,
+                              material_participation=True)]),
         # A loss answers Schedule C line 32: all investment at risk (32a).
         "sch_c_net_loss": lambda y: row(y, 6000, schedule_c=[
             ScheduleCBusiness(description="Example Route",
-                              gross_receipts=0.0, supplies=500.0)],
+                              gross_receipts=0.0, supplies=500.0,
+                              material_participation=True)],
             acknowledges_sch_c_all_investment_at_risk=True),
         "fact_ssn_not_valid": lambda y: row(
             y, plateau, eligibility=fact(ssn_valid_for_employment=False)),

@@ -49,7 +49,8 @@ def _scenario(year=2025, businesses=(), k1s=(), rentals=()):
 
 def _sch_c_loss(amount):
     return ScheduleCBusiness(description="Synthetic Loss Shop",
-                             gross_receipts=0.0, supplies=float(amount))
+                             gross_receipts=0.0, supplies=float(amount),
+                             material_participation=True)
 
 
 def _k1_loss(amount, entity_type="s_corp"):
@@ -74,7 +75,8 @@ class AggregateBusinessLossTests(unittest.TestCase):
 
     def test_business_income_is_not_netted_against_the_losses(self):
         profit_biz = ScheduleCBusiness(description="Synthetic Profit",
-                                       gross_receipts=50_000.0)
+                                       gross_receipts=50_000.0,
+                                       material_participation=True)
         profit_k1 = dataclasses.replace(
             _k1_loss(0), ordinary_business_income=80_000.0, qbi_amount=0.0)
         scn = _scenario(businesses=[_sch_c_loss(100), profit_biz],
@@ -87,7 +89,8 @@ class AggregateBusinessLossTests(unittest.TestCase):
         # 1,001 + 2,001 - 1 = 3,001 on line 31.
         biz = ScheduleCBusiness(description="Synthetic Loss Shop",
                                 gross_receipts=1.0, supplies=1_000.5,
-                                advertising=2_000.5)
+                                advertising=2_000.5,
+                                material_participation=True)
         self.assertEqual(
             orchestrator.aggregate_business_losses(_scenario(businesses=[biz])),
             3_001)
@@ -178,7 +181,8 @@ class ExcessBusinessLossGuardTests(unittest.TestCase):
         limit = _threshold(2025)
         biz = ScheduleCBusiness(
             description="Synthetic Loss Shop", gross_receipts=1.0,
-            supplies=limit - 1_000 + 0.5, advertising=1_000.5)
+            supplies=limit - 1_000 + 0.5, advertising=1_000.5,
+            material_participation=True)
         # Raw arithmetic lands exactly ON the threshold ...
         self.assertEqual(biz.supplies + biz.advertising - biz.gross_receipts,
                          limit)

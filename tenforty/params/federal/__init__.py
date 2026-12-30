@@ -77,10 +77,8 @@ class FederalParams:
     # 170(b)(1)(I)). Zero = the year has no such floor.
     charitable_agi_floor_pct: float
     # The largest share of AGI deductible as cash gifts to public charities
-    # (26 U.S.C. 170(b)(1)(G)(i)). Read only in a year with a floor or a
-    # nonitemizer_gift_cap: tenforty does not apply it to 2021-2025 yet (issue
-    # 50). A temporary 2021 rule outside section 170(b) let filers elect a
-    # higher limit; that issue has to settle it.
+    # (26 U.S.C. 170(b)(1)(G)(i)). A 2021 filer can elect a higher limit
+    # (years.QUALIFIED_CONTRIBUTIONS_YEAR; tenforty/charitable.py).
     charitable_cash_agi_limit_pct: float
     # Income above which itemized deductions are reduced (26 U.S.C. 68(a)(2)).
     # None = the year has no reduction. Only a refusal reads it.

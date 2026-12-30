@@ -1,5 +1,6 @@
 import dataclasses
 import datetime
+import logging
 import math
 import re
 from collections.abc import Mapping
@@ -7,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from tenforty import mortgage_insurance
+from tenforty import charitable, mortgage_insurance
 from tenforty.attestations import (
     enforce_compute_time, enforce_form_3115_refusals,
     enforce_named_refusal, enforce_scoped_refusals, refund_direct_deposit,
@@ -134,6 +135,8 @@ from tenforty.models import (
     TaxReturnConfig,
 )
 from tenforty.types import UpstreamState
+
+log = logging.getLogger(__name__)
 
 _PDFS_ROOT = Path(__file__).parent.parent / "pdfs"
 
@@ -2981,13 +2984,27 @@ class ReturnOrchestrator:
             ))
 
         if self._should_emit_sch_d(scenario) and _prepare("sch_d"):
+            sch_d_values = form_sch_d.compute(scenario, upstream=upstream)
+            fund = scenario.config.disposed_of_qualified_opportunity_fund
+            if fund is None:
+                log.warning(
+                    "Schedule D's question about disposing of an investment "
+                    "in a qualified opportunity fund is not answered, so its "
+                    "boxes print blank. If you did not, add "
+                    "config.disposed_of_qualified_opportunity_fund: false. "
+                    "Otherwise answer it by hand before you file.")
             specs.append(_FederalFormSpec(
                 name="sch_d", template=_fed("f1040sd.pdf"),
                 output_name=f"f1040sd_{year}.pdf",
                 form=("federal", "sch_d"), key=year,
-                fill_spec=fill_spec_for(PdfSchD, year),
-                values=PdfSchD.presentation_values(
-                    form_sch_d.compute(scenario, upstream=upstream)),
+                fill_spec=fill_spec_for(PdfSchD, year).flattened(),
+                values={
+                    **PdfSchD.presentation_values(sch_d_values),
+                    **PdfSchD.answer_values({
+                        "sch_d_opportunity_fund": fund,
+                        **form_sch_d.routing_answers(
+                            sch_d_values,
+                            results.get("qualified_dividends") or 0)})},
             ))
 
         if self._should_emit_8949_pdf(scenario, upstream) and _prepare("f8949"):
@@ -3197,7 +3214,7 @@ class ReturnOrchestrator:
                 values=form_8959.compute(scenario, upstream=upstream),
             ))
 
-        if self._should_emit_8962(scenario) and _prepare("f8962"):
+        if self._should_emit_8962(scenario, results) and _prepare("f8962"):
             # values = the f1040 results dict: the spine splats the full
             # f8962 detail-key family (f8962_line_*, f8962_month_*,
             # f8962_ui_box_checked) into it when a 1095-A is computed, so no
@@ -4045,7 +4062,10 @@ class ReturnOrchestrator:
         result = form_sch_ca.compute_part_ii_itemized(
             schedule_a, part_ii, params_california.load(config.year),
             config.filing_status)
+        gifts = dataclasses.replace(effective, itemized_deductions=block)
         if federal_itemizes:
+            charitable.refuse_over_california_limit(
+                gifts, federal_results["agi"])
             return result
         standard = form_f540.compute_standard_deduction(
             config.year, config.filing_status)
@@ -4053,6 +4073,7 @@ class ReturnOrchestrator:
                     if spouse_itemizes is None else spouse_itemizes)
         if not itemizes:
             return {}
+        charitable.refuse_over_california_limit(gifts, federal_results["agi"])
         return {**result, form_sch_ca.ITEMIZES_FOR_CA_ONLY: True,
                 form_sch_ca.ATTACHED_SCHEDULE_A: schedule_a}
 
@@ -4365,6 +4386,7 @@ class ReturnOrchestrator:
         # Required attachments tenforty does not produce (e.g. Form 7203 for
         # an S corporation K-1 loss) are named so the preparer adds them.
         caveats.extend(form_sch_e_part_ii.hand_attachment_notes(eff_amended))
+        caveats.extend(charitable.notes(corrected_federal))
         manifest = PacketManifest(
             year=year, mailed_files=tuple(mailed),
             dropped=dropped, caveats=tuple(caveats),
@@ -4846,9 +4868,10 @@ class ReturnOrchestrator:
         12 and attach no form; no business yields {}."""
         return bool(sch_se_results.get("sch_se_line_12_se_tax"))
 
-    def _should_emit_8962(self, scenario: Scenario) -> bool:
+    def _should_emit_8962(self, scenario: Scenario, results: dict) -> bool:
         """Emit Form 8962 (PTC) iff the scenario carries a Form 1095-A block
-        with at least one month reporting a nonzero premium, SLCSP, or APTC.
+        with at least one month reporting a nonzero premium, SLCSP, or APTC,
+        unless forms.f8962.compute found that the form is not filed.
 
         Mirrors forms.f8962.compute's own per-month emit predicate (a month
         with all three zero produces no grid row) — so a 1095-A whose every
@@ -4856,7 +4879,7 @@ class ReturnOrchestrator:
         computes f8962 at all when form_1095a is present, so the detail keys
         the spec reads are guaranteed available whenever this returns True."""
         block = scenario.form_1095a
-        if block is None:
+        if block is None or results.get(form_f8962.NOT_ELIGIBLE_KEY) is False:
             return False
         return any(
             m.premium or m.slcsp or m.aptc for m in block.months

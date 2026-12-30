@@ -112,6 +112,9 @@ _MONTH_CELLS = ("a", "b", "c", "d", "e", "f")
 _OVER_400_PERCENT = 401
 _CREDIT_CALCULATION_KEYS = (
     "f8962_line_7", "f8962_line_8", "f8962_line_11_", "f8962_month_")
+# In `compute`'s result only when income is below the poverty line without the
+# exception. Its value: whether Form 8962 is filed at all.
+NOT_ELIGIBLE_KEY = "f8962_not_eligible_form_required"
 
 
 def ptc_family_refusal(config: TaxReturnConfig) -> str | None:
@@ -167,14 +170,25 @@ def compute(block: Form1095A, magi: float, year: int, params: F8962Params,
         percent_of_poverty_line=result["f8962_line_5"],
         credit=result["f8962_line_24"])
     enforce_named_refusal("ptc_below_poverty_line", facts)
+    if (facts.percent_of_poverty_line < 100
+            and block.ptc_below_poverty_line_exception_met is False):
+        # i8962, "Household income below 100% of the federal poverty line":
+        # not an applicable taxpayer. With an advance, go on to line 9;
+        # with none, do not complete the form.
+        result = figures(block, magi, year, params,
+                         filing_status=filing_status,
+                         family_size=family_size, credit_allowed=False)
+        return {**result, NOT_ELIGIBLE_KEY: result["f8962_line_25"] > 0}
     enforce_named_refusal("ptc_income_based_enrollment", facts)
     return result
 
 
 def figures(block: Form1095A, magi: float, year: int, params: F8962Params,
-            *, filing_status: FilingStatus, family_size: int) -> dict:
+            *, filing_status: FilingStatus, family_size: int,
+            credit_allowed: bool = True) -> dict:
     """The arithmetic alone. Safe to call at a trial income: it never asks
-    the filer anything."""
+    the filer anything. With ``credit_allowed`` false, line 24 is zero and
+    only the advance column (f) of lines 11-23 is completed."""
     assert params.year == year, f"params.year {params.year} != requested year {year}"
     view = params.for_status(filing_status)
     if block.received_unemployment_2021 and not params.unemployment_rule:
@@ -315,6 +329,12 @@ def figures(block: Form1095A, magi: float, year: int, params: F8962Params,
         line_24 = 0
         result = {k: v for k, v in result.items()
                   if not k.startswith(_CREDIT_CALCULATION_KEYS)}
+
+    if not credit_allowed:
+        line_24 = 0
+        result = {k: v for k, v in result.items()
+                  if not k.startswith(_CREDIT_CALCULATION_KEYS)
+                  or k.endswith("_f")}
 
     result["f8962_line_24"] = line_24
     result["f8962_line_25"] = line_25

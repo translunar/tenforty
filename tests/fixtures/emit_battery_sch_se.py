@@ -24,7 +24,7 @@ YEARS = (2021,)
 def _sole_trade(year):
     return _build(year, [ScheduleCBusiness(
         description="Example Bookbinding", gross_receipts=48_000.0,
-        supplies=900.0, office_expense=400.0)])
+        supplies=900.0, office_expense=400.0, material_participation=True)])
 
 
 def _day_job_plus_sideline(year):
@@ -32,7 +32,7 @@ def _day_job_plus_sideline(year):
     # value and line 9 a remainder.
     return _build(year, [ScheduleCBusiness(
         description="Example Tutoring", gross_receipts=30_000.0,
-        supplies=600.0)],
+        supplies=600.0, material_participation=True)],
         w2s=[_w2("Example Employer", 60_000.0)])
 
 
@@ -41,7 +41,7 @@ def _under_400_sideline(year):
     # Taxable interest keeps a no-W-2 filer clear of the EIC routing gate.
     scenario = _build(year, [ScheduleCBusiness(
         description="Example Seedlings", gross_receipts=1_000.0,
-        supplies=700.0)])
+        supplies=700.0, material_participation=True)])
     scenario.form1099_int = [
         Form1099INT(payer="Example Bank", interest=30_000.00)]
     return scenario
@@ -60,7 +60,7 @@ _WAGE_BASE = {2021: 142_800.0, 2022: 147_000.0, 2023: 160_200.0,
 def _wage_base_day_job(year):
     return _build(year, [ScheduleCBusiness(
         description="Example Weekend Framing", gross_receipts=8_000.0,
-        supplies=500.0)],
+        supplies=500.0, material_participation=True)],
         w2s=[_w2("Example Employer", _WAGE_BASE[year])])
 
 

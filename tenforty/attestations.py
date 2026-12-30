@@ -2889,27 +2889,23 @@ class PremiumCreditFacts:
 
 
 def _ptc_answers_before_their_first_year(s: Scenario) -> list[str]:
-    if s.form_1095a is None:
+    first_year = _years.PTC_ENROLLMENT_QUESTION_FIRST_YEAR
+    if (s.form_1095a is None or s.config.year >= first_year
+            or s.form_1095a.ptc_no_income_based_enrollment is None):
         return []
     return [
-        f"form_1095a.{key} is stated on a tax year {s.config.year} return, "
-        f"but tenforty reads it only from tax year {first_year} on"
-        for key, first_year in (
-            ("ptc_no_income_based_enrollment",
-             _years.PTC_ENROLLMENT_QUESTION_FIRST_YEAR),
-            ("ptc_below_poverty_line_exception_met",
-             _years.PTC_POVERTY_LINE_QUESTION_FIRST_YEAR))
-        if getattr(s.form_1095a, key) is not None
-        and s.config.year < first_year]
+        f"form_1095a.ptc_no_income_based_enrollment is stated on a tax year "
+        f"{s.config.year} return, but tenforty reads it only from tax year "
+        f"{first_year} on"]
 
 
 def _below_poverty_line(subject) -> list:
     if (not isinstance(subject, PremiumCreditFacts)
-            or subject.year < _years.PTC_POVERTY_LINE_QUESTION_FIRST_YEAR
             or subject.percent_of_poverty_line >= 100
-            or subject.block.ptc_below_poverty_line_exception_met is True):
+            or subject.credit <= 0
+            or subject.block.ptc_below_poverty_line_exception_met is not None):
         return []
-    return [subject.block.ptc_below_poverty_line_exception_met]
+    return [subject.percent_of_poverty_line]
 
 
 def _income_based_enrollment(subject) -> list:
@@ -2934,18 +2930,15 @@ _PREMIUM_CREDIT_REFUSALS: tuple[ScopedRefusal, ...] = (
         stage="schedules",
         offenders=_below_poverty_line,
         message=lambda o: (
-            "Household income on Form 8962 line 5 is below 100% of the "
-            "federal poverty line, where the premium tax credit is allowed "
-            "only under an exception. "
-            + ("`form_1095a.ptc_below_poverty_line_exception_met` is false, "
-               "so no credit is allowed and any advance payments must be "
-               "worked out by hand: tenforty does not yet support this case."
-               if o[0] is False else
-               "`form_1095a.ptc_below_poverty_line_exception_met` is not "
-               "answered. The exception's conditions are in the Form 8962 "
-               "instructions, under household income below 100% of the "
-               "federal poverty line. Answer true if you meet all of them, "
-               "or false if you do not.")),
+            f"Household income on Form 8962 line 5 is {o[0]}% of the federal "
+            f"poverty line. Below 100%, the premium tax credit is allowed "
+            f"only under an exception, and "
+            f"`form_1095a.ptc_below_poverty_line_exception_met` is not "
+            f"answered. The exception's conditions are in the Form 8962 "
+            f"instructions, under household income below 100% of the federal "
+            f"poverty line. Answer true if you meet all of them. Answer false "
+            f"if you do not: no credit is then allowed, and advance payments "
+            f"are repaid up to the form's limit."),
         exception=NotImplementedError,
         whole_return=True,
     ),
@@ -3041,11 +3034,60 @@ _STATE_REFUND_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Schedule D: qualified opportunity funds -------------------------------
+
+_OPPORTUNITY_FUND_KEY = "config.disposed_of_qualified_opportunity_fund"
+
+_OPPORTUNITY_FUND_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="opportunity_fund_answer_unusable",
+        stage="load",
+        offenders=lambda s: [
+            answer for answer in
+            (s.config.disposed_of_qualified_opportunity_fund,)
+            if answer is not None and not isinstance(answer, bool)],
+        message=lambda o: (
+            f"{_OPPORTUNITY_FUND_KEY} must be true, false, or null "
+            f"(unanswered); got {o[0]!r}."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="opportunity_fund_disposition",
+        stage="load",
+        offenders=lambda s: [
+            s.config.year] if s.config.disposed_of_qualified_opportunity_fund
+        is True else [],
+        message=lambda o: (
+            f"{_OPPORTUNITY_FUND_KEY} is true. Disposing of an investment in "
+            f"a qualified opportunity fund during {o[0]} needs entries on "
+            f"Form 8949 that tenforty does not support, so it cannot produce "
+            f"this return."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 # --- Material participation ------------------------------------------------
 
 def _passive_schedule_c_businesses(s: Scenario) -> list[str]:
     return [repr(biz.description) for biz in s.schedule_c_businesses
             if biz.material_participation is False]
+
+
+def _unanswered_schedule_c_businesses(s: Scenario) -> list[str]:
+    return [repr(biz.description) for biz in s.schedule_c_businesses
+            if biz.material_participation is None]
+
+
+def _say_participation(names: Sequence[str]) -> str:
+    """How to answer, for `names` of Schedule C businesses."""
+    return (
+        f"Add this line to the `schedule_c_businesses` entry for "
+        f"{_join(names)}: `material_participation: true`. Add it only if you "
+        f"did materially participate during the year; the tests are in the "
+        f"Schedule C instructions for line G. If you did not, answer false. "
+        f"tenforty cannot prepare that return.")
 
 
 _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
@@ -3061,6 +3103,26 @@ _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
             f"business. Prepare the return another way. Do not change a true "
             f"answer to get past this."),
         exception=NotImplementedError,
+    ),
+    ScopedRefusal(
+        name="schedule_c_participation_unanswered",
+        stage="emit",
+        offenders=_unanswered_schedule_c_businesses,
+        message=lambda o: (
+            f"Schedule C line G asks whether you materially participated in "
+            f"the business, and the return does not say. "
+            f"{_say_participation(o)}"),
+    ),
+    # Asked by name from forms/sch_c, before a result exists.
+    ScopedRefusal(
+        name="schedule_c_loss_participation_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_c", {}).get(
+            "loss_participation_unanswered", []),
+        message=lambda o: (
+            f"A Schedule C loss can be deducted in full only if you "
+            f"materially participated in the business, and the return does "
+            f"not say. {_say_participation(o)}"),
     ),
     # Asked by name from forms/f8995, which alone knows when an answer would
     # change the deduction; a finished Form 8995 has no such question left.
@@ -3112,6 +3174,77 @@ _ITEMIZED_DEDUCTION_REFUSALS: tuple[ScopedRefusal, ...] = (
             f"${o[0][1]:,.2f} that can be deducted this year. The rest carry "
             f"to later years, and so can gifts below this year's floor. "
             f"tenforty does not work out that carryover. Prepare the return "
+            f"another way."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="charitable_gift_kinds_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_a", {}).get(
+            "gifts_over_lowest_limit", []),
+        message=lambda o: (
+            f"Your charitable gifts of ${o[0]:,.2f} are more than 20% of your "
+            f"adjusted gross income, so the limits in IRS Publication 526 may "
+            f"apply. Set the top-level field "
+            f"`charitable_gifts_all_cash_to_public_charities` to true only if "
+            f"every gift was made this year, by cash or check, to a public "
+            f"charity (one of Publication 526's \"50% limit "
+            f"organizations\"), and was given to it, not held in trust \"for "
+            f"the use of\" it. Otherwise set it to false."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="charitable_gifts_not_all_cash",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_a", {}).get(
+            "gifts_over_lowest_limit", []),
+        message=lambda o: (
+            f"Your charitable gifts of ${o[0]:,.2f} are more than 20% of your "
+            f"adjusted gross income, and not all of them were this year's "
+            f"cash to public charities. Several limits may then apply, "
+            f"depending on what you gave and to whom, and tenforty does not "
+            f"work them out. See IRS Publication 526 and prepare this return "
+            f"another way."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="charitable_2021_election_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_a", {}).get(
+            "gifts_election_would_change", []),
+        message=lambda o: (
+            f"Your cash gifts of ${o[0][0]:,} are more than ${o[0][1]:,}, the "
+            f"usual limit of 60% of your adjusted gross income. For 2021 you "
+            f"may elect to deduct them up to 100% of it, unless any went to a "
+            f"donor advised fund or a supporting organization (Internal "
+            f"Revenue Code section 509(a)(3)). Set the top-level field "
+            f"`elects_2021_qualified_charitable_contributions` to true to "
+            f"make the election for all of them, or to false to deduct up to "
+            f"60% now and carry the rest to later years."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="charitable_2021_election_wrong_year",
+        stage="load",
+        offenders=lambda s: [s.config.year] if (
+            s.elects_2021_qualified_charitable_contributions is not None
+            and s.config.year != _years.QUALIFIED_CONTRIBUTIONS_YEAR) else [],
+        message=lambda o: (
+            f"`elects_2021_qualified_charitable_contributions` applies only "
+            f"to tax year 2021, and this return is for {o[0]}. Remove it."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="california_charitable_limit",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_ca", {}).get("gifts_over_limit", []),
+        message=lambda o: (
+            f"Your charitable gifts of ${o[0][0]:,.2f} are more than "
+            f"${o[0][1]:,.2f}, California's limit of 50% of your federal "
+            f"adjusted gross income. tenforty does not yet work out the "
+            f"smaller California deduction. Prepare the California return "
             f"another way."),
         exception=NotImplementedError,
         whole_return=True,
@@ -3267,6 +3400,7 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _FORM_1062_REFUSALS
     + _PREMIUM_CREDIT_REFUSALS
     + _STATE_REFUND_REFUSALS
+    + _OPPORTUNITY_FUND_REFUSALS
     + _PARTICIPATION_REFUSALS
     + _ITEMIZED_DEDUCTION_REFUSALS
     + _MORTGAGE_INSURANCE_REFUSALS

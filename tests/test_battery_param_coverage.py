@@ -76,9 +76,8 @@ WAIVED: dict[str, str] = {
         "zero in every declared year; driven at its boundary in "
         "tests/test_itemized_rules_2026.py",
     "charitable_cash_agi_limit_pct":
-        "read only in a year with a gift floor or a non-itemizer gift cap, "
-        "and no declared year has either; driven at its boundary in "
-        "tests/test_itemized_rules_2026.py",
+        "no battery row gives that large a share of AGI; driven at its "
+        "boundary in tests/test_charitable_limits.py",
     "nonitemizer_gift_cap":
         "None in every declared year; driven at its boundaries in "
         "tests/test_itemized_rules_2026.py",

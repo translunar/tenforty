@@ -20,6 +20,13 @@ from tenforty.params import california as ca_params
 from tenforty.rounding import irs_round
 
 
+# As each year's form prints it.
+_LINE_62_NAME = {
+    **dict.fromkeys((2021, 2022, 2023, 2024), "Mental Health Services Tax"),
+    2025: "Behavioral Health Services Tax",
+}
+
+
 def _exemption_credits(
         params: ca_params.CaliforniaParams, filing_status: FilingStatus,
         federal_agi: int, num_seniors: int, num_dependents: int) -> int:
@@ -259,11 +266,10 @@ def compute(
         deduction = (ca_itemized or 0) if spouse_itemizes else std_ded
     taxable_income = max(0, ca_agi - deduction)
     if taxable_income > params.line_62_income_threshold:
-        name = ("Behavioral" if year >= 2025 else "Mental")
         raise NotImplementedError(
             f"California taxable income of ${taxable_income:,} is over "
             f"${params.line_62_income_threshold:,}, so this return owes the "
-            f"{name} Health Services Tax (Form 540 line 62), which tenforty "
+            f"{_LINE_62_NAME[year]} (Form 540 line 62), which tenforty "
             f"does not calculate. Prepare this California return outside "
             f"tenforty.")
     ca_tax = compute_ca_tax(year, filing_status, taxable_income)

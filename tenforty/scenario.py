@@ -131,13 +131,18 @@ _MID_QUARTER_ACK_KEY = (
 
 _LISTED_PROPERTY_ACK_KEY = "acknowledges_no_listed_property"
 _SCHEDULE_3_ACK_KEY = "acknowledges_schedule_3_not_produced"
-_MORTGAGE_INSURANCE_KEY = "mortgage_insurance_premiums_qualify"
+# Scenario fields of the same name: stated true or false, or left out.
+_OPTIONAL_ANSWER_KEYS = (
+    "mortgage_insurance_premiums_qualify",
+    "charitable_gifts_all_cash_to_public_charities",
+    "elects_2021_qualified_charitable_contributions",
+)
 
 _KNOWN_TOP_LEVEL_KEYS: frozenset[str] = frozenset(
     {"config", "s_corp_return", "ca540", "itemized_deductions", "form_1095a",
      _attestations.FORM_3115_KEY,
      _MID_QUARTER_ACK_KEY, _LISTED_PROPERTY_ACK_KEY, _SCHEDULE_3_ACK_KEY,
-     _MORTGAGE_INSURANCE_KEY, "positions", "eic_eligibility"}
+     *_OPTIONAL_ANSWER_KEYS, "positions", "eic_eligibility"}
     | set(_FORM_REGISTRY) | set(_DEPRECIATION_ACTIVITY_REGISTRY)
 )
 
@@ -2107,15 +2112,14 @@ def load_scenario(path: Path) -> Scenario:
     schedule_3_ack = data.get(_SCHEDULE_3_ACK_KEY)
     if schedule_3_ack is not None:
         schedule_3_ack = _load_stated_bool(schedule_3_ack, _SCHEDULE_3_ACK_KEY)
-    premiums_qualify = data.get(_MORTGAGE_INSURANCE_KEY)
-    if premiums_qualify is not None:
-        premiums_qualify = _load_stated_bool(
-            premiums_qualify, _MORTGAGE_INSURANCE_KEY)
+    optional_answers = {
+        key: _load_stated_bool(data[key], key)
+        for key in _OPTIONAL_ANSWER_KEYS if data.get(key) is not None}
     scenario = Scenario(
         config=config, s_corp_return=s_corp_return, ca540=ca540,
         acknowledges_no_listed_property=listed_property_ack,
         acknowledges_schedule_3_not_produced=schedule_3_ack,
-        mortgage_insurance_premiums_qualify=premiums_qualify,
+        **optional_answers,
         eic_eligibility=_load_eic_eligibility(
             data.get("eic_eligibility"), config),
         itemized_deductions=itemized_deductions, form_1095a=form_1095a,

@@ -1112,10 +1112,23 @@ def compute_spine(
     # visit: the deduction cannot change the credit, nothing feeds back, and the
     # deduction is a plain passthrough with the real 8962 computed as usual.
     # Any nonzero probe PTC keeps the refusal below — fail closed.
+    #
+    # Income below the poverty line without the exception allows no credit at
+    # any of those MAGIs, so nothing feeds back either. One dependency is
+    # left: where the repayment is limited, Pub. 974 sets line 28.
     # Pointer (other direction): the Form 8962 wiring that this guards lives in
     # orchestrator._compute_native_schedules Step 7b, and the f8962_net_ptc /
     # f8962_repayment payment seams are above in this function.
-    if sch_1_line_17_se_health and scenario.form_1095a is not None:
+    if (sch_1_line_17_se_health
+            and f8962.get(form_f8962.NOT_ELIGIBLE_KEY) is not None):
+        if f8962["f8962_line_28_printed"] is not None:
+            raise NotImplementedError(
+                "This return repays advance premium tax credit and takes the "
+                "self-employed health insurance deduction (Schedule 1 line "
+                "17). The Form 8962 instructions then take the line 28 "
+                "repayment limit from Pub. 974, which tenforty does not "
+                "model. File this return by hand.")
+    elif sch_1_line_17_se_health and scenario.form_1095a is not None:
         _block = scenario.form_1095a
         _total_premiums = sum(m.premium for m in _block.months)
         _probe_magi = (
@@ -1220,6 +1233,13 @@ def compute_spine(
         "sch_a_line_5e_salt_capped": sch_a_line_5e_salt_capped,
         "total_deductions": total_deductions,
         "charitable_nonitemizer": charitable_nonitemizer,  # line 12b in 2021, 12f in 2026
+        **({"charitable_carryforward": sch_a["charitable_carryforward"]}
+           if "charitable_carryforward" in sch_a else {}),
+        # The election is made on Schedule A, so only an itemizer makes it.
+        **({"qualified_contributions_elected":
+            sch_a["qualified_contributions_elected"]}
+           if "qualified_contributions_elected" in sch_a
+           and not _ded.standard_deduction_applied else {}),
         # Form 1040 line 12 — the deduction actually applied (std or itemized),
         # without the gift above. Taken from the route chosen: a gift can make
         # the standard route win although Schedule A's total is larger.

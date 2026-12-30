@@ -50,12 +50,10 @@ NATIVE_SPINE_STATUSES: dict[int, tuple[str, ...]] = {
 FORM_1040_LIVED_APART_BOX_FIRST_YEAR: int = 2025
 
 
-# First tax year tenforty asks each Form 8962 eligibility question. Kept here
-# because they decide what is asked, not an amount. The first follows P.L.
-# 119-21 section 71304. The poverty-line rule is older than 2026; only asking
-# about it is new, and issue 51 lowers this year for the earlier returns.
+# First tax year tenforty asks whether marketplace coverage came from an
+# income-based special enrollment (P.L. 119-21 section 71304). Kept here
+# because it decides what is asked, not an amount.
 PTC_ENROLLMENT_QUESTION_FIRST_YEAR: int = 2026
-PTC_POVERTY_LINE_QUESTION_FIRST_YEAR: int = 2026
 
 
 def form_1040_prints_lived_apart_box(year: int) -> bool:
@@ -114,6 +112,12 @@ WORK_AUTHORIZATION_QUESTION_FIRST_YEAR: int = 2026
 # (Schedule B line 8). In earlier years only a return that prints Schedule B
 # must, so that scenario files written before the question still work.
 FOREIGN_TRUST_QUESTION_FIRST_YEAR: int = 2026
+
+
+# The one year that let a filer elect a higher limit on cash gifts ("qualified
+# contributions"): CARES Act section 2205(a), extended to 2021 by P.L. 116-260
+# div. EE section 213.
+QUALIFIED_CONTRIBUTIONS_YEAR: int = 2021
 
 
 # First tax year whose Form 1040 has a line for Form 1062 (line 24b), and so

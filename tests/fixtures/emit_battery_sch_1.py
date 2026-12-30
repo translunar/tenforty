@@ -90,7 +90,7 @@ def _se_health_insurance(year):
         w2s=[_w2(year, "Example Employer", 60_000.0, 8_000.0)],
         schedule_c_businesses=[ScheduleCBusiness(
             description="Example Map Studio", gross_receipts=45_000.0,
-            supplies=1_000.0)])
+            supplies=1_000.0, material_participation=True)])
 
 
 SCENARIOS: dict[str, Callable[[int], Scenario]] = {

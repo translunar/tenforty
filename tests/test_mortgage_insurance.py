@@ -279,8 +279,8 @@ class ScheduleATests(unittest.TestCase):
                     wages=wages, **{QUALIFY: True},
                     form1098s=[form1098(premiums)])))
                 out = sch_a.compute(s, {"f1040": {"agi": wages}})
-                for line in self.LINES:
-                    self.assertNotIn(line, out)
+                self.assertNotIn(self.LINES[0], out)
+                self.assertEqual(out[self.LINES[1]], 16_000)
                 self.assertEqual(out["sch_a_line_10_interest_total"], 16_000)
 
     def test_a_direct_call_in_a_later_year_raises(self):

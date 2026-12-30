@@ -32,6 +32,16 @@ from tests.helpers import (
 
 # refusal name -> "tests.module::Class::test_method" that makes it fire.
 FIRING_PROOFS: dict[str, str] = {
+    "charitable_gift_kinds_unanswered":
+        "tests.test_charitable_limits::QuestionTests::test_unanswered",
+    "charitable_gifts_not_all_cash":
+        "tests.test_charitable_limits::QuestionTests::test_not_all_cash",
+    "charitable_2021_election_unanswered":
+        "tests.test_charitable_limits::QuestionTests::test_the_election_when_it_matters",
+    "charitable_2021_election_wrong_year":
+        "tests.test_charitable_limits::QuestionTests::test_the_election_belongs_to_2021",
+    "california_charitable_limit":
+        "tests.test_charitable_limits::CaliforniaTests::test_over_half_of_agi_refuses",
     "negative_mortgage_insurance_premium":
         "tests.test_mortgage_insurance::QuestionTests::test_a_negative_premium",
     "mortgage_insurance_premiums_not_in_block":
@@ -74,6 +84,14 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_state_refund_salt_phase_down::AnswerBeforeTheQuestionTests::test_any_answer_refuses_at_load",
     "prior_year_salt_cap_reduced":
         "tests.test_state_refund_salt_phase_down::RefusalTests::test_unanswered_refuses_from_a_loaded_return",
+    "opportunity_fund_answer_unusable":
+        "tests.test_sch_d_questions::OpportunityFundTests::test_a_quoted_answer_refuses",
+    "opportunity_fund_disposition":
+        "tests.test_sch_d_questions::OpportunityFundTests::test_yes_refuses_at_load_and_at_compute",
+    "schedule_c_participation_unanswered":
+        "tests.test_material_participation::ScheduleCTests::test_an_unanswered_business_does_not_print",
+    "schedule_c_loss_participation_unanswered":
+        "tests.test_material_participation::ScheduleCTests::test_an_unanswered_loss_refuses_at_compute",
     "qbi_minimum_participation_unanswered":
         "tests.test_qbi_minimum_deduction::WholeReturnTests::test_an_unanswered_schedule_c_refuses",
     "schedule_c_not_materially_participating":
@@ -560,9 +578,18 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "ptc_income_based_enrollment",
                 "prior_year_salt_cap_answer_wrong_year",
                 "prior_year_salt_cap_reduced",
+                "opportunity_fund_answer_unusable",
+                "opportunity_fund_disposition",
                 "schedule_c_not_materially_participating",
+                "schedule_c_participation_unanswered",
+                "schedule_c_loss_participation_unanswered",
                 "qbi_minimum_participation_unanswered",
                 "charitable_carryover_not_modeled",
+                "charitable_gift_kinds_unanswered",
+                "charitable_gifts_not_all_cash",
+                "charitable_2021_election_unanswered",
+                "charitable_2021_election_wrong_year",
+                "california_charitable_limit",
                 "nonitemizer_gift_exceeds_itemized_gifts",
                 "nonitemizer_gift_not_stated",
                 "itemized_deduction_limitation",
@@ -593,7 +620,14 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "ptc_income_based_enrollment",
              "prior_year_salt_cap_answer_wrong_year",
              "prior_year_salt_cap_reduced",
+             "opportunity_fund_answer_unusable",
+             "opportunity_fund_disposition",
              "charitable_carryover_not_modeled",
+             "charitable_gift_kinds_unanswered",
+             "charitable_gifts_not_all_cash",
+             "charitable_2021_election_unanswered",
+             "charitable_2021_election_wrong_year",
+             "california_charitable_limit",
              "nonitemizer_gift_exceeds_itemized_gifts",
              "nonitemizer_gift_not_stated",
              "itemized_deduction_limitation",

@@ -11,10 +11,6 @@ from tenforty.mappings.pdf_sch_a import PdfSchA
 from tests.helpers import REPO_ROOT
 
 
-_LINES_8D_8E = ("sch_a_line_8d_mortgage_insurance",
-                "sch_a_line_8e_mortgage_total")
-
-
 class PdfSchAMappingTests(unittest.TestCase):
     def test_has_expected_scalars_for_2025(self):
         s = PdfSchA.get_mapping(2025)["scalars"]
@@ -38,15 +34,15 @@ class PdfSchAMappingTests(unittest.TestCase):
     def test_has_empty_repeaters_in_v1(self):
         self.assertEqual(PdfSchA.get_mapping(2025)["repeaters"], {})
 
-    def test_2021_is_2022_plus_lines_8d_and_8e(self):
+    def test_2021_is_2022_plus_line_8d(self):
         # The field trees are identical, but only 2021 deducts mortgage
         # insurance premiums.
+        key = "sch_a_line_8d_mortgage_insurance"
         scalars = dict(PdfSchA.get_mapping(2021)["scalars"])
-        for key in _LINES_8D_8E:
-            del scalars[key]
-            for year in (2022, 2023, 2024, 2025):
-                with self.subTest(year=year, key=key):
-                    self.assertNotIn(key, PdfSchA.get_mapping(year)["scalars"])
+        del scalars[key]
+        for year in (2022, 2023, 2024, 2025):
+            with self.subTest(year=year):
+                self.assertNotIn(key, PdfSchA.get_mapping(year)["scalars"])
         self.assertEqual(scalars, PdfSchA.get_mapping(2022)["scalars"])
 
 
@@ -127,6 +123,7 @@ _MONEY_KEYS_IN_PAGE_ORDER = (
     "sch_a_line_6_other_taxes",
     "sch_a_line_7_taxes_total",
     "sch_a_line_8a_mortgage_interest",
+    "sch_a_line_8e_mortgage_total",
     "sch_a_line_10_interest_total",
     "sch_a_line_11_charity_cash",
     "sch_a_line_12_charity_noncash",
@@ -140,9 +137,10 @@ _MONEY_KEYS_IN_PAGE_ORDER = (
 def _money_keys(year):
     if year != 2021:
         return _MONEY_KEYS_IN_PAGE_ORDER
-    before_10 = _MONEY_KEYS_IN_PAGE_ORDER.index("sch_a_line_10_interest_total")
-    return (_MONEY_KEYS_IN_PAGE_ORDER[:before_10] + _LINES_8D_8E
-            + _MONEY_KEYS_IN_PAGE_ORDER[before_10:])
+    at_8e = _MONEY_KEYS_IN_PAGE_ORDER.index("sch_a_line_8e_mortgage_total")
+    return (_MONEY_KEYS_IN_PAGE_ORDER[:at_8e]
+            + ("sch_a_line_8d_mortgage_insurance",)
+            + _MONEY_KEYS_IN_PAGE_ORDER[at_8e:])
 
 
 _FAR_RIGHT_KEYS = frozenset({

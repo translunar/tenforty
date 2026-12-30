@@ -62,7 +62,7 @@ def _rental(*assets, **extra) -> RentalProperty:
 def _business(*assets, **extra) -> ScheduleCBusiness:
     return ScheduleCBusiness(
         description="Consulting", gross_receipts=50_000.0,
-        depreciable_assets=tuple(assets), **extra)
+        depreciable_assets=tuple(assets), **extra, material_participation=True)
 
 
 def _scenario(rentals=(), businesses=(), acknowledgment=None):
@@ -459,7 +459,8 @@ class ReadersUseTheReturnsAnswerTests(unittest.TestCase):
     def _business_scenario(self):
         business = ScheduleCBusiness(
             description="Consulting", gross_receipts=3_000.0,
-            depreciable_assets=(_personal(10_000.0, 11),))
+            depreciable_assets=(_personal(10_000.0, 11),),
+            material_participation=True)
         s = _scenario(businesses=[business])
         # The business runs a loss under mid-quarter; line 32 needs this.
         s.config.acknowledges_sch_c_all_investment_at_risk = True

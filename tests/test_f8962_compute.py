@@ -1,3 +1,4 @@
+import dataclasses
 import unittest
 
 from tenforty.forms.f8962 import compute
@@ -170,7 +171,9 @@ class F8962ComputeTests(unittest.TestCase):
         # this params set's applicable_figure_floor_pct=100. Line 5 must
         # report the TRUE percentage (90), not the applicable-figure
         # table's floor (previously the clamp raised it to 100).
-        b = _block({i: (250.0, 300.0, 200.0) for i in range(12)})
+        b = dataclasses.replace(
+            _block({i: (250.0, 300.0, 200.0) for i in range(12)}),
+            ptc_below_poverty_line_exception_met=True)
         r = compute(b, 9_000.0, 2024, _params(), **_SINGLE)
         self.assertEqual(r["f8962_line_5"], 90)
         # The applicable-figure lookup still floor-keys into the table's

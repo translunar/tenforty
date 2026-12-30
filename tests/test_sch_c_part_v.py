@@ -32,7 +32,7 @@ def _biz(**kw):
     base = dict(description="Synthetic Consulting", gross_receipts=80_000.0,
                 supplies=5_000.0)
     base.update(kw)
-    return ScheduleCBusiness(**base)
+    return ScheduleCBusiness(**base, material_participation=True)
 
 
 def _read(pdf, path):

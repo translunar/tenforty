@@ -73,7 +73,7 @@ def _equipment(basis: float, month: int) -> DepreciableAsset:
 def _business(*assets, description: str = "Consulting") -> ScheduleCBusiness:
     return ScheduleCBusiness(
         description=description, gross_receipts=50_000.0,
-        depreciable_assets=tuple(assets))
+        depreciable_assets=tuple(assets), material_participation=True)
 
 
 def _under(business_description: str = "Consulting"):
