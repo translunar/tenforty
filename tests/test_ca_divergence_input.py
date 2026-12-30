@@ -13,8 +13,15 @@ is removed. These tests pin:
 - the ``sch_ca._is_section_c`` "Part I line 26" (§179A clean-fuel) fix.
 """
 
+import functools
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
+import yaml
+
+from tenforty import ca_divergences
 from tenforty.ca_divergences import (
     SCH_D_ROUTED_LINES,
     CatalogDirection,
@@ -23,6 +30,7 @@ from tenforty.ca_divergences import (
     materialize_user_divergence,
     resolve_divergence_id,
 )
+from tenforty.forms import sch_ca
 from tenforty.forms.sch_ca import _is_section_c
 from tenforty.forms.sch_ca import compute as sch_ca_compute
 from tenforty.models import (
@@ -31,7 +39,10 @@ from tenforty.models import (
     DivergenceDirection,
     DivergenceSource,
 )
-from tenforty.scenario import _load_ca540
+from tenforty.orchestrator import _ca540_to_yaml_dict
+from tenforty.scenario import _load_ca540, load_scenario
+from tenforty.years import CALIFORNIA_YEARS
+from tests._ca_emit_helpers import REPO_ROOT, emit_ca, make_ca_scenario
 
 # Real 2025 catalog ids used across the tests.
 _SUB_ID = "native-american-reservation-income-exclusion-tribal"  # §A 1a, Sub
@@ -149,6 +160,7 @@ class MaterializeDirectionRuleTests(unittest.TestCase):
                     materialize_user_divergence(entry, 100.0, direction)
                 msg = str(ctx.exception)
                 self.assertIn(entry.id, msg)
+                self.assertIn("only if it does not apply", msg)
                 self.assertIn("reviewed", msg)
 
     def test_part_i_user_divergence_still_materializes(self):
@@ -164,6 +176,124 @@ class MaterializeDirectionRuleTests(unittest.TestCase):
         adj = materialize_user_divergence(entry, 900.0, None)
         self.assertEqual(adj.source, DivergenceSource.USER)
         self.assertEqual(adj.catalog_id, _SUB_ID)
+
+
+def _part_ii_rows():
+    return [(year, entry) for year in CALIFORNIA_YEARS
+            for entry in load_catalog(year)
+            if entry.sch_ca_line.startswith("Part II ")]
+
+
+def _block(entry, amount=1_000.0):
+    """The scenario entry a filer would write for one catalog row."""
+    both = entry.direction is CatalogDirection.BOTH
+    return {"id": entry.id, "amount": amount,
+            **({"direction": "add"} if both else {})}
+
+
+class PartIIRefusalTests(unittest.TestCase):
+    """Part II adjusts itemized deductions. Such a row used to change
+    California AGI instead, in the wrong direction (issue #48)."""
+
+    def setUp(self):
+        # Each lookup reads the year's catalog file; read it once here.
+        cached = functools.lru_cache(load_catalog)
+        for module in (ca_divergences, sch_ca):
+            patch = mock.patch.object(module, "load_catalog", cached)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def _refusal(self, entry, year):
+        with self.assertRaises(ValueError) as ctx:
+            _load_ca540({"divergences": [entry]}, year)
+        return str(ctx.exception)
+
+    def test_part_ii_user_divergence_rejected(self):
+        rows = _part_ii_rows()
+        self.assertEqual(len(rows), 148)
+        for year, entry in rows:
+            with self.subTest(year=year, id=entry.id):
+                message = self._refusal(_block(entry), year)
+                self.assertIn(entry.id, message)
+                self.assertIn(entry.sch_ca_line, message)
+                self.assertEqual(
+                    "already makes this adjustment" in message,
+                    entry.sch_ca_line in ("Part II 5a", "Part II 5e"))
+                self.assertEqual(
+                    "itemized deductions" in message
+                    and "`reviewed:`" in message,
+                    entry.sch_ca_line not in ("Part II 5a", "Part II 5e"))
+
+    def test_a_reviewed_part_ii_id_changes_nothing(self):
+        federal = {"agi": 80_000.0}
+        without = sch_ca_compute(_load_ca540({"use_tax": 1.0}, 2025),
+                                 federal, 2025)
+        for year, entry in _part_ii_rows():
+            if year == 2025:
+                with self.subTest(id=entry.id):
+                    reviewed = _load_ca540(
+                        {"use_tax": 1.0, "reviewed": [entry.id]}, year)
+                    self.assertEqual(
+                        sch_ca_compute(reviewed, federal, year), without)
+
+    def test_every_part_i_row_is_still_accepted(self):
+        seen = 0
+        for year in CALIFORNIA_YEARS:
+            for entry in load_catalog(year):
+                if entry.sch_ca_line.startswith("Part I "):
+                    seen += 1
+                    with self.subTest(year=year, id=entry.id):
+                        loaded = _load_ca540(
+                            {"divergences": [_block(entry)]}, year)
+                        self.assertEqual(len(loaded.divergences), 1)
+        self.assertGreater(seen, 800)
+
+    def test_an_entry_from_a_resolved_file_gets_the_same_message(self):
+        # Written by tenforty itself, then copied into a California file.
+        for year, entry in _part_ii_rows():
+            with self.subTest(year=year, id=entry.id):
+                written, = _ca540_to_yaml_dict(CA540Return(divergences=[
+                    CASchCAAdjustment(
+                        source=DivergenceSource.CATALOG_AUTO,
+                        sch_ca_line=entry.sch_ca_line,
+                        direction=DivergenceDirection.ADDITION, amount=1_000.0,
+                        description=entry.description,
+                        catalog_id=entry.id)]))["divergences"]
+                self.assertEqual(self._refusal(written, year),
+                                 self._refusal(_block(entry), year))
+
+    def test_a_hand_written_line_without_an_id_gets_the_message(self):
+        for line, applied in (("Part II 11", False), ("Part II line 11", False),
+                              ("Part II 5a", True), ("Part II line 5e", True)):
+            with self.subTest(line=line):
+                message = self._refusal(
+                    {"sch_ca_line": line, "amount": 5.0}, 2025)
+                self.assertIn(line, message)
+                self.assertEqual(
+                    "already makes this adjustment" in message, applied)
+
+    def test_a_part_i_entry_without_an_id_still_asks_for_one(self):
+        self.assertIn("must be a mapping with an `id` key", self._refusal(
+            {"sch_ca_line": _SUB_LINE, "amount": 5.0}, 2025))
+
+    def test_both_california_files_refuse(self):
+        entry = next(e for y, e in _part_ii_rows()
+                     if y == 2025 and e.sch_ca_line == "Part II 11")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            combined = yaml.safe_load(
+                (REPO_ROOT / "tests/fixtures/simple_w2.yaml").read_text())
+            combined["config"]["year"] = 2025
+            combined["ca540"] = {"divergences": [_block(entry)]}
+            path = tmp / "combined.yaml"
+            path.write_text(yaml.safe_dump(combined))
+            with self.assertRaisesRegex(ValueError, entry.id):
+                load_scenario(path)
+            (tmp / "out").mkdir()
+            with self.assertRaisesRegex(ValueError, entry.id):
+                emit_ca(make_ca_scenario(2025), tmp / "out",
+                        ca540={"divergences": [_block(entry)]})
+            self.assertEqual(list((tmp / "out").glob("*.pdf")), [])
 
 
 class LoadCa540IdKeyedTests(unittest.TestCase):

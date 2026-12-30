@@ -93,11 +93,9 @@ def _is_section_c(sch_ca_line: str) -> bool:
     "Part I §C 24b"). The §179A clean-fuel row labels as ``"Part I line 26"``
     (line 26 is the Section-C TOTAL line, and §179A is an adjustment-to-income),
     so it is ALSO Section C — a Col-B entry there RAISES CA AGI like every other
-    §C adjustment (line 26 is subtracted to form line 27). Everything else —
-    Part I Sections A/B income lines (incl. the 2021 "Part I line 1" §A
-    sub-letter), and any non-Part-I line (Part II itemized, Sch D 540, Schedule
-    D-1) — is treated as an income-side entry so its flat Col B/C contribution is
-    PRESERVED byte-for-byte (see the bug #11 note in ``compute``).
+    §C adjustment (line 26 is subtracted to form line 27). Every other Part I
+    line is income: Sections A and B, incl. the 2021 "Part I line 1" §A
+    sub-letter. ``compute`` refuses a line outside Part I before this is asked.
     """
     return sch_ca_line.startswith("Part I §C") or sch_ca_line == "Part I line 26"
 
@@ -107,6 +105,13 @@ def compute(ca540, federal_results: dict, year: int) -> dict:
         return {}
     auto = derive_auto_divergences(federal_results, year, ca540=ca540)
     all_divergences = list(ca540.divergences) + auto
+    # Only Part I feeds line 27 and so California AGI. The trailing space
+    # matters: "Part II" also starts with "Part I".
+    if outside := [adj.sch_ca_line for adj in all_divergences
+                   if not adj.sch_ca_line.startswith("Part I ")]:
+        raise ValueError(
+            f"Schedule CA (540): only a Part I line may adjust California "
+            f"AGI; got {', '.join(map(repr, outside))}.")
     subtractions = defaultdict(float)
     additions = defaultdict(float)
     for adj in all_divergences:
