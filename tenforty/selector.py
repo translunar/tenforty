@@ -1,6 +1,8 @@
 """Changed-forms selector for federal paper amendments (spec §4).
 
-Federal paper amendments attach ONLY the forms that changed or are new.
+Federal paper amendments attach the corrected Form 1040, always, and ONLY the
+other forms that changed or are new. The packet adds the 1040; this module
+answers what changed.
 Selection is machine-derived by comparing two already-built per-form
 emit-payload dict-sets (the as-filed run vs. the corrected run). These are
 pure dict comparisons: no I/O, no scenario execution, no PDF rendering.

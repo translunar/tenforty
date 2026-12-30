@@ -220,8 +220,8 @@ class PerCopyEmitTests(gate._EmitCase):
         names = [path.name for path in pdf_packet.ordered_members(
             emitted, pdf_packet.FEDERAL_INDIVIDUAL)]
         self.assertEqual(names, [
-            real["1040"].name, "f8582.pdf", "f4562_2025_rental_0.pdf",
-            "f4562_2025_sch_c_0.pdf", "f3115.pdf"])
+            real["1040"].name, "f4562_2025_rental_0.pdf",
+            "f4562_2025_sch_c_0.pdf", "f3115.pdf", "f8582.pdf"])
         self.assertEqual(
             pdf_packet.classify_key("f4562_sch_c_0"), "federal_individual")
         self.assertEqual(
@@ -240,15 +240,15 @@ class PerCopyEmitTests(gate._EmitCase):
         self.assertEqual(
             [path.stem for path in pdf_packet.ordered_members(
                 emitted, pdf_packet.FEDERAL_INDIVIDUAL)],
-            ["f8582", "f4562_rental_0", "f4562_rental_1", "f4562_sch_c_2",
-             "f4562_sch_c_10", "f3115"])
+            ["f4562_rental_0", "f4562_rental_1", "f4562_sch_c_2",
+             "f4562_sch_c_10", "f3115", "f8582"])
         # A single-copy return's key holds the same slot.
         self.assertEqual(
             [path.stem for path in pdf_packet.ordered_members(
                 {"f3115": Path("/x/f3115.pdf"), "f4562": Path("/x/f4562.pdf"),
                  "f8582": Path("/x/f8582.pdf")},
                 pdf_packet.FEDERAL_INDIVIDUAL)],
-            ["f8582", "f4562", "f3115"])
+            ["f4562", "f3115", "f8582"])
 
 
 class RetirementProofTests(gate._EmitCase):
