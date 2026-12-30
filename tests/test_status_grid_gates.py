@@ -67,6 +67,13 @@ def _federal_pending_transcription(year: int) -> Collection[str]:
     return getattr(module, "PENDING_TRANSCRIPTION", {})
 
 
+def _california_pending_transcription(year: int) -> Collection[str]:
+    """The same declaration for California."""
+    module = importlib.import_module(
+        f"tests.params_attestations.california_y{year}")
+    return getattr(module, "PENDING_TRANSCRIPTION", {})
+
+
 def params_gaps(
     grid: Mapping[int, tuple[str, ...]],
     *,
@@ -75,13 +82,15 @@ def params_gaps(
     load_f8962: Callable[[int], object],
     federal_pending: Callable[[int], Collection[str]] = (
         _federal_pending_transcription),
+    california_pending: Callable[[int], Collection[str]] = (
+        _california_pending_transcription),
 ) -> list[tuple[int, str, str]]:
     """(year, status, field) for every declared (year, status) whose column
     is missing from a per-status params field. California fields are checked
     only for years California supports, and are reported with the
     ``california.`` prefix; Form 8962 fields with the ``f8962.`` prefix.
 
-    A federal per-status field that is None is skipped only when the year's
+    A federal or California per-status field that is None is skipped only when the year's
     attestation declares it pending transcription (``for_status`` refuses it
     by name); a None that is not declared pending is a gap."""
     ca_years = set(years.CALIFORNIA_YEARS + years.CALIFORNIA_COMPUTE_ONLY_YEARS)
@@ -103,8 +112,12 @@ def params_gaps(
                     gaps.append((year, status, F8962_GAP_PREFIX + name))
             if california is None:
                 continue
+            pending_ca = california_pending(year)
             for name in PER_STATUS_CALIFORNIA_FIELDS:
-                if status not in getattr(california, name):
+                column = getattr(california, name)
+                if column is None and name in pending_ca:
+                    continue
+                if column is None or status not in column:
                     gaps.append((year, status, CALIFORNIA_GAP_PREFIX + name))
     return gaps
 
@@ -547,6 +560,20 @@ class PendingPerStatusFieldGateTests(unittest.TestCase):
         self.assertEqual(
             self._gaps(pending={self.FIELD}, load=live_without_single),
             [(2025, "single", self.FIELD)])
+
+    def test_california_follows_the_same_rule(self):
+        def pending(year):
+            return dataclasses.replace(ca_params.load(year),
+                                       standard_deduction=None)
+        for declared, gaps in (
+                ({"standard_deduction"}, []),
+                (set(), [(2025, "single", "california.standard_deduction")])):
+            with self.subTest(declared=declared):
+                self.assertEqual([gap for gap in params_gaps(
+                    {2025: ("single",)}, load_federal=load_federal,
+                    load_california=pending, load_f8962=f8962_params.load,
+                    california_pending=lambda year: declared)
+                    if gap[2] == "california.standard_deduction"], gaps)
 
     def test_registry_counts_an_always_none_per_status_field(self):
         all_years = years.FEDERAL_YEARS + years.FEDERAL_COMPUTE_ONLY_YEARS

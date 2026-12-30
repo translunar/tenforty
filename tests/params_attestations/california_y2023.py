@@ -176,7 +176,21 @@ ATTESTED: dict[str, object] = {
     # bound, minus $1). Attested the CalEITC-column figure (the maximum earnings
     # with which a taxpayer can qualify for CalEITC), not the YCTC/FYTC figure.
     "caleitc_max_earned_income": 30950,
+    "exemption_credit_reduction_agi_step": None,
+    "exemption_credit_reduction_per_step": None,
+    "itemized_limit_deduction_rate": None,
+    "itemized_limit_agi_rate": None,
+    "misc_deduction_agi_floor_rate": None,
+    "charitable_agi_limit_rate": None,
+    "line_62_income_threshold": None,
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "exemption_credit_reduction_agi_step": "Schedule CA Part II calculation, issue #48",
+    "exemption_credit_reduction_per_step": "Schedule CA Part II calculation, issue #48",
+    "itemized_limit_deduction_rate": "Schedule CA Part II calculation, issue #48",
+    "itemized_limit_agi_rate": "Schedule CA Part II calculation, issue #48",
+    "misc_deduction_agi_floor_rate": "Schedule CA Part II calculation, issue #48",
+    "charitable_agi_limit_rate": "Schedule CA Part II calculation, issue #48",
+    "line_62_income_threshold": "Schedule CA Part II calculation, issue #48",
 }

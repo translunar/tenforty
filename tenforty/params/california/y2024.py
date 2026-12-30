@@ -119,4 +119,12 @@ PARAMS = CaliforniaParams(
     # sha256 20e3839d80496445ad553b04651e984013bce6989ed1866fc93471b63dbb9761
     # Inclusive maximum = that bound less $1.
     caleitc_max_earned_income=31_950,
+    # Schedule CA Part II and Form 540 lines 32 and 62: pending transcription.
+    exemption_credit_reduction_agi_step=None,
+    exemption_credit_reduction_per_step=None,
+    itemized_limit_deduction_rate=None,
+    itemized_limit_agi_rate=None,
+    misc_deduction_agi_floor_rate=None,
+    charitable_agi_limit_rate=None,
+    line_62_income_threshold=None,
 )

@@ -50,6 +50,25 @@ class CaliforniaParams:
     # can qualify ("must be less than $X+1"). INCLUSIVE. Exerciser record
     # (R-S8-15): the per-year boundary pairs in tests/test_caleitc_gate.py.
     caleitc_max_earned_income: int
+    # Form 540 line 32, AGI Limitation Worksheet: each exemption credit falls
+    # by `per_step` for every `agi_step` (or part of one) of federal AGI over
+    # the threshold.
+    exemption_credit_reduction_agi_step: dict[str, int] | None
+    exemption_credit_reduction_per_step: int | None
+    # Schedule CA (540) line 29, Itemized Deductions Worksheet: the reduction
+    # is the smaller of these rates times the unprotected deductions and times
+    # federal AGI over the threshold.
+    itemized_limit_deduction_rate: float | None
+    itemized_limit_agi_rate: float | None
+    # Schedule CA (540) line 24: the share of federal AGI that lines 19-21
+    # must exceed.
+    misc_deduction_agi_floor_rate: float | None
+    # Schedule CA (540) lines 11 and 12: the share of federal AGI that gifts
+    # may reach.
+    charitable_agi_limit_rate: float | None
+    # Form 540 line 62: taxable income over this amount owes a further tax,
+    # which tenforty does not calculate.
+    line_62_income_threshold: int | None
 
     def for_status(self, status: "FilingStatus | str") -> "StatusView":
         """Projection of these params onto one filing status. Per-status
@@ -69,6 +88,7 @@ PER_STATUS_CALIFORNIA_FIELDS: tuple[str, ...] = (
     "rate_schedule",
     "renter_credit_agi_threshold",
     "renter_credit_amount",
+    "exemption_credit_reduction_agi_step",
 )
 
 
