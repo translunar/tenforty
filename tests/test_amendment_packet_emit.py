@@ -277,6 +277,32 @@ class AmendmentPacketEmitTests(unittest.TestCase):
             int(float(_read_v(out / "schedule_x_2024.pdf", smap["schedule_x_line7"]))),
             round(expected_sx["schedule_x_line7"]))
 
+    def test_no_form_that_is_filed_on_its_own_mails(self):
+        """Form 4868's estimate moves with the tax, so it always looks
+        changed; an extension request has no place in an amended return."""
+        for year in years.FEDERAL_YEARS:
+            with self.subTest(year=year):
+                original = _wages_and_interest_only(
+                    build_canonical_wage_investment_rental(year))
+                original = _bump_interest(original, 1_000.0)
+                filed_path, _ = self._write_federal_filed(original)
+                out = self.tmp / f"packet_{year}"
+                manifest = self.orch.run_amendment_packet(
+                    original, _bump_interest(original, 3_000.0),
+                    AmendmentCase(
+                        year=year, explanation="Corrected interest.",
+                        original_refund_received=0.0,
+                        original_refund_applied=0.0, original_tax_paid=0.0),
+                    filed_path, self.tmp / "unused_ca.yaml", out)
+                mailed = {m.filename for m in manifest.mailed_files}
+                self.assertIn(f"f1040sb_{year}.pdf", mailed)
+                self.assertNotIn("4868", " ".join(mailed))
+                self.assertEqual(manifest.dropped, ())
+                self.assertEqual({p.name for p in out.iterdir()},
+                                 mailed | {"packet_manifest.txt"})
+                self.assertNotIn(
+                    "4868", (out / "packet_manifest.txt").read_text())
+
     def test_happy_path_mfj_2025_native_with_amended_540(self):
         """declare-2025 (deferred from ca-2025): a married-filing-jointly 2025
         return -- now on the native spine -- amended by one income component,

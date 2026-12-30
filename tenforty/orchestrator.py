@@ -19,6 +19,7 @@ from tenforty.forms.depreciation.resolver import (
     resolve as resolve_depreciation,
 )
 from tenforty.oracle.engine import SpreadsheetEngine
+from tenforty.pdf_packet import STANDALONE_KEYS
 from tenforty.rounding import irs_round, irs_round_product
 from tenforty.tax_exempt_interest import tax_exempt_interest_total
 from tenforty.forms import f1040 as form_1040
@@ -4092,7 +4093,7 @@ class ReturnOrchestrator:
             num_seniors=form_f540.ca_senior_count(
                 scenario.config, params_california.load(scenario.config.year)),
             ca_itemized=ca_part_ii.get("ca_itemized_total"),
-            ca_withholding=int(ca_withholding),
+            ca_withholding=ca_withholding,
         )
         header_keys = {
             "f540_taxpayer_name": scenario.config.full_name,
@@ -4210,11 +4211,16 @@ class ReturnOrchestrator:
 
         # --- Federal changed-form attachments (full-emit federal years only) ---
         if year in years.FEDERAL_YEARS:
-            filed_specs = self._federal_individual_emit_specs(
-                eff_original, original_federal)
+            # A form filed on its own (Form 4868, an extension request) is no
+            # part of a return, so it is neither attached nor listed.
+            filed_specs = [
+                s for s in self._federal_individual_emit_specs(
+                    eff_original, original_federal)
+                if s.name not in STANDALONE_KEYS]
             corrected_specs = {
                 s.name: s for s in self._federal_individual_emit_specs(
-                    eff_amended, corrected_federal)}
+                    eff_amended, corrected_federal)
+                if s.name not in STANDALONE_KEYS}
             filed_payloads = {
                 s.name: self._federal_spec_payload(s) for s in filed_specs}
             corrected_payloads = {

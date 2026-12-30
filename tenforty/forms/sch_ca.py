@@ -93,11 +93,9 @@ def _is_section_c(sch_ca_line: str) -> bool:
     "Part I §C 24b"). The §179A clean-fuel row labels as ``"Part I line 26"``
     (line 26 is the Section-C TOTAL line, and §179A is an adjustment-to-income),
     so it is ALSO Section C — a Col-B entry there RAISES CA AGI like every other
-    §C adjustment (line 26 is subtracted to form line 27). Everything else —
-    Part I Sections A/B income lines (incl. the 2021 "Part I line 1" §A
-    sub-letter), and any non-Part-I line (Part II itemized, Sch D 540, Schedule
-    D-1) — is treated as an income-side entry so its flat Col B/C contribution is
-    PRESERVED byte-for-byte (see the bug #11 note in ``compute``).
+    §C adjustment (line 26 is subtracted to form line 27). Every other Part I
+    line is income: Sections A and B, incl. the 2021 "Part I line 1" §A
+    sub-letter. ``compute`` refuses a line outside Part I before this is asked.
     """
     return sch_ca_line.startswith("Part I §C") or sch_ca_line == "Part I line 26"
 
@@ -107,6 +105,13 @@ def compute(ca540, federal_results: dict, year: int) -> dict:
         return {}
     auto = derive_auto_divergences(federal_results, year, ca540=ca540)
     all_divergences = list(ca540.divergences) + auto
+    # Only Part I feeds line 27 and so California AGI. The trailing space
+    # matters: "Part II" also starts with "Part I".
+    if outside := [adj.sch_ca_line for adj in all_divergences
+                   if not adj.sch_ca_line.startswith("Part I ")]:
+        raise ValueError(
+            f"Schedule CA (540): only a Part I line may adjust California "
+            f"AGI; got {', '.join(map(repr, outside))}.")
     subtractions = defaultdict(float)
     additions = defaultdict(float)
     for adj in all_divergences:
@@ -326,6 +331,8 @@ def compute_part_ii_itemized(sch_a_results: dict) -> dict:
       local *income* tax (federal line 5a) and applies NO SALT cap. So CA
       deductible taxes = property + personal-property tax, uncapped, with the
       state-income-tax portion excluded.
+    - **Mortgage insurance premiums (line 8d, 2021 only).** Not deductible in
+      California: Col B takes out the whole federal line 8d.
     - **Mortgage / charity (lines 8, 11–14).** Conform for the amounts in
       scope — pass the federal values through. NOTE: CA's $1,000,000
       acquisition-debt limit (vs the federal $750,000) is OUT OF SCOPE; the
@@ -348,7 +355,8 @@ def compute_part_ii_itemized(sch_a_results: dict) -> dict:
     the federal cap took off. Line 7 then nets (A − B + C) to property plus
     personal-property tax, which is the section sum above.
 
-    Input-driven detail lines (1–3, 5a–5c, 8a, 11, 12) are emitted only when
+    Input-driven detail lines (1–3, 5a–5c, 8a, 8d, 11, 12, and Col B of 8e
+    and 10) are emitted only when
     nonzero, so an unused line stays blank; computed lines are always emitted.
     Lines 19–25 (2% miscellaneous deductions) and 27 (other adjustments) have
     no scenario input and are never emitted.
@@ -396,13 +404,15 @@ def compute_part_ii_itemized(sch_a_results: dict) -> dict:
     line_7 = {"col_a": line_5e, "subtractions": line_5e_subtraction,
               "additions": line_5e_addition}
     line_8a = fed("sch_a_line_8a_mortgage_interest")
-    line_10 = line_8a
+    line_8d = fed("sch_a_line_8d_mortgage_insurance")
+    line_8e = line_8a + line_8d
+    line_10 = line_8e
     line_11 = fed("sch_a_line_11_charity_cash")
     line_12 = fed("sch_a_line_12_charity_noncash")
     line_14 = line_11 + line_12
     line_17 = {
         "col_a": medical + line_7["col_a"] + line_10 + line_14,
-        "subtractions": line_7["subtractions"],
+        "subtractions": line_7["subtractions"] + line_8d,
         "additions": line_7["additions"],
     }
     line_18 = line_17["col_a"] - line_17["subtractions"] + line_17["additions"]
@@ -423,7 +433,8 @@ def compute_part_ii_itemized(sch_a_results: dict) -> dict:
         "7", "Col A less Col B plus Col C",
         line_7["col_a"] - line_7["subtractions"] + line_7["additions"],
         ca_taxes)
-    _part_ii_must_equal("10", "Col A (no adjustment)", line_10, mortgage)
+    _part_ii_must_equal(
+        "10", "Col A less Col B", line_10 - line_8d, mortgage)
     _part_ii_must_equal("14", "Col A (no adjustment)", line_14, charity)
     _part_ii_must_equal("18", "line 17 Col A less Col B plus Col C",
                         line_18, total)
@@ -435,7 +446,7 @@ def compute_part_ii_itemized(sch_a_results: dict) -> dict:
         _part_ii_key("5e", "subtractions"): line_5e_subtraction,
         _part_ii_key("5e", "additions"): line_5e_addition,
         **{_part_ii_key("7", col): amount for col, amount in line_7.items()},
-        _part_ii_key("8e", "col_a"): line_8a,
+        _part_ii_key("8e", "col_a"): line_8e,
         _part_ii_key("10", "col_a"): line_10,
         _part_ii_key("14", "col_a"): line_14,
         **{_part_ii_key("17", col): amount for col, amount in line_17.items()},
@@ -453,6 +464,10 @@ def compute_part_ii_itemized(sch_a_results: dict) -> dict:
         _part_ii_key("5b", "col_a"): line_5b,
         _part_ii_key("5c", "col_a"): line_5c,
         _part_ii_key("8a", "col_a"): line_8a,
+        _part_ii_key("8d", "col_a"): line_8d,
+        _part_ii_key("8d", "subtractions"): line_8d,
+        _part_ii_key("8e", "subtractions"): line_8d,
+        _part_ii_key("10", "subtractions"): line_8d,
         _part_ii_key("11", "col_a"): line_11,
         _part_ii_key("12", "col_a"): line_12,
     }

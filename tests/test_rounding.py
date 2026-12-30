@@ -1,4 +1,5 @@
 import unittest
+from decimal import Decimal
 
 from tenforty.rounding import irs_round, round4, round5
 
@@ -30,6 +31,40 @@ class IrsRoundTests(unittest.TestCase):
 
     def test_accepts_int_input(self):
         self.assertEqual(irs_round(15000), 15000)
+
+    def test_binary_noise_under_a_half_dollar_rounds_up(self):
+        # Exactly 897.50 and 112.50; as floats, a hair under each.
+        for amount, want in ((sum((1.93, 515.18, 380.39)), 898),
+                             (12_500 * 0.009, 113)):
+            with self.subTest(amount=amount):
+                self.assertLess(amount, want - 0.5)
+                self.assertEqual(irs_round(amount), want)
+                self.assertEqual(irs_round(-amount), -want)
+
+    def test_an_amount_really_under_a_half_dollar_rounds_down(self):
+        # Setting it to cents first would round twice, and give 101.
+        # The last is 138,538,308.63 x 0.07219 exactly: cents times a
+        # five-place rate has seven decimals, so six would be too few.
+        for amount, want in ((100.497, 100), (100.4999, 100),
+                             (10_001_080.4999997, 10_001_080)):
+            with self.subTest(amount=amount):
+                self.assertEqual(irs_round(amount), want)
+                self.assertEqual(irs_round(-amount), -want)
+
+    def test_every_cent_amount_rounds_exactly(self):
+        for dollars in (0, 1, 1_234, 99_999_999, 10**12):
+            for cents in range(100):
+                exact = Decimal(dollars * 100 + cents) / 100
+                want = dollars + (cents >= 50)
+                with self.subTest(exact=exact):
+                    self.assertEqual(irs_round(float(exact)), want)
+                    self.assertEqual(irs_round(-float(exact)), -want)
+
+    def test_whole_numbers_of_any_size_are_unchanged(self):
+        for amount in (2**52 - 1, 10**15, 10**18):
+            with self.subTest(amount=amount):
+                self.assertEqual(irs_round(amount), amount)
+                self.assertEqual(irs_round(-amount), -amount)
 
 
 class Round4Tests(unittest.TestCase):

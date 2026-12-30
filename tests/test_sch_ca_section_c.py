@@ -14,8 +14,13 @@ AGI — the opposite of what the flat formula does.
 These tests assert the form-netting behavior and FAIL against the flat compute;
 the section-partitioned compute in `sch_ca.py` makes them pass.
 """
+import functools
 import unittest
+from unittest import mock
 
+from tenforty import ca_divergences
+from tenforty.ca_divergences import CatalogDirection, load_catalog
+from tenforty.forms import sch_ca
 from tenforty.forms.sch_ca import compute as sch_ca_compute
 from tenforty.models import (
     CA540Return,
@@ -23,6 +28,7 @@ from tenforty.models import (
     DivergenceDirection,
     DivergenceSource,
 )
+from tenforty.years import CALIFORNIA_YEARS
 
 
 def _adj(line, direction, amount):
@@ -132,6 +138,62 @@ class ZeroSectionCBehaviorPreservationTests(unittest.TestCase):
         self.assertEqual(result["sch_ca_total_subtractions"], 0.0)
         self.assertEqual(result["sch_ca_total_additions"], 0.0)
         self.assertEqual(result["sch_ca_ca_agi"], 100_000.0)
+
+
+
+_ALLOWED = {
+    CatalogDirection.ADD: (DivergenceDirection.ADDITION,),
+    CatalogDirection.SUB: (DivergenceDirection.SUBTRACTION,),
+    CatalogDirection.BOTH: tuple(DivergenceDirection)}
+
+
+class OnlyPartIReachesAgiTests(unittest.TestCase):
+    """An adjustment built in code never passes through the loader."""
+
+    def setUp(self):
+        # Each lookup reads the year's catalog file; read it once here.
+        cached = functools.lru_cache(load_catalog)
+        for module in (ca_divergences, sch_ca):
+            patch = mock.patch.object(module, "load_catalog", cached)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_any_other_line_refuses(self):
+        for line in ("Part II 11", "Part II 5a", "Sch D 540", "Schedule D-1",
+                     "Part 1 §A 2", "Part III 1", "Part I", ""):
+            with self.subTest(line=line):
+                with self.assertRaisesRegex(ValueError, "Part I") as ctx:
+                    sch_ca_compute(CA540Return(divergences=[CASchCAAdjustment(
+                        source=DivergenceSource.USER, sch_ca_line=line,
+                        direction=DivergenceDirection.ADDITION, amount=1_000.0,
+                        description="synthetic")]), {"agi": 80_000.0}, 2025)
+                self.assertIn(repr(line), str(ctx.exception))
+
+    def test_line_27_is_line_10_less_line_26(self):
+        for year in CALIFORNIA_YEARS:
+            for entry in load_catalog(year):
+                if not entry.sch_ca_line.startswith("Part I "):
+                    continue
+                for direction in _ALLOWED[entry.direction]:
+                    with self.subTest(year=year, id=entry.id,
+                                      direction=direction.name):
+                        out = sch_ca_compute(CA540Return(divergences=[
+                            _adj(entry.sch_ca_line, direction, 1_000.0)]),
+                            {"agi": 80_000.0}, year)
+                        for column in ("subtractions", "additions"):
+                            line_10, line_26 = (
+                                out[f"sch_ca_line_part_i_{n}_total_{column}"]
+                                for n in (10, 26))
+                            self.assertEqual(out[f"sch_ca_total_{column}"],
+                                             line_10 - line_26)
+
+    def test_every_automatic_row_is_in_part_i(self):
+        for year in CALIFORNIA_YEARS:
+            rows = [e for e in load_catalog(year) if e.auto is not None]
+            self.assertTrue(rows)
+            for entry in rows:
+                with self.subTest(year=year, id=entry.id):
+                    self.assertTrue(entry.sch_ca_line.startswith("Part I "))
 
 
 if __name__ == "__main__":

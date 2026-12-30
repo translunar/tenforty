@@ -173,7 +173,7 @@ def compute(
     num_seniors: int = 0,
     ca_itemized: int | None = None,
     renter_credit_eligible: bool = False,
-    ca_withholding: int = 0,
+    ca_withholding: float = 0,
 ) -> dict[str, int | FilingStatus | None]:
     """California Form 540 final-liability compute.
 
@@ -198,7 +198,7 @@ def compute(
     (see the orchestrator call-site, which sums ``scenario.w2s`` by
     ``w.state == "CA"``); it stays a separate kwarg for the same reason
     ``num_dependents`` does — it derives from the federal scenario's W-2s,
-    not from CA540Return. Carried verbatim; never computed or capped here.
+    not from CA540Return. Rounded once here; never capped.
 
     Returns flat dict keyed by ``f540_<semantic>``; all values are int
     (post-``irs_round`` where the input is float).
@@ -219,19 +219,23 @@ def compute(
             f"phaseout formula not implemented in v1."
         )
 
-    # Truncate CA540Return float fields to int — preserves the
-    # pre-existing call-site contract (orchestrator did int(...) before
-    # passing in; tests/oracles assume the same truncation behavior).
-    estimated_payments = int(ca540.estimated_payments)
-    use_tax = int(ca540.use_tax)
-    estimated_tax_penalty = int(ca540.estimated_tax_penalty)
-    # Line 112: carried verbatim, stays None when unstated (the emit step
+    # Form 540 takes whole dollars, so each line rounds half up here, once,
+    # and everything below works from the printed amounts. An amount that
+    # several items feed (withholding, contributions) arrives as a sum that
+    # still has its cents.
+    estimated_payments = irs_round(ca540.estimated_payments)
+    use_tax = irs_round(ca540.use_tax)
+    estimated_tax_penalty = irs_round(ca540.estimated_tax_penalty)
+    withholding = irs_round(ca_withholding)
+    voluntary_total = irs_round(
+        sum(vc.amount for vc in ca540.voluntary_contributions))
+    # Line 112: rounded, stays None when unstated (the emit step
     # decides whether unstated is acceptable). Deliberately NOT part of
     # f540_total_liability, which is the tax position.
     interest_and_penalties = (
         None if ca540.interest_and_penalties is None
-        else int(ca540.interest_and_penalties))
-    ptet_credit = int(ca540.ptet_credit)
+        else irs_round(ca540.interest_and_penalties))
+    ptet_credit = irs_round(ca540.ptet_credit)
 
     std_ded = compute_standard_deduction(year, filing_status)
     deduction = max(std_ded, ca_itemized or 0)
@@ -248,9 +252,6 @@ def compute(
 
     # Renter's credit
     renters = _compute_renters_credit(year, filing_status, ca_agi) if renter_credit_eligible else 0
-
-    # Voluntary contributions
-    voluntary_total = sum(vc.amount for vc in ca540.voluntary_contributions)
 
     total_credits = exemption + renters + ptet_credit
 
@@ -304,10 +305,10 @@ def compute(
         # entirely until 2026-07-16 (f540 balance had no withholding line;
         # f540_line71_ca_withholding was producer-less), making
         # total_liability wrong by the full withholding for every CA W-2
-        # return. Carried verbatim from the scenario (summed upstream by
-        # state=="CA"), never computed or capped. Reference oracle models it
+        # return. Summed upstream from the scenario's W-2s (by
+        # state=="CA"), never capped. Reference oracle models it
         # identically (ca_540_reference line 71 → line 78 → balance).
-        - ca_withholding
+        - withholding
     )
 
     return {
@@ -323,14 +324,12 @@ def compute(
         "f540_renter_credit": renters,
         "f540_ptet_credit": ptet_credit,
         "f540_total_credits": irs_round(total_credits),
-        "f540_voluntary_contributions": irs_round(voluntary_total),
-        "f540_use_tax": irs_round(use_tax),
-        "f540_estimated_tax_penalty": irs_round(estimated_tax_penalty),
-        "f540_interest_and_penalties": (
-            None if interest_and_penalties is None
-            else irs_round(interest_and_penalties)),
-        "f540_estimated_payments": irs_round(estimated_payments),
-        "f540_line71_ca_withholding": irs_round(ca_withholding),
+        "f540_voluntary_contributions": voluntary_total,
+        "f540_use_tax": use_tax,
+        "f540_estimated_tax_penalty": estimated_tax_penalty,
+        "f540_interest_and_penalties": interest_and_penalties,
+        "f540_estimated_payments": estimated_payments,
+        "f540_line71_ca_withholding": withholding,
         "f540_total_liability": irs_round(final),
         "f540_filing_status": filing_status,
     }

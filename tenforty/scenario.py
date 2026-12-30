@@ -11,7 +11,9 @@ from tenforty import attestations as _attestations
 from tenforty import years as _years
 from tenforty.attestations import validate_load_time
 from tenforty.ca_divergences import (
+    is_part_ii_line,
     materialize_user_divergence,
+    refuse_part_ii_divergence,
     resolve_divergence_id,
 )
 from tenforty.params.federal import load as load_federal_params
@@ -940,6 +942,11 @@ def _load_ca_divergence(data: dict, year: int) -> "CASchCAAdjustment":
     column/line/description from the catalog so a user row can never disagree
     with it. Unknown keys, an unknown id, a non-positive amount, and the
     direction-key rules all fail closed (see ``ca_divergences``)."""
+    if (isinstance(data, dict) and "id" not in data
+            and is_part_ii_line(data.get("sch_ca_line"))):
+        # Copied from a resolved snapshot, or written by hand: asking for an
+        # id would only lead to this refusal.
+        refuse_part_ii_divergence(data["sch_ca_line"], data.get("catalog_id"))
     if not isinstance(data, dict) or "id" not in data:
         raise ValueError(
             "Each ca540.divergences entry must be a mapping with an `id` key "

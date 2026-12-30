@@ -1044,6 +1044,15 @@ for _y, _m, _fields in (
         (2025, _MAPPING_2025, _PART_II_FIELDS_2024)):
     _install_sch_ca_part_ii(_m, _fields, _PART_II_LINE_30_FIELD[_y])
 
+# Mortgage insurance premiums: line 8d is on the 2021 form only, and nothing
+# else puts an amount in Col B of lines 8e and 10.
+_MAPPING_2021.update({
+    _part_ii_key("8dA"): "4047",
+    _part_ii_key("8dB"): "4048",
+    _part_ii_key("8eB"): "4051",
+    _part_ii_key("10B"): "4057",
+})
+
 _SUPPRESSED_2021 = _SUPPRESSED_2021 | _PART_II_TRANSIT_KEYS
 _SUPPRESSED_2023 = _SUPPRESSED_2023 | _PART_II_TRANSIT_KEYS
 _SUPPRESSED_2022 = _SUPPRESSED_2023
