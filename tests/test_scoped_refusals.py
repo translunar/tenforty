@@ -32,6 +32,12 @@ from tests.helpers import (
 
 # refusal name -> "tests.module::Class::test_method" that makes it fire.
 FIRING_PROOFS: dict[str, str] = {
+    "ptc_answer_wrong_year":
+        "tests.test_f8962_2026_rules::EarlierYearsAreNotAskedTests::test_an_answer_refuses_at_load_before_its_first_year",
+    "ptc_below_poverty_line":
+        "tests.test_f8962_2026_rules::PovertyLineQuestionTests::test_unanswered_refuses_from_a_loaded_return",
+    "ptc_income_based_enrollment":
+        "tests.test_f8962_2026_rules::EnrollmentQuestionTests::test_unanswered_refuses_from_a_loaded_return",
     "form_1095a_tax_exempt_interest":
         "tests.test_tax_exempt_interest::Form1095AFieldRefusalTests::test_a_nonzero_amount_refuses_at_load",
     "invalid_tax_exempt_interest":
@@ -502,6 +508,9 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "depreciation_audit_unbuildable",
                 "form_1095a_tax_exempt_interest",
                 "invalid_tax_exempt_interest",
+                "ptc_answer_wrong_year",
+                "ptc_below_poverty_line",
+                "ptc_income_based_enrollment",
             ])
 
     def test_whole_return_entries_are_exactly_the_return_wide_ones(self):
@@ -511,7 +520,10 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "unacknowledged_listed_property",
              "depreciation_audit_unbuildable",
              "form_1095a_tax_exempt_interest",
-             "invalid_tax_exempt_interest"])
+             "invalid_tax_exempt_interest",
+             "ptc_answer_wrong_year",
+             "ptc_below_poverty_line",
+             "ptc_income_based_enrollment"])
 
     def test_names_are_unique(self):
         names = [r.name for r in attestations._SCOPED_REFUSALS]

@@ -29,10 +29,11 @@ from decimal import Decimal
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
+from tenforty import years as _years
 from tenforty.models import (
     FORM_3115_ASSET_ACCOUNTS, PERSONAL_PROPERTY_CLASSES,
     REAL_PROPERTY_CLASSES, SUPPORTED_RECOVERY_CLASSES, EntityType,
-    FilingStatus, Form3115, Form3115Asset, Scenario,
+    FilingStatus, Form1095A, Form3115, Form3115Asset, Scenario,
 )
 from tenforty.rounding import irs_round
 
@@ -2672,12 +2673,107 @@ _TAX_EXEMPT_INTEREST_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Premium tax credit: who may claim it ----------------------------------
+
+@dataclass(frozen=True)
+class PremiumCreditFacts:
+    """What the two eligibility questions turn on, once Form 8962 is figured.
+    `forms.f8962.compute` poses them by name with this subject; the ordinary
+    "schedules" pass carries a different one and finds nothing."""
+    block: Form1095A
+    year: int
+    percent_of_poverty_line: int    # line 5
+    credit: int                     # line 24
+
+
+def _ptc_answers_before_their_first_year(s: Scenario) -> list[str]:
+    if s.form_1095a is None:
+        return []
+    return [
+        f"form_1095a.{key} is stated on a tax year {s.config.year} return, "
+        f"but tenforty reads it only from tax year {first_year} on"
+        for key, first_year in (
+            ("ptc_no_income_based_enrollment",
+             _years.PTC_ENROLLMENT_QUESTION_FIRST_YEAR),
+            ("ptc_below_poverty_line_exception_met",
+             _years.PTC_POVERTY_LINE_QUESTION_FIRST_YEAR))
+        if getattr(s.form_1095a, key) is not None
+        and s.config.year < first_year]
+
+
+def _below_poverty_line(subject) -> list:
+    if (not isinstance(subject, PremiumCreditFacts)
+            or subject.year < _years.PTC_POVERTY_LINE_QUESTION_FIRST_YEAR
+            or subject.percent_of_poverty_line >= 100
+            or subject.block.ptc_below_poverty_line_exception_met is True):
+        return []
+    return [subject.block.ptc_below_poverty_line_exception_met]
+
+
+def _income_based_enrollment(subject) -> list:
+    if (not isinstance(subject, PremiumCreditFacts)
+            or subject.year < _years.PTC_ENROLLMENT_QUESTION_FIRST_YEAR
+            or subject.credit <= 0
+            or subject.block.ptc_no_income_based_enrollment is True):
+        return []
+    return [subject.block.ptc_no_income_based_enrollment]
+
+
+_PREMIUM_CREDIT_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="ptc_answer_wrong_year",
+        stage="load",
+        offenders=_ptc_answers_before_their_first_year,
+        message=lambda o: f"{'; '.join(o)}. Remove it.",
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="ptc_below_poverty_line",
+        stage="schedules",
+        offenders=_below_poverty_line,
+        message=lambda o: (
+            "Household income on Form 8962 line 5 is below 100% of the "
+            "federal poverty line, where the premium tax credit is allowed "
+            "only under an exception. "
+            + ("`form_1095a.ptc_below_poverty_line_exception_met` is false, "
+               "so no credit is allowed and any advance payments must be "
+               "worked out by hand: tenforty does not yet support this case."
+               if o[0] is False else
+               "`form_1095a.ptc_below_poverty_line_exception_met` is not "
+               "answered. The exception's conditions are in the Form 8962 "
+               "instructions, under household income below 100% of the "
+               "federal poverty line. Answer true if you meet all of them, "
+               "or false if you do not.")),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="ptc_income_based_enrollment",
+        stage="schedules",
+        offenders=_income_based_enrollment,
+        message=lambda o: (
+            "No premium tax credit is allowed for months of coverage that "
+            "came from a special enrollment period based only on income. "
+            + ("`form_1095a.ptc_no_income_based_enrollment` is false, so the "
+               "affected months must be removed from the credit, which "
+               "tenforty does not support. File this return by hand."
+               if o[0] is False else
+               "`form_1095a.ptc_no_income_based_enrollment` is not answered. "
+               "Answer true if none of your months came from such an "
+               "enrollment, or false if any did.")),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     _DEPRECIATION_SHAPE_REFUSALS + _DEPRECIATION_RESOLVER_REFUSALS
     + _DEPRECIATION_CONVENTION_REFUSALS + _DEPRECIATION_FORM_TRIGGER_REFUSALS
     + _PASSIVE_LOSS_REFUSALS + _SCHEDULE_E_PRINT_REFUSALS
     + _FORM_3115_REFUSALS + _DIRECT_DEPOSIT_REFUSALS
     + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
+    + _PREMIUM_CREDIT_REFUSALS
 )
 
 

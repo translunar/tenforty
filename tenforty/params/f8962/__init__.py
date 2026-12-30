@@ -54,12 +54,11 @@ class F8962Params:
     line5_400_boundary_inclusive: bool
     # True when the law denies the whole credit to a filer whose household
     # income is more than 400% of the poverty line (26 U.S.C. 36B(c)(1)(A)).
-    # None only while a year's value awaits transcription.
-    credit_income_ceiling_applies: bool | None
+    credit_income_ceiling_applies: bool
     # True when the law limits, for any filer, how much excess advance payment
     # must be repaid (line 28; 26 U.S.C. 36B(f)(2)(B)). False means all of it
-    # is repaid and repayment_caps is never read. None as above.
-    repayment_limited: bool | None
+    # is repaid and repayment_caps is never read.
+    repayment_limited: bool
     # The instructions' "for each additional person, add" amount for family
     # sizes beyond the largest one in fpl_48_by_family_size. None means not
     # yet transcribed: fpl_for_family_size then refuses every size outside

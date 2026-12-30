@@ -30,6 +30,18 @@ class F8962ParamsTests(unittest.TestCase):
             with self.subTest(year=year):
                 self.assertIs(load(year).line5_400_boundary_inclusive, False)
 
+    def test_repayment_limited_agrees_with_the_bands(self):
+        # An empty table must never be what signals full repayment: it could
+        # also mean "not transcribed".
+        from tenforty import years as year_manifest
+        for year in year_manifest.amendable_federal_years():
+            p = load(year)
+            with self.subTest(year=year):
+                self.assertIs(p.repayment_limited,
+                              all(p.repayment_caps.values()))
+                self.assertIs(p.repayment_limited,
+                              any(p.repayment_caps.values()))
+
     def test_applicable_figure_domain_edges_declared(self):
         for year in (2021, 2022, 2023, 2024, 2025):
             p = load(year)

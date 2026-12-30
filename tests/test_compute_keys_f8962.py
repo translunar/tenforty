@@ -139,10 +139,10 @@ class ModeledScopePinTests(_Rows):
 
 class KeyComesFromTheTableChoiceTests(unittest.TestCase):
     """Provenance (ruling A3): the key is set right after line 4 prices the
-    poverty table, in forms.f8962.compute, not as a free-standing constant."""
+    poverty table, in forms.f8962.figures, not as a free-standing constant."""
 
     def test_key_is_assigned_immediately_after_the_line_4_table_choice(self):
-        tree = ast.parse(inspect.getsource(form_f8962.compute))
+        tree = ast.parse(inspect.getsource(form_f8962.figures))
         body = tree.body[0].body
         targets = [
             (i, stmt) for i, stmt in enumerate(body)

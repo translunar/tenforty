@@ -49,6 +49,8 @@ def _params() -> F8962Params:
         repayment_caps={"single": ((200, 350), (300, 900), (400, 1500))},
         unemployment_rule=False,
         line5_400_boundary_inclusive=False,
+        credit_income_ceiling_applies=False,
+        repayment_limited=True,
     )
 
 
