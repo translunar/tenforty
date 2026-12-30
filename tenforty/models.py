@@ -807,6 +807,10 @@ class TaxReturnConfig:
     # prior_year_itemized is True. Enables the true SALT-cap benefit limitation
     # on the Sch 1 line-1 recovery (vs the old flat-ceiling approximation).
     prior_year_salt_paid: float | None = None
+    # Whether income reduced the SALT cap on the prior-year return. None =
+    # unanswered. Asked only when the refund's taxable part could depend on
+    # it (attestations, `prior_year_salt_cap_reduced`).
+    prior_year_salt_cap_was_reduced: bool | None = None
     # Filer's stated total federal estimated tax payments (Form 1040 line
     # 26). Verbatim passthrough: carried through exactly as supplied, never
     # computed, capped, or clamped. A negative value is refused at load
