@@ -616,18 +616,23 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
     ),
     Attestation(
         field="acknowledges_no_elective_payment_election",
-        triggered_when=_never,
+        triggered_when=_has_scorp,
         load_error=(
             "Scenario config field `acknowledges_no_elective_payment_election` "
             "is required and must be either true or false. Form 3800 "
             "elective payment elections (IRC §6417) are not computed by "
-            "tenforty v1. The 2025 Form 1120-S routes any elective payment "
-            "amount to line 24d via `s_corp_return.scope_outs.refundable_credits`; "
-            "set true to affirm awareness that v1 does not compute the "
-            "election and any value supplied externally must come from a "
-            "completed Form 3800 prepared off-platform."
+            "tenforty v1. From 2023, Form 1120-S line 24d takes an elective "
+            "payment amount from `s_corp_return.payments.refundable_credits`; "
+            "set true to affirm that there is no election, or that the amount "
+            "there comes from a completed Form 3800 you will attach. Set "
+            "false otherwise: compute will then refuse the 1120-S."
         ),
-        compute_error="",
+        compute_error=(
+            "`acknowledges_no_elective_payment_election` is false: this "
+            "corporation has an elective payment election, which is worked "
+            "out on Form 3800. tenforty does not prepare that form. Prepare "
+            "this Form 1120-S outside tenforty."
+        ),
     ),
 )
 

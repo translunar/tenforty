@@ -125,6 +125,11 @@ QUALIFIED_CONTRIBUTIONS_YEAR: int = 2021
 FORM_1062_FIRST_YEAR: int = 2026
 
 
+# First tax year whose Form 1120-S has a line for an elective payment election
+# amount (line 24d). Earlier forms have nowhere to put one.
+SCORP_ELECTIVE_PAYMENT_FIRST_YEAR: int = 2023
+
+
 # Full California pipeline: 540 compute + PDF emit + divergence catalog.
 CALIFORNIA_YEARS: tuple[int, ...] = (2021, 2022, 2023, 2024, 2025)
 

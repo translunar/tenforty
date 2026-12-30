@@ -800,9 +800,8 @@ class TaxReturnConfig:
     # Form 3800 elective payment election (IRC §6417) is out of scope; v1
     # does not compute or claim elective payment elections. Required at
     # load time so the user affirms awareness — the value reaches the PDF
-    # via line 24d only when supplied externally on
-    # `s_corp_return.scope_outs.refundable_credits` (mirroring §1374 /
-    # §1375 caller-supplied amounts).
+    # via line 24d (2023 and later) only when supplied externally on
+    # `s_corp_return.payments.refundable_credits`. False refuses the 1120-S.
     acknowledges_no_elective_payment_election: bool | None = None
     # --- CA-specific scope-out attestations (11 unconditional) ---
     acknowledges_no_540nr_filing: bool | None = None

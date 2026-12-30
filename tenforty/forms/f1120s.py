@@ -29,7 +29,9 @@ from tenforty.filing.statement_other_deductions import (
     other_deductions_footing_problem,
 )
 from tenforty.rounding import irs_round
-from tenforty.years import f1120s_other_deductions_line
+from tenforty.years import (
+    SCORP_ELECTIVE_PAYMENT_FIRST_YEAR, f1120s_other_deductions_line,
+)
 
 
 # `int` (not `float`) values: each entry is the rounded form of 0.0 per
@@ -184,7 +186,8 @@ def _compute_total_tax(r: SCorpReturn) -> dict:
     }
 
 
-def _compute_payments_and_balance(r: SCorpReturn, total_tax: dict) -> dict:
+def _compute_payments_and_balance(
+        r: SCorpReturn, total_tax: dict, year: int) -> dict:
     """Form 1120-S Payments (line 23a-23e) + balance (line 24 / 26)
     + line 25 / line 27 placeholders.
 
@@ -196,6 +199,14 @@ def _compute_payments_and_balance(r: SCorpReturn, total_tax: dict) -> dict:
     out of scope for v1).
     """
     p = r.payments
+    if p.refundable_credits and year < SCORP_ELECTIVE_PAYMENT_FIRST_YEAR:
+        raise NotImplementedError(
+            f"`s_corp_return.payments.refundable_credits` is "
+            f"{p.refundable_credits:,.2f}, but the {year} Form 1120-S has no "
+            f"line for it. It would raise total payments and the refund with "
+            f"nothing on the form to show why. Set it to 0 or prepare this "
+            f"return outside tenforty."
+        )
     line_23a = irs_round(p.estimated_tax_payments)
     line_23b = irs_round(p.prior_year_overpayment_credited)
     line_23c = irs_round(p.tax_deposited_with_7004)
@@ -542,7 +553,7 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
         **income,
         **deductions,
         **total_tax,
-        **_compute_payments_and_balance(r, total_tax),
+        **_compute_payments_and_balance(r, total_tax, scenario.config.year),
         **_compute_schedule_b(r),
         **schedule_k,
         "f1120s_sch_k1_allocations":

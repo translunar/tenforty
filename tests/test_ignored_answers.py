@@ -6,6 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from pypdf import PdfReader
+
+from tenforty.attestations import _ATTESTATIONS
 from tenforty.models import EntityType, ScheduleK1
 from tenforty.orchestrator import ReturnOrchestrator
 from tests._scorp_fixtures import _make_v1_scenario, set_tax_year
@@ -169,6 +172,47 @@ class ShareholderOwnershipTests(_Corporation):
 
     def test_no_means_nothing_without_a_corporation(self):
         self.orch.compute_federal(self.with_k1s(k1(), **{self.FIELD: False}))
+
+
+class ElectivePaymentTests(_Corporation):
+    FIELD = "acknowledges_no_elective_payment_election"
+
+    def with_amount(self, year, amount=700.0):
+        scenario = self.corporation(year)
+        scenario.s_corp_return.payments.refundable_credits = amount
+        return scenario
+
+    def test_no_refuses_the_corporation(self):
+        for year in YEARS:
+            with self.subTest(year=year):
+                self.refuses_the_corporation(
+                    self.corporation(year, **{self.FIELD: False}),
+                    self.FIELD, "Form 3800")
+
+    def test_an_amount_refuses_where_the_form_has_no_line(self):
+        for year in (2021, 2022):
+            for amount in (700.0, -700.0):
+                with self.subTest(year=year, amount=amount):
+                    self.refuses_the_corporation(
+                        self.with_amount(year, amount),
+                        "payments.refundable_credits", str(year))
+
+    def test_an_amount_prints_on_line_24d(self):
+        for year, box in ((2023, "f1_43[0]"), (2024, "f1_43[0]"),
+                          (2025, "f1_47[0]")):
+            with self.subTest(year=year):
+                results, printed = self.orch.run_full_federal_scorp_return(
+                    self.with_amount(year), self.tmp / str(year))
+                self.assertEqual(700, results["f1120s_total_payments"])
+                fields = PdfReader(str(printed["1120s"])).get_fields()
+                self.assertEqual("700", next(
+                    f.get("/V") for name, f in fields.items()
+                    if name.endswith(f"Page1[0].{box}")))
+
+    def test_the_question_names_the_real_input(self):
+        entry = next(a for a in _ATTESTATIONS if a.field == self.FIELD)
+        self.assertIn("s_corp_return.payments.refundable_credits",
+                      entry.load_error)
 
 
 if __name__ == "__main__":
