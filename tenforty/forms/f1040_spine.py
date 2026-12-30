@@ -427,7 +427,8 @@ def _nonitemizer_gift(
     disagree, or when one is missing and could change the deduction."""
     if params.nonitemizer_gift_cap is None:
         return 0
-    cap = params.for_status(scenario.config.filing_status).nonitemizer_gift_cap
+    view = params.for_status(scenario.config.filing_status)
+    cap = view.nonitemizer_gift_cap
     limit = max(0, agi) * params.charitable_cash_agi_limit_pct
 
     def countable(amount: float) -> int:
@@ -446,16 +447,19 @@ def _nonitemizer_gift(
 
     gift = countable(stated)
     if stated > itemized_gifts:
-        # A Form 1098 has no gifts, so Schedule A lacks this one. That matters
-        # only if itemizing could win or tie with all of it added.
-        from_1098s_alone = block is None and bool(scenario.form1098s)
-        if block is not None or (
-                from_1098s_alone
-                and schedule_a_total + stated >= std_deduction + gift):
+        # Only the block holds gifts, so without one Schedule A lacks this one.
+        # That matters only if itemizing could win or tie with all of it added.
+        # Without a Form 1098 Schedule A was not computed at all, so its total
+        # also lacks the state tax withheld on W-2s.
+        w2_state_tax = min(
+            irs_round(sum(w.state_tax_withheld for w in scenario.w2s)),
+            view.salt_cap_starting)
+        could_itemize = max(schedule_a_total, w2_state_tax) + stated
+        if block is not None or could_itemize >= std_deduction + gift:
             enforce_named_refusal(
                 "nonitemizer_gift_exceeds_itemized_gifts",
                 {"f1040": {"gift_over_itemized_gifts": [
-                    (stated, itemized_gifts, from_1098s_alone)]}})
+                    (stated, itemized_gifts, block is not None)]}})
     return gift
 
 

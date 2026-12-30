@@ -192,7 +192,7 @@ class GiftFloorEarlierYearsTests(_TestCase):
 
 
 def _resolve(total, stated, itemized_gifts=None, *, status="single",
-             agi=50_000, form1098s=(), params=None):
+             agi=50_000, form1098s=(), state_tax=(), params=None):
     """The deduction for a given Schedule A total. ``itemized_gifts`` None
     means there is no ``itemized_deductions`` block."""
     block = None if itemized_gifts is None else ItemizedDeductions(
@@ -200,7 +200,10 @@ def _resolve(total, stated, itemized_gifts=None, *, status="single",
     scenario = Scenario(
         config=_battery_config(YEAR, FilingStatus(status),
                                charitable_cash_nonitemizer=stated),
-        w2s=[], itemized_deductions=block, form1098s=list(form1098s))
+        w2s=[_w2(YEAR, "Example Employer", 50_000.0, 6_000.0,
+                 owner="taxpayer" if status == "married_filing_jointly"
+                 else None, state_tax_withheld=tax) for tax in state_tax],
+        itemized_deductions=block, form1098s=list(form1098s))
     with _params(**(params or GIFT)):
         return resolve_deductions(
             scenario, load(YEAR), agi, {"schedule_a_total": total})
@@ -299,6 +302,93 @@ class GiftLargerThanItemizedGiftsTests(_TestCase):
                 self.assertEqual(_resolve(
                     12_000, stated, form1098s=homeowner).total_deductions,
                     12_000)
+
+
+class GiftWithNothingItemizedTests(_TestCase):
+    """No block and no Form 1098, so Schedule A was never computed. Invented
+    standard deduction 10,000 and gift cap 400."""
+
+    WORDS = "itemizing could be better"
+
+    def test_refuses_only_if_itemizing_could_win_or_tie(self):
+        # state tax on each W-2, gift, refuses
+        for state_tax, gift, refuses in (
+                ((), 20_000, True), ((), 10_400, True), ((), 10_399, False),
+                ((10_200,), 900, True), ((10_000,), 400, True),
+                ((9_999,), 400, False),
+                ((9_900,), 900, True), ((9_500,), 900, True),
+                ((9_499,), 900, False), ((5_000, 4_500), 900, True),
+                ((2_500,), 300, False), ((9_999,), 0, False)):
+            with self.subTest(state_tax=state_tax, gift=gift):
+                if refuses:
+                    with self.assertRaisesRegex(ValueError, self.WORDS):
+                        _resolve(0, float(gift), state_tax=state_tax)
+                else:
+                    counted = min(gift, 400)
+                    got = _resolve(0, float(gift), state_tax=state_tax)
+                    self.assertEqual(
+                        (got.total_deductions, got.charitable_nonitemizer),
+                        (10_000 + counted, counted))
+
+    def test_state_tax_counts_only_up_to_the_cap_for_the_status(self):
+        for cap, refuses in ((9_500, True), (9_499, False)):
+            params = {**GIFT, "salt_cap_starting": {
+                s: 50_000 for s in STATUSES} | {"single": cap}}
+            with self.subTest(cap=cap):
+                if refuses:
+                    with self.assertRaisesRegex(ValueError, self.WORDS):
+                        _resolve(0, 900.0, state_tax=(25_000,), params=params)
+                else:
+                    self.assertEqual(_resolve(
+                        0, 900.0, state_tax=(25_000,),
+                        params=params).total_deductions, 10_400)
+
+    def test_an_unstated_gift_is_not_asked_about(self):
+        self.assertEqual(
+            _resolve(0, None, state_tax=(9_900,)).total_deductions, 10_000)
+
+    def _load_w2(self, state_tax, gift, **body):
+        scenario = self._load(
+            config={"charitable_cash_nonitemizer": gift}, **body)
+        scenario.w2s[0].state_tax_withheld = state_tax
+        return scenario
+
+    def test_it_fires_from_a_loaded_return(self):
+        with _params(**GIFT):
+            with self.assertRaises(ValueError) as ctx:
+                self.orch.compute_federal(self._load(
+                    config={"charitable_cash_nonitemizer": 20_000.0}))
+            for state_tax in (10_200.0, 9_900.0):
+                with self.subTest(state_tax=state_tax):
+                    with self.assertRaisesRegex(ValueError, self.WORDS):
+                        self.orch.compute_federal(
+                            self._load_w2(state_tax, 900.0))
+            ordinary = self.orch.compute_federal(self._load_w2(2_500.0, 300.0))
+        self.assertEqual(ordinary["total_deductions"], 10_300)
+        for words in ("mortgage interest", "property tax", "medical",
+                      "charitable_contributions", "state_income_tax",
+                      "not on a W-2", "added automatically", "form1098s"):
+            with self.subTest(words=words):
+                self.assertIn(words, str(ctx.exception))
+
+    def test_a_form_1098_total_already_has_the_state_tax(self):
+        # 6,000 of interest + 3,000 of state tax + the gift = 9,900. Counting
+        # the state tax again would pass the 10,400 standard route.
+        with _params(**GIFT):
+            result = self.orch.compute_federal(self._load_w2(
+                3_000.0, 900.0, form1098s=[{
+                    "lender": "Example Bank", "mortgage_interest": 6_000.0}]))
+        self.assertEqual(result["schedule_a_total"], 9_000)
+        self.assertEqual(result["total_deductions"], 10_400)
+
+    def test_following_the_message_counts_the_state_tax_once(self):
+        with _params(**GIFT):
+            result = self.orch.compute_federal(self._load_w2(
+                9_900.0, 900.0,
+                itemized_deductions={"charitable_contributions": 900.0}))
+        self.assertEqual(result["schedule_a_total"], 10_800)
+        self.assertEqual(result["total_deductions"], 10_800)
+        self.assertEqual(result["charitable_nonitemizer"], 0)
 
 
 class GiftNotStatedTests(_TestCase):

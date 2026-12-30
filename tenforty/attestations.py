@@ -2986,16 +2986,18 @@ _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
 # --- Itemized deductions ---------------------------------------------------
 
 def _gift_over_itemized_gifts_message(
-        stated: float, itemized: float, from_1098s_alone: bool) -> str:
-    if from_1098s_alone:
+        stated: float, itemized: float, has_block: bool) -> str:
+    if not has_block:
         return (
             f"You stated a cash gift of ${stated:,.2f} in "
-            f"`charitable_cash_nonitemizer`, but your home costs come from "
-            f"`form1098s`, which has no place for gifts. With the gift, "
-            f"itemizing could be better. Put your mortgage interest, property "
-            f"tax and gifts (`charitable_contributions`) all in the "
-            f"`itemized_deductions` block: when that block is present, "
-            f"tenforty ignores `form1098s`.")
+            f"`charitable_cash_nonitemizer`, and itemizing could be better for "
+            f"you. To compare the two, tenforty needs all your itemized "
+            f"amounts in the `itemized_deductions` block: mortgage interest, "
+            f"property tax, medical expenses, every gift "
+            f"(`charitable_contributions`), and state income tax that is not "
+            f"on a W-2 (`state_income_tax`). State tax withheld on a W-2 is "
+            f"added automatically, so do not enter it again. When the block is "
+            f"present, tenforty ignores `form1098s`.")
     return (
         f"You stated a cash gift of ${stated:,.2f} in "
         f"`charitable_cash_nonitemizer`, but only ${itemized:,.2f} in "
