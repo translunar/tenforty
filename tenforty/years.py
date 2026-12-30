@@ -191,6 +191,39 @@ SCHEDULE_C_FAMILY_YEARS: tuple[int, ...] = tuple(
     y for y in FEDERAL_YEARS if y >= SCHEDULE_C_FAMILY_FLOOR_YEAR
 )
 
+# Forms of a year that cannot print yet, and why. A return needing one refuses
+# and names it (`federal_forms_not_ready`). A form leaves this list when its
+# template and mapping land; tests/test_forms_waiting.py keeps it true.
+IRS_FORM_NOT_FINAL = "the IRS has not published the final form"
+NOT_MAPPED = "the form is final, but tenforty cannot fill it yet"
+FEDERAL_FORMS_WAITING: dict[int, dict[str, str]] = {
+    2026: {
+        "1040": NOT_MAPPED,
+        "4868": NOT_MAPPED,
+        "sch_1": NOT_MAPPED,
+        "sch_2": NOT_MAPPED,
+        "sch_a": IRS_FORM_NOT_FINAL,
+        "sch_b": NOT_MAPPED,
+        "sch_c": NOT_MAPPED,
+        "sch_d": NOT_MAPPED,
+        "sch_e": NOT_MAPPED,
+        "sch_se": NOT_MAPPED,
+        "4562": IRS_FORM_NOT_FINAL,
+        "8959": NOT_MAPPED,
+        "f8582": NOT_MAPPED,
+        "f8949": IRS_FORM_NOT_FINAL,
+        "f8962": NOT_MAPPED,
+        "f8995": IRS_FORM_NOT_FINAL,
+    },
+}
+
+
+def schedule_c_family_prints_or_waits(year: int) -> bool:
+    """True when that year's Schedule C family either prints or is refused by
+    name through FEDERAL_FORMS_WAITING. False means the policy floor."""
+    return year in SCHEDULE_C_FAMILY_YEARS or year in FEDERAL_FORMS_WAITING
+
+
 CALIFORNIA_FORMS: tuple[str, ...] = ("f540", "sch_ca", "sch_d_540", "ftb3532")
 
 # S-corporation form family. Decoupled from FEDERAL_YEARS: the S-corp

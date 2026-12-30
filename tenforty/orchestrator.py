@@ -57,6 +57,9 @@ from tenforty.forms import sch_d_540 as form_sch_d_540
 from tenforty.forms import f540 as form_f540
 from tenforty.forms import ftb3532 as form_ftb3532
 from tenforty.filing.pdf import PdfFiller
+from tenforty.form_1040_sources import (
+    FIRST_YEAR as FORM_1040_SOURCES_FIRST_YEAR)
+from tenforty.form_1040_sources import LineSource, forms_owed_to_lines
 from tenforty.verification.fill import (
     FillSpec, fill as chokepoint_fill, fill_spec_for)
 from tenforty.verification.record import (
@@ -703,6 +706,35 @@ class _FederalFormSpec:
     @property
     def field_formats(self) -> dict:
         return self.fill_spec.field_formats
+
+
+def refuse_waiting_forms(year: int, waiting: dict[str, str]) -> None:
+    """Refuse a return that needs forms tenforty cannot print yet, naming
+    them all at once."""
+    if not waiting:
+        return
+    from tenforty.mappings.catalog import CATALOG
+    names = "; ".join(
+        f"{CATALOG['federal', form].mapping_cls._FORM_NAME} ({why})"
+        for form, why in waiting.items())
+    raise NotImplementedError(
+        f"federal_forms_not_ready: this tax year {year} return needs forms "
+        f"that tenforty cannot print yet: {names}. The return was not "
+        "printed and nothing was written. compute_federal still works.")
+
+
+def refuse_lines_without_their_form(
+        year: int, owed: list[LineSource]) -> None:
+    """Refuse a Form 1040 line whose amount comes from a form that is not in
+    the return."""
+    if not owed:
+        return
+    lines = "; ".join(f"line {s.line} needs {s.title}" for s in owed)
+    raise NotImplementedError(
+        f"form_1040_line_without_its_form: on this tax year {year} return, "
+        f"Form 1040 takes an amount from a form that would not be printed "
+        f"with it: {lines}. The return was not printed and nothing was "
+        "written.")
 
 
 def _net_ptc_without_schedule_3(scenario: Scenario,
@@ -2505,7 +2537,6 @@ class ReturnOrchestrator:
         # Before anything is written: this method may be handed a Scenario
         # that never passed the loader or the compute entry.
         enforce_form_3115_refusals(scenario)
-        output_dir.mkdir(parents=True, exist_ok=True)
         filler = PdfFiller()
         recorder = recorder if recorder is not None else EmitRecorder()
 
@@ -2514,6 +2545,11 @@ class ReturnOrchestrator:
         # EVERY one. run_amendment_packet drives the same specs but fills only
         # the selector-chosen subset.
         plan = self._federal_individual_emit_plan(scenario, results)
+        # A return that will not print leaves the disk as it was.
+        for spec in plan.specs:
+            if spec.refusal is not None:
+                raise NotImplementedError(spec.refusal)
+        output_dir.mkdir(parents=True, exist_ok=True)
         emitted: dict[str, Path] = {
             spec.name: self._render_federal_spec(
                 filler, spec, output_dir, recorder)
@@ -2736,8 +2772,8 @@ class ReturnOrchestrator:
         refuse_eic_not_modeled(scenario)
         refuse_unmodeled_niit(scenario, results)
         if (scenario.schedule_c_businesses
-                and scenario.config.year
-                not in year_manifest.SCHEDULE_C_FAMILY_YEARS):
+                and not year_manifest.schedule_c_family_prints_or_waits(
+                    scenario.config.year)):
             raise NotImplementedError(
                 "PDF emission for a return with a Schedule C business is "
                 "supported for tax years "
@@ -2777,6 +2813,15 @@ class ReturnOrchestrator:
         # chokepoint, before any form is prepared.
         enforce_scoped_refusals(scenario, "emit")
         specs: list[_FederalFormSpec] = []
+        waiting = year_manifest.FEDERAL_FORMS_WAITING.get(year, {})
+        needed: set[str] = set()
+
+        def _prepare(form: str) -> bool:
+            """Record that the return needs ``form``; say whether to prepare
+            it. Once one needed form is waiting the return will refuse, so
+            nothing more is computed or mapped, only named."""
+            needed.add(form)
+            return not needed & waiting.keys()
 
         def _fed(basename: str) -> Path:
             return _PDFS_ROOT / "federal" / str(year) / basename
@@ -2803,33 +2848,35 @@ class ReturnOrchestrator:
             upstream["f8949"] = form_f8949.compute(scenario, upstream)
 
         # f1040 — results is already PDF-ready (forms.f1040.compute produced it).
-        specs.append(_FederalFormSpec(
-            name="1040", template=_fed("f1040.pdf"),
-            output_name=f"f1040_{year}.pdf",
-            form=("federal", "1040"), key=year,
-            fill_spec=fill_spec_for(Pdf1040, year),
-            values={**results, **self._form_1040_checkbox_values(
-                scenario, results,
-                aged_born_before=load_params(year).aged_born_before),
-                **self._form_1040_direct_deposit_values(scenario, results)},
-            # 1040 line 24 (total tax) is filled by a derivation (in the
-            # spec) rather than a result key: no key fills it on the native
-            # path, and the single shared implementation of the arithmetic
-            # lives in forms/f4868.py. See Pdf1040.get_derivations for why
-            # not a spine output key.
-            refusal=(_net_ptc_without_schedule_3(scenario, results)
-                     or _line_32_unfooted(year, results)),
-        ))
+        if _prepare("1040"):
+            specs.append(_FederalFormSpec(
+                name="1040", template=_fed("f1040.pdf"),
+                output_name=f"f1040_{year}.pdf",
+                form=("federal", "1040"), key=year,
+                fill_spec=fill_spec_for(Pdf1040, year),
+                values={**results, **self._form_1040_checkbox_values(
+                    scenario, results,
+                    aged_born_before=load_params(year).aged_born_before),
+                    **self._form_1040_direct_deposit_values(scenario, results)},
+                # 1040 line 24 (total tax) is filled by a derivation (in the
+                # spec) rather than a result key: no key fills it on the native
+                # path, and the single shared implementation of the arithmetic
+                # lives in forms/f4868.py. See Pdf1040.get_derivations for why
+                # not a spine output key.
+                refusal=(_net_ptc_without_schedule_3(scenario, results)
+                         or _line_32_unfooted(year, results)),
+            ))
 
-        specs.append(_FederalFormSpec(
-            name="4868", template=_fed("f4868.pdf"),
-            output_name=f"f4868_{year}.pdf",
-            form=("federal", "4868"), key=year,
-            fill_spec=fill_spec_for(Pdf4868, year),
-            values=form_4868.compute(scenario, upstream=upstream),
-        ))
+        if _prepare("4868"):
+            specs.append(_FederalFormSpec(
+                name="4868", template=_fed("f4868.pdf"),
+                output_name=f"f4868_{year}.pdf",
+                form=("federal", "4868"), key=year,
+                fill_spec=fill_spec_for(Pdf4868, year),
+                values=form_4868.compute(scenario, upstream=upstream),
+            ))
 
-        if self._should_emit_sch_b(scenario, results):
+        if self._should_emit_sch_b(scenario, results) and _prepare("sch_b"):
             sch_b_values = form_sch_b.compute(scenario, upstream=upstream)
             specs.append(_FederalFormSpec(
                 name="sch_b", template=_fed("f1040sb.pdf"),
@@ -2839,7 +2886,7 @@ class ReturnOrchestrator:
                 values=_flatten_sch_b_rows(sch_b_values),
             ))
 
-        if self._should_emit_sch_d(scenario):
+        if self._should_emit_sch_d(scenario) and _prepare("sch_d"):
             specs.append(_FederalFormSpec(
                 name="sch_d", template=_fed("f1040sd.pdf"),
                 output_name=f"f1040sd_{year}.pdf",
@@ -2849,7 +2896,7 @@ class ReturnOrchestrator:
                     form_sch_d.compute(scenario, upstream=upstream)),
             ))
 
-        if self._should_emit_8949_pdf(scenario, upstream):
+        if self._should_emit_8949_pdf(scenario, upstream) and _prepare("f8949"):
             # PdfF8949 keeps per-box repeater groups (box_a_rows, box_b_rows, …)
             # rather than the single-repeater {template, rows} shape, because
             # boxes A/B share page-1 PDF fields and D/E share page-2 fields. Each
@@ -2865,7 +2912,7 @@ class ReturnOrchestrator:
             ))
 
         sch_e_values: dict = {}
-        if self._should_emit_sch_e(scenario):
+        if self._should_emit_sch_e(scenario) and _prepare("sch_e"):
             part_i = form_sch_e.compute(scenario, upstream=upstream)
             # Merge: Part I scalars win for shared keys (e.g. taxpayer_name);
             # helper also emits sch_e_line_41_total_income (the line-41 grand
@@ -2939,7 +2986,8 @@ class ReturnOrchestrator:
                 values=sch_e_spec_values,
             ))
 
-        if self._should_emit_sch_a(scenario, {"f1040": results}):
+        if (self._should_emit_sch_a(scenario, {"f1040": results})
+                and _prepare("sch_a")):
             specs.append(_FederalFormSpec(
                 name="sch_a", template=_fed("f1040sa.pdf"),
                 output_name=f"f1040sa_{year}.pdf",
@@ -2948,7 +2996,8 @@ class ReturnOrchestrator:
                 values=form_sch_a.compute(scenario, upstream=upstream),
             ))
 
-        if self._should_emit_sch_1(scenario, {"f1040": results}):
+        if (self._should_emit_sch_1(scenario, {"f1040": results})
+                and _prepare("sch_1")):
             specs.append(_FederalFormSpec(
                 name="sch_1", template=_fed("f1040s1.pdf"),
                 output_name=f"f1040s1_{year}.pdf",
@@ -2959,7 +3008,7 @@ class ReturnOrchestrator:
                 ),
             ))
 
-        if self._should_emit_sch_2(scenario, results):
+        if self._should_emit_sch_2(scenario, results) and _prepare("sch_2"):
             specs.append(_FederalFormSpec(
                 name="sch_2", template=_fed("f1040s2.pdf"),
                 output_name=f"f1040s2_{year}.pdf",
@@ -2970,9 +3019,10 @@ class ReturnOrchestrator:
 
         # Schedule C — one PDF per business, ALWAYS indexed (sch_c_1,
         # sch_c_2, ...) so a single-business return needs no special case.
-        for number, line_values in enumerate(
-            sch_c_results.get("sch_c_businesses", []), start=1,
-        ):
+        businesses = sch_c_results.get("sch_c_businesses", [])
+        if businesses and not _prepare("sch_c"):
+            businesses = []
+        for number, line_values in enumerate(businesses, start=1):
             specs.append(_FederalFormSpec(
                 name=f"sch_c_{number}", template=_fed("f1040sc.pdf"),
                 output_name=f"f1040sc_{number}_{year}.pdf",
@@ -2984,7 +3034,7 @@ class ReturnOrchestrator:
 
         # Schedule SE — one form however many businesses (sch_se.compute
         # aggregates them).
-        if self._should_emit_sch_se(sch_se_results):
+        if self._should_emit_sch_se(sch_se_results) and _prepare("sch_se"):
             specs.append(_FederalFormSpec(
                 name="sch_se", template=_fed("f1040sse.pdf"),
                 output_name=f"f1040sse_{year}.pdf",
@@ -3010,6 +3060,8 @@ class ReturnOrchestrator:
         copies = [
             (recon_key, activity) for recon_key, activity in copies
             if form_4562.is_required_for(activity, year)]
+        if copies and not _prepare("4562"):
+            copies = []
         for recon_key, activity in copies:
             try:
                 copy_values = form_4562.compute_for(
@@ -3039,7 +3091,8 @@ class ReturnOrchestrator:
                     values=copy_values,
                 ))
 
-        if self._should_emit_8959(scenario, {"f1040": results}):
+        if (self._should_emit_8959(scenario, {"f1040": results})
+                and _prepare("8959")):
             specs.append(_FederalFormSpec(
                 name="8959", template=_fed("f8959.pdf"),
                 output_name=f"f8959_{year}.pdf",
@@ -3048,7 +3101,7 @@ class ReturnOrchestrator:
                 values=form_8959.compute(scenario, upstream=upstream),
             ))
 
-        if self._should_emit_8962(scenario):
+        if self._should_emit_8962(scenario) and _prepare("f8962"):
             # values = the f1040 results dict: the spine splats the full
             # f8962 detail-key family (f8962_line_*, f8962_month_*,
             # f8962_ui_box_checked) into it when a 1095-A is computed, so no
@@ -3076,7 +3129,7 @@ class ReturnOrchestrator:
             form_f8995.compute(scenario, upstream=upstream)
             if has_qbi_source else {}
         )
-        if self._should_emit_8995(f8995_values):
+        if self._should_emit_8995(f8995_values) and _prepare("f8995"):
             specs.append(_FederalFormSpec(
                 name="f8995", template=_fed("f8995.pdf"),
                 output_name=f"f8995_{year}.pdf",
@@ -3085,7 +3138,7 @@ class ReturnOrchestrator:
                 values=PdfF8995.presentation_values(f8995_values),
             ))
 
-        if self._should_emit_8582(scenario, upstream):
+        if self._should_emit_8582(scenario, upstream) and _prepare("f8582"):
             # Reuse sch_e_values if already computed above; otherwise compute
             # Part I now so 8582 has rental loss context even when Sch E wasn't
             # emitted (e.g. only passive K-1 activity, no rental property).
@@ -3105,6 +3158,14 @@ class ReturnOrchestrator:
                 fill_spec=fill_spec_for(PdfF8582, year).flattened(),
                 values=f8582_values,
             ))
+
+        owed = (forms_owed_to_lines(scenario, results, needed)
+                if year >= FORM_1040_SOURCES_FIRST_YEAR else [])
+        needed.update(s.form for s in owed if s.form in waiting)
+        refuse_lines_without_their_form(
+            year, [s for s in owed if s.form not in waiting])
+        refuse_waiting_forms(
+            year, {f: why for f, why in waiting.items() if f in needed})
 
         return _FederalEmitPlan(
             specs=specs, mid_quarter=mid_quarter,
@@ -4581,7 +4642,8 @@ class ReturnOrchestrator:
           workbook's Schedule 2 lines to be harvested.
         """
         from tenforty import years as year_manifest
-        if scenario.config.year not in year_manifest.SCHEDULE_C_FAMILY_YEARS:
+        if not year_manifest.schedule_c_family_prints_or_waits(
+                scenario.config.year):
             return False
         if "tax_liability_line24" in results:
             return False
