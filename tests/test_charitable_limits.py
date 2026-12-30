@@ -11,7 +11,9 @@ import yaml
 from tenforty import __main__ as cli
 from tenforty import charitable
 from tenforty.forms import sch_a
-from tenforty.models import CA540Return
+from tenforty.forms.f1040x import REQUIRED_FILED_KEYS
+from tenforty.models import AmendmentCase, CA540Return
+from tenforty.params.federal import load
 from tenforty.orchestrator import ReturnOrchestrator
 from tenforty.summary import SNAPSHOT_SCHEMA, cover_table
 from tests.synthetic_year_2026 import synthetic_2026
@@ -58,6 +60,14 @@ class QuestionTests(Asks):
         # 7,000 is over 20% of AGI, but the standard deduction still wins.
         result = computed(loaded(gifts(7_000.0, interest=0.0, wages=30_000.0)))
         self.assertGreater(result["standard_deduction"], 0)
+
+    def test_the_gifts_themselves_can_make_itemizing_win(self):
+        standard = load(2024).standard_deduction["single"]
+        upstream = {"f1040": {"agi": 50_000}}
+        with self.assertRaisesRegex(ValueError, ALL_CASH):
+            sch_a.compute(loaded(gifts(float(standard), interest=0.0)),
+                          upstream)     # a tie itemizes
+        sch_a.compute(loaded(gifts(standard - 1.0, interest=0.0)), upstream)
 
     def test_the_election_when_it_matters(self):
         answered = {ALL_CASH: True}
@@ -126,6 +136,18 @@ class LimitTests(Asks):
             60_000.0, 2021, **{ALL_CASH: True, ELECTION: True}))
         self.assertNotIn("qualified_contributions_elected", r)
 
+    def test_a_standard_deduction_filer_makes_no_election(self):
+        contents = gifts(19_000.0, 2021, interest=0.0, wages=30_000.0,
+                         **{ALL_CASH: True, ELECTION: True})
+        contents["config"].update(
+            filing_status="married_filing_jointly", spouse_first_name="Sam",
+            spouse_last_name="Example", spouse_ssn="000-00-0002",
+            spouse_birthdate="1985-06-15")
+        contents["w2s"][0]["owner"] = "taxpayer"
+        r = self._result(contents)
+        self.assertGreater(r["standard_deduction"], 0)
+        self.assertNotIn("qualified_contributions_elected", r)
+
     def test_schedule_a_prints_the_deductible_amount(self):
         with tempfile.TemporaryDirectory() as tmp:
             _, emitted = ReturnOrchestrator(
@@ -160,6 +182,27 @@ class CaliforniaTests(Asks):
                         NotImplementedError, "California.*50%"):
                     self._california(
                         gifts(50_001.0, year, **{ALL_CASH: True}))
+
+
+class AmendedPacketTests(unittest.TestCase):
+    def test_the_manifest_carries_the_election_note(self):
+        s = loaded(gifts(10_000.0, 2021))
+        amended = loaded(gifts(
+            75_000.0, 2021, **{ALL_CASH: True, ELECTION: True}))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            o = ReturnOrchestrator(spreadsheets_dir=root, work_dir=root)
+            results = o.compute_federal(s)
+            filed = root / "filed.yaml"
+            filed.write_text(yaml.safe_dump(
+                {k: results[k] for k in REQUIRED_FILED_KEYS}))
+            manifest = o.run_amendment_packet(s, amended, AmendmentCase(
+                year=2021, explanation="Corrected gifts.",
+                original_refund_received=0.0, original_refund_applied=0.0,
+                original_tax_paid=0.0), filed, None, root / "out")
+            text = (root / "out" / "packet_manifest.txt").read_text()
+        self.assertTrue(any("75000" in c for c in manifest.caveats))
+        self.assertIn("75000", " ".join(text.split()))
 
 
 class NoteTests(unittest.TestCase):
