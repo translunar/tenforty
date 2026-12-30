@@ -2824,12 +2824,20 @@ def _unusable_foreign_trust_answer(s: Scenario) -> list[str]:
             f"config.has_foreign_trust is stated on a tax year {year} return, "
             f"but tenforty asks it from "
             f"{_years.FOREIGN_TRUST_QUESTION_FIRST_YEAR}; remove it"]
-    if isinstance(answer, bool):
+    if answer is None or isinstance(answer, bool):
         return []
-    return [f"config.has_foreign_trust is required and must be true or false; "
-            f"got {answer!r}. {_foreign_trust_question(year)} A foreign trust "
-            f"requires Part III at any amount of income, so every {year} "
-            f"return must answer"]
+    return [f"config.has_foreign_trust must be true or false; got {answer!r}. "
+            f"{_foreign_trust_question(year)}"]
+
+
+def _unanswered_foreign_trust(s: Scenario) -> list[str]:
+    # A year with no Form 1040 yet refuses for that reason instead.
+    computable = (*_years.FEDERAL_YEARS, *_years.FEDERAL_COMPUTE_ONLY_YEARS)
+    if (s.config.year < _years.FOREIGN_TRUST_QUESTION_FIRST_YEAR
+            or s.config.year not in computable
+            or s.config.has_foreign_trust is not None):
+        return []
+    return [_foreign_trust_question(s.config.year)]
 
 
 def _foreign_trust(s: Scenario) -> list[str]:
@@ -2845,6 +2853,18 @@ _FOREIGN_TRUST_REFUSALS: tuple[ScopedRefusal, ...] = (
         stage="load",
         offenders=_unusable_foreign_trust_answer,
         message=lambda o: f"{'; '.join(o)}.",
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        # At compute, not load: an S corporation file loads through the same
+        # config and has no Schedule B.
+        name="foreign_trust_not_answered",
+        stage="compute",
+        offenders=_unanswered_foreign_trust,
+        message=lambda o: (
+            f"foreign_trust_not_answered: {o[0]} A foreign trust requires "
+            f"Part III at any amount of income, so this return must answer. "
+            f"Set config.has_foreign_trust to true or false."),
         whole_return=True,
     ),
     ScopedRefusal(

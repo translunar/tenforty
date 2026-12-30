@@ -1,18 +1,21 @@
 """Schedule B line 8 (from 2026): was there a foreign trust?
 
-Every 2026 return must answer when it loads, because the form requires Part
-III for a foreign trust at any amount. "Yes" refuses. The year is synthetic.
+Every 2026 individual return must answer before it is computed, because the
+form requires Part III for a foreign trust at any amount. An S corporation file
+is not asked. "Yes" refuses at load. The year is synthetic.
 """
 import tempfile
 import unittest
 from pathlib import Path
+
+import yaml
 
 from tenforty import years
 from tenforty.orchestrator import (
     ReturnOrchestrator, refuse_unless_foreign_answers_are_no,
 )
 from tenforty.scenario import load_scenario
-from tests.helpers import SPREADSHEETS_DIR
+from tests.helpers import REPO_ROOT, SPREADSHEETS_DIR
 from tests.synthetic_year_2026 import synthetic_2026
 from tests.test_eic_2026_refusal import _scenario, _write_yaml
 
@@ -41,11 +44,18 @@ class LoadTests(_Case):
                 if "has_foreign_trust" not in line))
         return load_scenario(path)
 
-    def test_no_answer_refuses_and_quotes_the_form(self):
+    def test_no_answer_loads(self):
         for answer in (_ABSENT, None):
             with self.subTest(answer=answer):
-                with self.assertRaises(ValueError) as ctx:
-                    self._load(answer)
+                self.assertIsNone(self._load(answer).config.has_foreign_trust)
+
+    def test_no_answer_refuses_to_compute_and_quotes_the_form(self):
+        orch = ReturnOrchestrator(SPREADSHEETS_DIR, self.tmp / "work")
+        for answer in (_ABSENT, None):
+            with self.subTest(answer=answer):
+                with self.assertRaisesRegex(
+                        ValueError, "^foreign_trust_not_answered: ") as ctx:
+                    orch.compute_federal(self._load(answer))
                 self.assertIn("has_foreign_trust", str(ctx.exception))
                 self.assertIn(_QUESTION, str(ctx.exception))
 
@@ -71,6 +81,19 @@ class LoadTests(_Case):
                     with self.assertRaisesRegex(ValueError, "remove it"):
                         self._load(answer, year)
             self.assertIsNone(self._load(year=year).config.has_foreign_trust)
+
+
+class SCorporationTests(_Case):
+    def test_an_s_corporation_file_is_not_asked(self):
+        # With 2026 on, the file loads and its corporate return computes.
+        data = yaml.safe_load(
+            (REPO_ROOT / "tests/fixtures/scorp_v1_smoke.yaml").read_text())
+        data["config"]["year"] = 2026
+        self.assertNotIn("has_foreign_trust", data["config"])
+        path = self.tmp / "scorp.yaml"
+        path.write_text(yaml.safe_dump(data))
+        orch = ReturnOrchestrator(SPREADSHEETS_DIR, self.tmp / "work")
+        self.assertTrue(orch.compute_corporate(load_scenario(path)))
 
 
 class PrintTests(_Case):

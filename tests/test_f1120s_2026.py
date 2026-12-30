@@ -41,7 +41,6 @@ class TaxYear2026ScorpTests(unittest.TestCase):
             )
         )
         sc["config"]["year"] = 2026
-        sc["config"]["has_foreign_trust"] = False
         s = _load_yaml_dict(sc)
         with tempfile.TemporaryDirectory() as td:
             orch = ReturnOrchestrator(
@@ -58,7 +57,6 @@ class TaxYear2026ScorpTests(unittest.TestCase):
             )
         )
         sc["config"]["year"] = 2026
-        sc["config"]["has_foreign_trust"] = False
         sc["s_corp_return"]["ca"] = {
             "first_year": False,
             "estimated_tax_payments": 800.0,
@@ -91,7 +89,6 @@ class TaxYear2026ScorpTests(unittest.TestCase):
             )
         )
         sc["config"]["year"] = 2026
-        sc["config"]["has_foreign_trust"] = False
         sr = sc["s_corp_return"]
         sr["name"] = "Example Advisory S Corp"
         sr["ein"] = "00-0000000"
