@@ -49,6 +49,7 @@ from tenforty.forms import sch_ca as form_sch_ca
 from tenforty.ca_divergences import (
     check_unaddressed_divergences,
     entry_citation,
+    check_reclassified_premiums,
     resolve_divergence_id,
 )
 from tenforty.models import (
@@ -94,6 +95,7 @@ from tenforty.mappings.pdf_f1120s import PdfF1120S
 from tenforty.mappings.pdf_f1120s_k1 import PdfF1120SK1
 from tenforty.filing.statement_199a import render_199a_statement_a
 from tenforty.filing.statement_sch_1_8z import render_sch_1_8z_statement
+from tenforty.filing.statement_sch_ca import render_sch_ca_statement
 from tenforty.filing.statement_other_deductions import (
     render_ca_100s_other_deductions_statement,
     render_other_deductions_statement,
@@ -3575,6 +3577,14 @@ class ReturnOrchestrator:
                             output_path, ca_results, recorder, filler=filler)
             emitted[basename] = output_path
 
+        for line in form_sch_ca.STATEMENT_LINES:
+            rows = ca_results.get(f"sch_ca_line_part_ii_{line}_statement_rows")
+            if rows:
+                emitted[f"sch_ca_line_{line}_stmt"] = render_sch_ca_statement(
+                    ca_results["sch_ca_taxpayer_name"],
+                    ca_results["sch_ca_taxpayer_ssn"], year, line, rows,
+                    output_dir / f"sch_ca_line_{line}_stmt_{year}.pdf")
+
         # Post-condition (spec §6.4): the 3532 is in the CA packet iff HoH.
         if ("ftb3532" in emitted) != ftb3532_required:
             raise AssertionError(
@@ -4001,8 +4011,13 @@ class ReturnOrchestrator:
         # no gate.)
         check_unaddressed_divergences(
             scenario, effective_ca540, scenario.config.year)
+        check_reclassified_premiums(
+            effective_ca540.divergences,
+            scenario.config.acknowledges_no_ic_worker_reclassification)
+        part_i, part_ii = form_sch_ca.split_parts(effective_ca540.divergences)
         sch_ca_results = form_sch_ca.compute(
-            effective_ca540, federal_results, scenario.config.year)
+            dataclasses.replace(effective_ca540, divergences=part_i),
+            federal_results, scenario.config.year)
         sch_d_540_results = form_sch_d_540.compute(federal_results)
         # Schedule CA Part II — CA itemized deductions, computed only when the
         # federal return actually APPLIED itemized deductions (see
@@ -4014,7 +4029,15 @@ class ReturnOrchestrator:
                 _scenario_with_effective_itemized(scenario),
                 {"f1040": federal_results},
             )
-            ca_part_ii = form_sch_ca.compute_part_ii_itemized(sch_a_full)
+            ca_part_ii = form_sch_ca.compute_part_ii_itemized(
+                sch_a_full, part_ii)
+        elif part_ii:
+            raise ValueError(
+                f"Schedule CA (540) Part II entries "
+                f"({', '.join(repr(d.catalog_id) for d in part_ii)}) adjust "
+                f"itemized deductions, but the federal return takes the "
+                f"standard deduction. tenforty cannot itemize for California "
+                f"only yet; prepare this California return outside tenforty.")
         # Attribution guard for CA 540 line 71. There are TWO CA-return entry
         # points and this covers the one __post_init__ CANNOT:
         #   1. scenario.ca540 is not None (combined-YAML / programmatic) —
@@ -4256,6 +4279,12 @@ class ReturnOrchestrator:
                     f"sch_ca_{year}.pdf",
                     "California Schedule CA (amended)",
                     "complete amended return"))
+                for line in form_sch_ca.STATEMENT_LINES:
+                    if statement := ca_pdfs.get(f"sch_ca_line_{line}_stmt"):
+                        mailed.append(MailedFile(
+                            statement.name,
+                            f"California Schedule CA line {line} statement",
+                            "complete amended return"))
                 if "sch_d_540" in ca_pdfs:
                     mailed.append(MailedFile(
                         f"sch_d_540_{year}.pdf",

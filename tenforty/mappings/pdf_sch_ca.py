@@ -976,31 +976,40 @@ _install_sch_ca_totals(2025, _MAPPING_2025, _CATALOG_CELLS_2025, _TOTAL_CELLS_20
 # numbers Part II in its own 4xxx/5xxx bands (it starts a page earlier);
 # 2022-2025 share one numbering, with the '540ca_form - ' prefix from 2024.
 _PART_II_TOKENS = (
-    "1", "2", "3", "4A",
+    "1", "2", "3", "4A", "4C",
     "5aA", "5aB", "5bA", "5cA", "5dA", "5eA", "5eB", "5eC",
+    "6_type", "6A", "6B", "6C",
     "7A", "7B", "7C",
-    "8aA", "8eA", "10A",
+    "8aA", "8aC", "8eA", "8eB", "8eC",
+    "9A", "9B", "9C", "10A", "10B", "10C",
     "11A", "12A", "14A",
+    "15A", "15B", "15C", "16A", "16B", "16C",
     "17A", "17B", "17C",
-    "18", "26", "28", "29",
+    "18", "26", "27_type", "27", "28", "29",
 )
 _PART_II_FIELDS_2021 = (
-    "4001", "4005", "4009", "4013",
+    "4001", "4005", "4009", "4013", "4015",
     "4016", "4017", "4019", "4022", "4025", "4028", "4029", "4030",
+    "4031", "4032", "4033", "4034",
     "4035", "4036", "4037",
-    "4038", "4050", "4056",
+    "4038", "4040", "4050", "4051", "4052",
+    "4053", "4054", "4055", "4056", "4057", "4058",
     "5001", "5004", "5010",
+    "5013", "5014", "5015", "5016", "5017", "5018",
     "5019", "5020", "5021",
-    "5022", "5031", "5034", "5035",
+    "5022", "5031", "5032", "5033", "5034", "5035",
 )
 _PART_II_FIELDS_2023 = (
-    "5001", "5002", "5003", "5004",
+    "5001", "5002", "5003", "5004", "5005",
     "5006", "5007", "5008", "5009", "5010", "5011", "5012", "5013",
+    "5014", "5015", "5016", "5017",
     "5018", "5019", "5020",
-    "5021", "5027", "5033",
+    "5021", "5022", "5027", "5028", "5029",
+    "5030", "5031", "5032", "5033", "5034", "5035",
     "6001", "6004", "6010",
+    "6013", "6014", "6015", "6016", "6017", "6018",
     "6019", "6020", "6021",
-    "6022", "6031", "6034", "6035",
+    "6022", "6031", "6032", "6033", "6034", "6035",
 )
 _PART_II_FIELDS_2024 = tuple(f"540ca_form - {n}" for n in _PART_II_FIELDS_2023)
 # Line 30 ("the larger of line 29 or your standard deduction ... Transfer the
@@ -1017,6 +1026,9 @@ _PART_II_TRANSIT_KEYS = frozenset({
     "sch_ca_part_ii_mortgage",
     "sch_ca_part_ii_charity",
     "ca_itemized_total",
+    # Rendered as a page of its own, not in a box.
+    *(f"sch_ca_line_part_ii_{line}_statement_rows"
+      for line in _sch_ca.STATEMENT_LINES),
 })
 
 
@@ -1044,13 +1056,10 @@ for _y, _m, _fields in (
         (2025, _MAPPING_2025, _PART_II_FIELDS_2024)):
     _install_sch_ca_part_ii(_m, _fields, _PART_II_LINE_30_FIELD[_y])
 
-# Mortgage insurance premiums: line 8d is on the 2021 form only, and nothing
-# else puts an amount in Col B of lines 8e and 10.
+# Mortgage insurance premiums: line 8d is on the 2021 form only.
 _MAPPING_2021.update({
     _part_ii_key("8dA"): "4047",
     _part_ii_key("8dB"): "4048",
-    _part_ii_key("8eB"): "4051",
-    _part_ii_key("10B"): "4057",
 })
 
 _SUPPRESSED_2021 = _SUPPRESSED_2021 | _PART_II_TRANSIT_KEYS

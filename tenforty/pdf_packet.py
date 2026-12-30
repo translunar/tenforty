@@ -125,6 +125,8 @@ CALIFORNIA = Packet(
     members=(
         PacketMember("f540"),
         PacketMember("sch_ca"),
+        PacketMember("sch_ca_line_21_stmt"),
+        PacketMember("sch_ca_line_27_stmt"),
         PacketMember("sch_d_540"),
         # FTB 3532, head-of-household returns only. The 540 booklet's
         # assembly graphic groups "Supporting California Schedules" after

@@ -1882,6 +1882,7 @@
   common: false
   pub1001_page: 22
   ircrtc: "R&TC 17053.86"
+  entry_refused: "it goes with the College Access Tax Credit, which tenforty cannot calculate. If it applies to this filer, prepare this California return outside tenforty"
 
 - id: "postsecondary-charitable-deduction-ca-disallows-for"
   sch_ca_line: "Part II 11"
@@ -2044,6 +2045,59 @@
   common: false
   pub1001_page: 24
   ircrtc: "—"
+  entry_refused: "this row covers several different adjustments. Enter the one that applies: utility-loan-interest-ca-allows, expenses-of-income-taxed-only-by-ca, expenses-of-income-not-taxed-by-ca, state-legislator-travel-ca-overnight-only or adoption-expenses-claimed-as-ca-credit"
+
+- id: "utility-loan-interest-ca-allows"
+  sch_ca_line: "Part II 27"
+  section_title: "Utility Loan Interest"
+  description: "Interest on a public utility loan for energy-efficient equipment in a California home; no federal deduction"
+  direction: "Add"
+  common: false
+  pub1001_page: 24
+  source_citation: "2021 Schedule CA (540) instructions, Part II line 27"
+  ircrtc: "—"
+
+- id: "expenses-of-income-taxed-only-by-ca"
+  sch_ca_line: "Part II 27"
+  section_title: "Expenses of Income Taxed Only by California"
+  description: "Expenses of producing income taxed by California but not federally"
+  direction: "Add"
+  common: false
+  pub1001_page: 24
+  source_citation: "2021 Schedule CA (540) instructions, Part II line 27"
+  ircrtc: "—"
+
+- id: "expenses-of-income-not-taxed-by-ca"
+  sch_ca_line: "Part II 27"
+  section_title: "Expenses of Income Not Taxed by California"
+  description: "Expenses deducted on the federal Schedule A for income California does not tax"
+  direction: "Sub"
+  common: false
+  pub1001_page: 24
+  source_citation: "2021 Schedule CA (540) instructions, Part II line 27"
+  ircrtc: "—"
+
+- id: "state-legislator-travel-ca-overnight-only"
+  sch_ca_line: "Part II 27"
+  section_title: "State Legislator Travel"
+  description: "State legislator travel: California allows only overnight travel away from home"
+  direction: "Sub"
+  common: false
+  pub1001_page: 24
+  source_citation: "2021 Schedule CA (540) instructions, Part II line 27"
+  ircrtc: "—"
+  entry_refused: "it reduces a travel deduction on the federal Schedule A, and tenforty has no federal amount for one, so there is nothing to remove"
+
+- id: "adoption-expenses-claimed-as-ca-credit"
+  sch_ca_line: "Part II 27"
+  section_title: "Adoption Expenses"
+  description: "Adoption expenses also claimed as the California adoption cost credit"
+  direction: "Sub"
+  common: false
+  pub1001_page: 24
+  source_citation: "2021 Schedule CA (540) instructions, Part II line 27"
+  ircrtc: "—"
+  entry_refused: "it goes with the California adoption cost credit, which tenforty cannot calculate. If it applies to this filer, prepare this California return outside tenforty"
 
 # ── Sch D 540 / Schedule D-1 ──────────────────────────────────────────────────
 # The 2021 full re-enum (adjudication 2026-07-19) re-labeled three rows in this
