@@ -51,6 +51,7 @@ from tenforty.orchestrator import (
     ReturnOrchestrator,
 )
 from tenforty.params.federal import load as load_federal_params
+from tenforty.scenario import _load_ca540
 from tests.fixtures.spine_battery import (
     build_canonical_wage_investment_rental,
     build_charitable_nonitemizer_2021,
@@ -383,6 +384,33 @@ class AmendmentPacketEmitTests(unittest.TestCase):
             filed_path, ca_filed_path, self.tmp / "packet")
         note, = [c for c in manifest.caveats if c.startswith("California: $")]
         self.assertIn(f"${agi - round(agi / 2):,}", note)
+
+    def test_the_manifest_says_schedule_p_must_be_attached(self):
+        # The home equity interest is on Schedule P line 4, and line 21 is
+        # over the exemption.
+        original = _with_ca(build_canonical_wage_investment_rental(2024))
+        entry = {"id": "100k-hel-interest-suspended-federally-unless-used-for",
+                 "amount": 12_000.0}
+        amended = dataclasses.replace(
+            original, ca540=dataclasses.replace(
+                original.ca540, divergences=[
+                    *original.ca540.divergences,
+                    *_load_ca540({"divergences": [entry]}, 2024).divergences]))
+        filed_path, orig_fed = self._write_federal_filed(original)
+        ca_filed_path, orig_ca = self._write_ca_filed(original, orig_fed)
+        manifest = self.orch.run_amendment_packet(
+            original, amended, AmendmentCase(
+                year=2024, explanation="Added home equity interest.",
+                original_refund_received=0.0, original_refund_applied=0.0,
+                original_tax_paid=0.0,
+                ca_original_refund_received=max(
+                    0.0, -orig_ca["f540_total_liability"]),
+                ca_original_refund_applied=0.0),
+            filed_path, ca_filed_path, self.tmp / "packet")
+        note, = [c for c in manifest.caveats if "Schedule P (540)" in c]
+        self.assertIn("Line 4: 12,000", note)
+        self.assertIn("Line 4: 12,000", (
+            self.tmp / "packet" / "packet_manifest.txt").read_text())
 
     def test_manifest_ca_divergences_three_buckets(self):
         """The packet manifest carries a CA Schedule CA divergences section with

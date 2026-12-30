@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from tenforty.params.status_view import StatusView
 
 RESULT_KEY = "sch_p_540"
+ATTACH_KEY = "sch_p_540_attach_by_hand"
 
 _ADDED_BACK = (
     ("1", "the standard deduction"),
@@ -117,9 +118,41 @@ def _loss_note(lines: Mapping[str, int], params: "StatusView",
             "one, the tax may not be owed.")
 
 
+def _attach_note(lines: Mapping[str, int],
+                 child_questions: list[str] | None) -> str | None:
+    """Who Must File: line 21 is more than line 22, with an entry on line 4 or
+    lines 7 to 13. The other reasons cannot apply here: a return that owes the
+    tax is refused, and tenforty takes at most two credits, neither of them in
+    Part III Section A1, A2 or C."""
+    if lines["21"] <= lines["22"] or not lines["4"]:
+        return None
+    listed = "\n".join(f"  Line {n}: {amount:,}"
+                       for n, amount in lines.items() if amount)
+    note = (
+        f"Schedule P (540) must be attached to this California return, and "
+        f"tenforty does not produce it. No alternative minimum tax is owed. "
+        f"The schedule is required because line 21 is more than line 22 and "
+        f"there is home equity interest on line 4. Prepare it by hand and "
+        f"attach it. Lines not listed are zero; Part III (credits) is not "
+        f"worked out here.\n{listed}")
+    if child_questions is not None:
+        note += ("\n  Line 22 is the lower exemption for some filers under "
+                 "24. It counts wages only as earned income.")
+        if child_questions:
+            answers = " and ".join(f"`ca540.{q}`" for q in child_questions)
+            note += f" To check that it applies, answer {answers}."
+    return note
+
+
+def notes(ca_results: Mapping) -> list[str]:
+    """What the filer must prepare by hand and attach."""
+    return list(ca_results.get(ATTACH_KEY, ()))
+
+
 def check(scenario: "Scenario", ca540: "CA540Return",
-          ca_results: Mapping) -> dict[str, dict[str, int]]:
-    """Schedule P's lines, under ``RESULT_KEY``. Raises NotImplementedError
+          ca_results: Mapping) -> dict:
+    """Schedule P's lines, under ``RESULT_KEY``, and under ``ATTACH_KEY`` a
+    note when the schedule must be attached. Raises NotImplementedError
     when the tax would be owed."""
     config = scenario.config
     params = california.load(config.year).for_status(config.filing_status)
@@ -138,4 +171,5 @@ def check(scenario: "Scenario", ca540: "CA540Return",
         if lines["26"]:
             raise NotImplementedError(_child_refusal(lines, questions)
                                       + _loss_note(lines, params, limit))
-    return {RESULT_KEY: lines}
+    note = _attach_note(lines, questions)
+    return {RESULT_KEY: lines, **({ATTACH_KEY: (note,)} if note else {})}

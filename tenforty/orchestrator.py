@@ -4450,6 +4450,7 @@ class ReturnOrchestrator:
         caveats.extend(charitable.notes(corrected_federal))
         if amended_scenario.ca540 is not None:
             caveats.extend(charitable.california_notes(corrected_ca))
+            caveats.extend(ca_minimum_tax.notes(corrected_ca))
         manifest = PacketManifest(
             year=year, mailed_files=tuple(mailed),
             dropped=dropped, caveats=tuple(caveats),

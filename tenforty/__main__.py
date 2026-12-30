@@ -11,7 +11,7 @@ from typing import TextIO
 
 import pypdf
 
-from tenforty import charitable, mortgage_insurance, pdf_packet, years
+from tenforty import ca_minimum_tax, charitable, mortgage_insurance, pdf_packet, years
 from tenforty.forms.depreciation.resolver import recon_groups
 from tenforty.orchestrator import NIIT_NOT_COMPUTED_KEY, ReturnOrchestrator
 from tenforty.rounding import irs_round
@@ -310,6 +310,13 @@ def _run_federal(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_california_notes(ca_results: dict) -> None:
+    for note in (*charitable.california_notes(ca_results),
+                 *ca_minimum_tax.notes(ca_results)):
+        print()
+        print(note)
+
+
 def _run_ca(args: argparse.Namespace) -> int:
     federal_yaml = args.federal_scenario
     if args.ca_scenario is not None:
@@ -344,9 +351,7 @@ def _run_ca(args: argparse.Namespace) -> int:
         federal_yaml_path=federal_yaml,
     )
     _print_mortgage_insurance_note(scenario)
-    for note in charitable.california_notes(ca_results):
-        print()
-        print(note)
+    _print_california_notes(ca_results)
 
     combined, retained = _assemble_packets_and_prune(
         emitted, args.output_dir, scenario.config.year,

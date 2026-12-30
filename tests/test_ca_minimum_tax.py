@@ -4,9 +4,12 @@ Every return below was worked by hand from that year's Schedule P (540), its
 instructions and the official tax table before the code ran.
 """
 
+import contextlib
 import dataclasses
+import io
 import unittest
 
+from tenforty import __main__, ca_minimum_tax
 from tenforty.models import FilingStatus, Form1099INT, ItemizedDeductions
 from tenforty.orchestrator import _ca540_to_yaml_dict
 from tenforty.scenario import _load_ca540
@@ -172,6 +175,70 @@ class ChildExemptionTests(unittest.TestCase):
             form1099_int=[Form1099INT(payer="Bank", interest=110_000.0)]))[0][
                 "sch_p_540"]
         self.assertEqual(lines["22"], 123_667)
+
+
+HOME_EQUITY = "100k-hel-interest-suspended-federally-unless-used-for"
+
+
+def home_equity(wages):
+    """2025 single. Property tax 6,000, home loan interest 5,000 and home
+    equity interest 1,200: deductions 12,200, of which Schedule P adds back
+    7,200. So line 21 is wages less 5,000. The exemption is 92,749."""
+    return (filer(2025, wages, property_tax=6_000.0, mortgage_interest=5_000.0),
+            {"divergences": [{"id": HOME_EQUITY, "amount": 1_200.0}]})
+
+
+class SchedulePRequiredTests(unittest.TestCase):
+    """No tax is owed, but the schedule must be attached."""
+
+    def notes(self, scenario, ca540):
+        return ca_minimum_tax.notes(emit_ca(scenario, ca540=ca540)[0])
+
+    def test_one_dollar_decides_it(self):
+        self.assertEqual(self.notes(*home_equity(97_749.0)), [])
+        [note] = self.notes(*home_equity(97_750.0))
+        # Taxable income 85,550; line 24 is 1 x 7%, so 0.
+        for text in ("Schedule P (540)", "attach", "home equity interest",
+                     "Line 3: 6,000", "Line 4: 1,200", "Line 14: 7,200",
+                     "Line 15: 85,550", "Line 19: 92,750", "Line 21: 92,750",
+                     "Line 22: 92,749", "Line 23: 1", "Line 25: 4,390"):
+            self.assertIn(text, note)
+        for absent in ("Line 1:", "Line 5:", "Line 26:", "under 24"):
+            self.assertNotIn(absent, note)
+
+    def test_no_adjustment_needs_no_schedule(self):
+        # Line 21 is 100,000, over the exemption, with nothing on line 4.
+        self.assertEqual(self.notes(filer(2025, 100_000.0), {}), [])
+
+    def test_a_filer_under_24_is_told_which_exemption_was_used(self):
+        # Wages 40,000 and interest 27,000: line 21 is 62,000. A child's
+        # exemption is 49,750, and 12,250 x 7% = 857.50.
+        scenario, ca540 = home_equity(40_000.0)
+        young = dataclasses.replace(
+            scenario, form1099_int=[Form1099INT(payer="Bank", interest=27_000.0)],
+            config=dataclasses.replace(
+                scenario.config, birthdate="2004-06-01"))
+        [note] = self.notes(young, ca540)
+        for text in ("Line 22: 49,750", "Line 24: 858", "lower exemption",
+                     "ca540.full_time_student"):
+            self.assertIn(text, note)
+        [note] = self.notes(young, {
+            **ca540, "full_time_student": True, "both_parents_deceased": False,
+            "earned_over_half_of_support": False})
+        self.assertIn("lower exemption", note)
+        self.assertNotIn("ca540.", note)
+        self.assertEqual(
+            self.notes(young, {**ca540, "full_time_student": False}), [])
+
+    def test_the_california_command_prints_it(self):
+        for wages, printed in ((97_749.0, False), (97_750.0, True)):
+            with self.subTest(wages=wages):
+                scenario, ca540 = home_equity(wages)
+                results, _ = emit_ca(scenario, ca540=ca540)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    __main__._print_california_notes(results)
+                self.assertEqual("Schedule P (540)" in out.getvalue(), printed)
 
 
 if __name__ == "__main__":
