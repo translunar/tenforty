@@ -104,6 +104,9 @@ class SpecialRateSaleTests(unittest.TestCase):
         for name, lots in {
             "a loss overall": (
                 sale("Coin", 3_000.0, **COIN), sale("Stock", -5_000.0)),
+            "a long-term gain, a loss overall": (
+                sale("Coin", 10_000.0, **COIN), sale("Stock", -8_000.0),
+                sale("S", -3_000.0, True)),
             "a long-term loss, a gain overall": (
                 sale("Cabin", 3_000.0, **LAND), sale("Stock", -5_000.0),
                 sale("S", 9_000.0, True)),
