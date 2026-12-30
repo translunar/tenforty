@@ -34,6 +34,9 @@ NO_OP_SENTINELS: dict[str, object] = {
     # int|None field: in a year without a non-itemizer charitable deduction the
     # params hold None (no cap), so the documented no-op sentinel is None.
     "nonitemizer_charitable_cap": None,
+    # None = the year has no minimum QBI deduction.
+    "qbi_minimum_deduction": None,
+    "qbi_minimum_active_income": None,
 }
 
 

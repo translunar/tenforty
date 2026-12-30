@@ -96,6 +96,9 @@ PARAMS = FederalParams(
     qbi_threshold={
         _S: 182_100, _MFS: 182_100, _HOH: 182_100, _MFJ: 364_200, _QW: 182_100,
     },
+    # 26 U.S.C. 199A(i) applies to tax years beginning after 2025.
+    qbi_minimum_deduction=None,
+    qbi_minimum_active_income=None,
     # 2023 SALT cap: flat pre-OBBBA $10k / $5k MFS, no income phaseout.
     # IRC §164(b)(6). salt_phaseout_threshold = None -> flat cap, never
     # raises for high MAGI.

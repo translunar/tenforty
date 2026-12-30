@@ -72,6 +72,12 @@ WAIVED: dict[str, str] = {
                              "add one when a medical itemizer enters scope",
     "prior_year_salt_cap": "battery pins prior_year_itemized=False, "
                            "short-circuiting the Sch 1 tax-benefit rule",
+    "qbi_minimum_deduction":
+        "None in every declared year; driven at its boundaries in "
+        "tests/test_qbi_minimum_deduction.py",
+    "qbi_minimum_active_income":
+        "None in every declared year; driven at its boundaries in "
+        "tests/test_qbi_minimum_deduction.py",
     "eic_income_ceiling": "exercised as the routing guard (scope gate), "
                           "not as a computed value",
     "excess_business_loss_threshold":

@@ -110,6 +110,8 @@ ATTESTED: dict[str, object] = {
         "head_of_household": 170050,  # "All Other Returns ... $170,050"
         "qualifying_widow": 170050,   # QSS takes the "All Other Returns" (single-side) value; §199A is joint-return-keyed
     },
+    "qbi_minimum_deduction": None,
+    "qbi_minimum_active_income": None,
     "salt_cap_starting": {
         # IRC §164(b)(6) flat cap, confirmed by 2022 Instructions for Schedule A (Form 1040),
         # Line 5: "generally limited to $10,000 ($5,000 if married filing separately)"
@@ -228,6 +230,8 @@ SOURCES: tuple[str, ...] = (
 )
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "qbi_minimum_deduction": "awaiting independent transcription",
+    "qbi_minimum_active_income": "awaiting independent transcription",
 }
 
 

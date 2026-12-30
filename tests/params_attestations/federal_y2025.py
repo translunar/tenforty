@@ -273,6 +273,8 @@ ATTESTED: dict[str, object] = {
         "head_of_household": 197300,
         "qualifying_widow": 197300,  # QSS = "all other returns" per Form 8995
     },
+    "qbi_minimum_deduction": None,
+    "qbi_minimum_active_income": None,
 
     # OBBBA TY2025 SALT cap: $40,000 ($20,000 MFS). Source: 2025 Sch A instr.
     "salt_cap_starting": {
@@ -433,4 +435,6 @@ ATTESTED: dict[str, object] = {
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "qbi_minimum_deduction": "awaiting independent transcription",
+    "qbi_minimum_active_income": "awaiting independent transcription",
 }

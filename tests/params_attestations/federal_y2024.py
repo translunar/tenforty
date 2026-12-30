@@ -213,6 +213,8 @@ ATTESTED: dict[str, object] = {
         "head_of_household": 191950,
         "qualifying_widow": 191950,  # QSS = "all other returns" per Form 8995
     },
+    "qbi_minimum_deduction": None,
+    "qbi_minimum_active_income": None,
 
     # TY2024 SALT cap (TCJA): flat $10,000 ($5,000 MFS). No income-based
     # phaseout in 2024. Source: 2024 Instructions for Schedule A (line 5e).
@@ -318,4 +320,6 @@ ATTESTED: dict[str, object] = {
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "qbi_minimum_deduction": "awaiting independent transcription",
+    "qbi_minimum_active_income": "awaiting independent transcription",
 }

@@ -23,6 +23,11 @@ class FederalParams:
     # generate year-correct synthetic W-2s.
     ss_wage_base: int
     qbi_threshold: dict[str, int]
+    # The smallest QBI deduction, and the QBI from businesses the filer
+    # materially participates in that earns it (26 U.S.C. 199A(i), Form 8995).
+    # The same for every filing status. Both None = the year has no minimum.
+    qbi_minimum_deduction: int | None
+    qbi_minimum_active_income: int | None
     # SALT cap structure (replaces the removed scalar salt_cap field).
     # Keys are FilingStatus.value strings throughout.
     # salt_phaseout_threshold = None  →  flat cap, no income-based reduction.

@@ -146,6 +146,8 @@ ATTESTED: dict[str, object] = {
         "head_of_household": 164900,   # all other returns: $164,900
         "qualifying_widow": 164900,    # QSS takes "all other returns" row: $164,900
     },
+    "qbi_minimum_deduction": None,
+    "qbi_minimum_active_income": None,
     "salt_cap_starting": {
         # Flat pre-OBBBA cap, IRC § 164(b)(6); 2021 Instr. Sch A, Line 5:
         # "generally limited to $10,000 ($5,000 if married filing separately)."
@@ -230,6 +232,8 @@ NOT_APPLICABLE: dict[str, str] = {
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "qbi_minimum_deduction": "awaiting independent transcription",
+    "qbi_minimum_active_income": "awaiting independent transcription",
 }
 
 

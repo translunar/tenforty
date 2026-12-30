@@ -90,6 +90,9 @@ PARAMS = FederalParams(
         # amount — adjudicated by Juno 2026-07-11 (Layer-1 catch).
         _MFJ: 394_600, _QW: 197_300,
     },
+    # 26 U.S.C. 199A(i) applies to tax years beginning after 2025.
+    qbi_minimum_deduction=None,
+    qbi_minimum_active_income=None,
     # OBBBA SALT cap structure for TY2025–2029 (IRC §164(b)(6) as amended).
     # Starting caps: $40k single/MFJ/HoH/QW; $20k MFS.
     # Phaseout: begins at $500k MAGI, rate 30%, floor at pre-OBBBA values.
