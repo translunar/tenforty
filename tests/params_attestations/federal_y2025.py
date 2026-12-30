@@ -132,6 +132,8 @@ SOURCES: tuple[str, ...] = (
     "(irs.gov/pub/irs-pdf/p596.pdf): Rules 1, 6, 11, 15, EIC Eligibility "
     "Checklist (p. 24), EIC Table (pp. 29-40) — cross-check of the eic_* "
     "zero-children fields.",
+    '26 U.S.C. 199A(i) '
+    'https://www.law.cornell.edu/uscode/text/26/199A',
 )
 
 # The only deliberately not-applicable field for 2025 is
@@ -140,6 +142,16 @@ SOURCES: tuple[str, ...] = (
 # no such cap exists for 2025. OBBBA gives 2025 a real SALT phaseout
 # (threshold, rate, floor all attested); ss_wage_base is human-verified.
 NOT_APPLICABLE: dict[str, str] = {
+    "qbi_minimum_deduction": (
+        'Section 199A(i) minimum deduction applies only to taxable '
+        'years beginning after 12/31/2025 (Pub. L. 119-21 sec. '
+        '70105(c)); none for this year.'
+    ),
+    "qbi_minimum_active_income": (
+        'Section 199A(i) minimum active income requirement applies '
+        'only to taxable years beginning after 12/31/2025; none for '
+        'this year.'
+    ),
     "nonitemizer_charitable_cap": (
         "No non-itemizer charitable cash deduction exists for TY2025. The "
         "temporary CARES/TCDTRA provision (Form 1040 line 12b, up to $300 "
@@ -435,6 +447,4 @@ ATTESTED: dict[str, object] = {
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
-    "qbi_minimum_deduction": "awaiting independent transcription",
-    "qbi_minimum_active_income": "awaiting independent transcription",
 }

@@ -45,6 +45,8 @@ SOURCES: tuple[str, ...] = (
     "https://www.irs.gov/pub/irs-prior/i1040gi--2021.pdf: 'Line 12b' "
     "(page 32) — charitable deduction for cash contributions if you don't "
     "itemize: 'Don't enter more than $300 ($600 if married filing jointly).'",
+    '26 U.S.C. 199A(i) '
+    'https://www.law.cornell.edu/uscode/text/26/199A',
 )
 
 ATTESTED: dict[str, object] = {
@@ -223,6 +225,16 @@ ATTESTED: dict[str, object] = {
 }
 
 NOT_APPLICABLE: dict[str, str] = {
+    "qbi_minimum_deduction": (
+        'Section 199A(i) minimum deduction applies only to taxable '
+        'years beginning after 12/31/2025 (Pub. L. 119-21 sec. '
+        '70105(c)); none for this year.'
+    ),
+    "qbi_minimum_active_income": (
+        'Section 199A(i) minimum active income requirement applies '
+        'only to taxable years beginning after 12/31/2025; none for '
+        'this year.'
+    ),
     "salt_phaseout_threshold": (
         "2021 SALT is the flat pre-OBBBA IRC § 164(b)(6) cap ($10,000; "
         "$5,000 MFS) with NO MAGI-based phaseout. The income-based phaseout "
@@ -232,8 +244,6 @@ NOT_APPLICABLE: dict[str, str] = {
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
-    "qbi_minimum_deduction": "awaiting independent transcription",
-    "qbi_minimum_active_income": "awaiting independent transcription",
 }
 
 

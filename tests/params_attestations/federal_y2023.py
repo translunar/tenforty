@@ -46,6 +46,16 @@ import math
 # in 2025. salt_phaseout_rate is a real 0.0 value (no reduction), not None, so
 # it needs no not-applicable declaration.
 NOT_APPLICABLE: dict[str, str] = {
+    "qbi_minimum_deduction": (
+        'Section 199A(i) minimum deduction applies only to taxable '
+        'years beginning after 12/31/2025 (Pub. L. 119-21 sec. '
+        '70105(c)); none for this year.'
+    ),
+    "qbi_minimum_active_income": (
+        'Section 199A(i) minimum active income requirement applies '
+        'only to taxable years beginning after 12/31/2025; none for '
+        'this year.'
+    ),
     "salt_phaseout_threshold": "No SALT phaseout under the 2023 flat cap (IRC §164(b)(6)); the phaseout regime begins with OBBBA in 2025.",
     "nonitemizer_charitable_cap": (
         "No non-itemizer charitable cash deduction exists for TY2023. The "
@@ -358,11 +368,11 @@ SOURCES: tuple[str, ...] = (
     "'Itemized Deductions or Standard Deduction' with no line 12b non-itemizer "
     "charitable cash deduction (nonitemizer_charitable_cap None; the 2020-2021 "
     "provision expired).",
+    '26 U.S.C. 199A(i) '
+    'https://www.law.cornell.edu/uscode/text/26/199A',
 )
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
-    "qbi_minimum_deduction": "awaiting independent transcription",
-    "qbi_minimum_active_income": "awaiting independent transcription",
 }
 
 

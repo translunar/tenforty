@@ -177,6 +177,16 @@ ATTESTED: dict[str, object] = {
 }
 
 NOT_APPLICABLE: dict[str, str] = {
+    "qbi_minimum_deduction": (
+        'Section 199A(i) minimum deduction applies only to taxable '
+        'years beginning after 12/31/2025 (Pub. L. 119-21 sec. '
+        '70105(c)); none for this year.'
+    ),
+    "qbi_minimum_active_income": (
+        'Section 199A(i) minimum active income requirement applies '
+        'only to taxable years beginning after 12/31/2025; none for '
+        'this year.'
+    ),
     "salt_phaseout_threshold": (
         "No SALT phaseout exists for TY2022: IRC §164(b)(6) imposes a flat "
         "$10,000 ($5,000 MFS) cap. The income-based phaseout regime begins with "
@@ -227,11 +237,11 @@ SOURCES: tuple[str, ...] = (
     "2022 Instructions for Form 1040 (and 1040-SR), https://www.irs.gov/pub/irs-prior/i1040gi--2022.pdf: "
     "Line 12 is 'Itemized Deductions or Standard Deduction' with no line 12b and no non-itemizer "
     "charitable cash deduction (nonitemizer_charitable_cap None — the 2020-2021-only provision expired).",
+    '26 U.S.C. 199A(i) '
+    'https://www.law.cornell.edu/uscode/text/26/199A',
 )
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
-    "qbi_minimum_deduction": "awaiting independent transcription",
-    "qbi_minimum_active_income": "awaiting independent transcription",
 }
 
 

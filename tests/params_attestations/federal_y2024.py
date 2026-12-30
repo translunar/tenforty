@@ -71,6 +71,8 @@ SOURCES: tuple[str, ...] = (
     "QSS QBI (§199A) threshold adjudicated by Juno against Rev. Proc. 2023-34 "
     "§3.27 verbatim, 2026-07-11: QSS falls under 'All Other Returns' "
     "($191,950), not the MFJ row — a Layer-1 attestation catch of a params bug.",
+    '26 U.S.C. 199A(i) '
+    'https://www.law.cornell.edu/uscode/text/26/199A',
 )
 
 # Fields that are None because they are DELIBERATELY NOT APPLICABLE for this
@@ -78,6 +80,16 @@ SOURCES: tuple[str, ...] = (
 # the two. (ss_wage_base was a couldn't-source None; it is now human-verified
 # by Juno and carries a real value.)
 NOT_APPLICABLE: dict[str, str] = {
+    "qbi_minimum_deduction": (
+        'Section 199A(i) minimum deduction applies only to taxable '
+        'years beginning after 12/31/2025 (Pub. L. 119-21 sec. '
+        '70105(c)); none for this year.'
+    ),
+    "qbi_minimum_active_income": (
+        'Section 199A(i) minimum active income requirement applies '
+        'only to taxable years beginning after 12/31/2025; none for '
+        'this year.'
+    ),
     "salt_phaseout_threshold": "No SALT phaseout under the 2024 flat cap (IRC §164(b)(6)); the phaseout regime begins with OBBBA in 2025.",
     "salt_phaseout_rate": "No phaseout rate under the 2024 flat cap — no income-based reduction exists to rate-limit.",
     "nonitemizer_charitable_cap": (
@@ -320,6 +332,4 @@ ATTESTED: dict[str, object] = {
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
-    "qbi_minimum_deduction": "awaiting independent transcription",
-    "qbi_minimum_active_income": "awaiting independent transcription",
 }
