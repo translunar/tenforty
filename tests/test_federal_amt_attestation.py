@@ -79,10 +79,10 @@ class FederalAmtRegistryEntryTests(unittest.TestCase):
         # ...and the MECHANISM that makes that the right direction, so the
         # word is not just an unexplained label a future edit could flip.
         self.assertIn("ADDITION to tax", compute_error)
-        # The alternative: the workbook path computes AMT, the native one
-        # does not.
-        self.assertIn("workbook", compute_error)
-        self.assertIn("NATIVE", compute_error)
+        # The way out: no return can be prepared on the workbook, so the
+        # message must not send anyone there.
+        self.assertIn("Prepare this return another way", compute_error)
+        self.assertNotIn("workbook", compute_error)
 
 
 class FederalAmtLoadTimeTests(unittest.TestCase):
