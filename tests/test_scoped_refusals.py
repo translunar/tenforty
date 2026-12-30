@@ -84,6 +84,10 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_state_refund_salt_phase_down::AnswerBeforeTheQuestionTests::test_any_answer_refuses_at_load",
     "prior_year_salt_cap_reduced":
         "tests.test_state_refund_salt_phase_down::RefusalTests::test_unanswered_refuses_from_a_loaded_return",
+    "opportunity_fund_answer_unusable":
+        "tests.test_sch_d_questions::OpportunityFundTests::test_a_quoted_answer_refuses",
+    "opportunity_fund_disposition":
+        "tests.test_sch_d_questions::OpportunityFundTests::test_yes_refuses_at_load_and_at_compute",
     "schedule_c_participation_unanswered":
         "tests.test_material_participation::ScheduleCTests::test_an_unanswered_business_does_not_print",
     "schedule_c_loss_participation_unanswered":
@@ -574,6 +578,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "ptc_income_based_enrollment",
                 "prior_year_salt_cap_answer_wrong_year",
                 "prior_year_salt_cap_reduced",
+                "opportunity_fund_answer_unusable",
+                "opportunity_fund_disposition",
                 "schedule_c_not_materially_participating",
                 "schedule_c_participation_unanswered",
                 "schedule_c_loss_participation_unanswered",
@@ -614,6 +620,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "ptc_income_based_enrollment",
              "prior_year_salt_cap_answer_wrong_year",
              "prior_year_salt_cap_reduced",
+             "opportunity_fund_answer_unusable",
+             "opportunity_fund_disposition",
              "charitable_carryover_not_modeled",
              "charitable_gift_kinds_unanswered",
              "charitable_gifts_not_all_cash",

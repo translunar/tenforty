@@ -1,5 +1,6 @@
 import dataclasses
 import datetime
+import logging
 import math
 import re
 from collections.abc import Mapping
@@ -130,6 +131,8 @@ from tenforty.models import (
     TaxReturnConfig,
 )
 from tenforty.types import UpstreamState
+
+log = logging.getLogger(__name__)
 
 _PDFS_ROOT = Path(__file__).parent.parent / "pdfs"
 
@@ -2976,13 +2979,27 @@ class ReturnOrchestrator:
             ))
 
         if self._should_emit_sch_d(scenario) and _prepare("sch_d"):
+            sch_d_values = form_sch_d.compute(scenario, upstream=upstream)
+            fund = scenario.config.disposed_of_qualified_opportunity_fund
+            if fund is None:
+                log.warning(
+                    "Schedule D's question about disposing of an investment "
+                    "in a qualified opportunity fund is not answered, so its "
+                    "boxes print blank. If you did not, add "
+                    "config.disposed_of_qualified_opportunity_fund: false. "
+                    "Otherwise answer it by hand before you file.")
             specs.append(_FederalFormSpec(
                 name="sch_d", template=_fed("f1040sd.pdf"),
                 output_name=f"f1040sd_{year}.pdf",
                 form=("federal", "sch_d"), key=year,
-                fill_spec=fill_spec_for(PdfSchD, year),
-                values=PdfSchD.presentation_values(
-                    form_sch_d.compute(scenario, upstream=upstream)),
+                fill_spec=fill_spec_for(PdfSchD, year).flattened(),
+                values={
+                    **PdfSchD.presentation_values(sch_d_values),
+                    **PdfSchD.answer_values({
+                        "sch_d_opportunity_fund": fund,
+                        **form_sch_d.routing_answers(
+                            sch_d_values,
+                            results.get("qualified_dividends") or 0)})},
             ))
 
         if self._should_emit_8949_pdf(scenario, upstream) and _prepare("f8949"):

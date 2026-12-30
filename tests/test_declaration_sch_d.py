@@ -108,9 +108,9 @@ def _sch_d_records():
 
 class SchDCoverageTests(unittest.TestCase):
     """Every declared state is exercised, every year. Line 21 is two-state
-    (value on a loss, nothing on a gain or zero: the loss-only key); every
-    other bound line is value-only (the computation emits it on every
-    Schedule D)."""
+    (value on a loss, nothing on a gain or zero: the loss-only key), and so
+    are the yes/no questions the form's routing can skip; every other bound
+    line is value-only (the computation emits it on every Schedule D)."""
 
     @classmethod
     def setUpClass(cls):
@@ -126,13 +126,14 @@ class SchDCoverageTests(unittest.TestCase):
         self.assertEqual(list(report.uncovered), [], "\n".join(
             map(str, report.uncovered)))
 
-    def test_line_21_is_the_one_two_state_bound_line(self):
+    def test_the_two_state_bound_lines(self):
         for year in YEARS:
             lines = sch_d.DECLARATIONS[year].lines
             with self.subTest(year=year):
                 self.assertEqual(
                     sorted(ln.line for ln in lines
-                           if ln.key and ln.single_state is None), ["21"])
+                           if ln.key and ln.single_state is None),
+                    ["17", "17(No)", "20", "20(No)", "21", "22", "22(No)"])
 
 
 if __name__ == "__main__":

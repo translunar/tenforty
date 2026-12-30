@@ -662,6 +662,10 @@ class TaxReturnConfig:
     # S-corp Schedule B answers of the same names under s_corp_return.)
     payments_requiring_1099s: bool | None = None
     filed_required_1099s: bool | None = None
+    # Schedule D, above Part I: "Did you dispose of any investment(s) in a
+    # qualified opportunity fund during the tax year?" None = unstated (boxes
+    # left blank, with a warning). True is refused: see attestations.
+    disposed_of_qualified_opportunity_fund: bool | None = None
     # CA Form 540 line 92 "you and your household had full-year health care
     # coverage" box (the individual-mandate attestation). None means UNSTATED.
     # Like digital_assets it is NOT required at load time or by the compute

@@ -3034,6 +3034,40 @@ _STATE_REFUND_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Schedule D: qualified opportunity funds -------------------------------
+
+_OPPORTUNITY_FUND_KEY = "config.disposed_of_qualified_opportunity_fund"
+
+_OPPORTUNITY_FUND_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="opportunity_fund_answer_unusable",
+        stage="load",
+        offenders=lambda s: [
+            answer for answer in
+            (s.config.disposed_of_qualified_opportunity_fund,)
+            if answer is not None and not isinstance(answer, bool)],
+        message=lambda o: (
+            f"{_OPPORTUNITY_FUND_KEY} must be true, false, or null "
+            f"(unanswered); got {o[0]!r}."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="opportunity_fund_disposition",
+        stage="load",
+        offenders=lambda s: [
+            s.config.year] if s.config.disposed_of_qualified_opportunity_fund
+        is True else [],
+        message=lambda o: (
+            f"{_OPPORTUNITY_FUND_KEY} is true. Disposing of an investment in "
+            f"a qualified opportunity fund during {o[0]} needs entries on "
+            f"Form 8949 that tenforty does not support, so it cannot produce "
+            f"this return."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 # --- Material participation ------------------------------------------------
 
 def _passive_schedule_c_businesses(s: Scenario) -> list[str]:
@@ -3366,6 +3400,7 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _FORM_1062_REFUSALS
     + _PREMIUM_CREDIT_REFUSALS
     + _STATE_REFUND_REFUSALS
+    + _OPPORTUNITY_FUND_REFUSALS
     + _PARTICIPATION_REFUSALS
     + _ITEMIZED_DEDUCTION_REFUSALS
     + _MORTGAGE_INSURANCE_REFUSALS
