@@ -42,6 +42,8 @@ ATTESTED: dict[str, object] = {
     # Worksheet 2, step 3: "Is the result 400 or more? • Yes. Enter 401
     # here and on line 5 of Form 8962." — inclusive of exactly 400%.
     "line5_400_boundary_inclusive": True,
+    "credit_income_ceiling_applies": None,
+    "repayment_limited": None,
     # Line 28 repayment limitation table, single filing status:
     # <200% FPL -> $325; <300% -> $800; <400% -> $1,350; >=400% -> no limit.
     "repayment_caps": {
@@ -104,4 +106,7 @@ ATTESTED: dict[str, object] = {
 # params must hold None too (absent on both sides): the field is unset, so
 # fpl_for_family_size refuses every family size outside the table instead
 # of extrapolating. Remove an entry when both A and B have transcribed it.
-PENDING_TRANSCRIPTION: dict[str, str] = {}
+PENDING_TRANSCRIPTION: dict[str, str] = {
+    "credit_income_ceiling_applies": "awaiting independent transcription",
+    "repayment_limited": "awaiting independent transcription",
+}

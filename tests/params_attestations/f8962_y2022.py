@@ -41,6 +41,8 @@ ATTESTED: dict[str, object] = {
     # the federal poverty line. Enter 401 here and on line 5 of Form
     # 8962." — strict: exactly 400% leaves line 5 at 400.
     "line5_400_boundary_inclusive": False,
+    "credit_income_ceiling_applies": None,
+    "repayment_limited": None,
     # Line 28 repayment limitation table, single filing status:
     # <200% FPL -> $325; <300% -> $825; <400% -> $1,400; >=400% -> no limit.
     "repayment_caps": {
@@ -103,4 +105,7 @@ ATTESTED: dict[str, object] = {
 # params must hold None too (absent on both sides): the field is unset, so
 # fpl_for_family_size refuses every family size outside the table instead
 # of extrapolating. Remove an entry when both A and B have transcribed it.
-PENDING_TRANSCRIPTION: dict[str, str] = {}
+PENDING_TRANSCRIPTION: dict[str, str] = {
+    "credit_income_ceiling_applies": "awaiting independent transcription",
+    "repayment_limited": "awaiting independent transcription",
+}

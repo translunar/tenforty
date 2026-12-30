@@ -49,6 +49,8 @@ PARAMS = F8962Params(
     # the federal poverty line. Enter 401 here and on line 5 of Form
     # 8962." — strict: exactly 400% leaves line 5 at 400.
     line5_400_boundary_inclusive=False,
+    credit_income_ceiling_applies=None,
+    repayment_limited=None,
     # Source: 2025 Instructions for Form 8962
     # (https://www.irs.gov/pub/irs-prior/i8962--2025.pdf),
     # sha256 f4ac86ada178e8aaaf98124b3450cad0cd5d84f7b16bcadd2dd47910e07bf9a2.
