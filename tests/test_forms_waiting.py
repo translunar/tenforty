@@ -65,6 +65,12 @@ def _k1(**amounts):
         **amounts)
 
 
+_CANCELLING = _k1(net_short_term_capital_gain=-500.0,
+                  net_long_term_capital_gain=500.0)
+_FUND = Form1099DIV(payer="Synthetic Fund", ordinary_dividends=4_000.0,
+                    capital_gain_distributions=4_000.0)
+
+
 def _parts(year):
     """What the return contains -> the forms it needs beside the 1040 and
     Form 4868, written out by hand."""
@@ -91,6 +97,12 @@ def _parts(year):
         "K-1 capital gain": (
             {"schedule_k1s": [_k1(net_long_term_capital_gain=5_000.0)]},
             {"sch_e", "sch_d"}),
+        "K-1 gains that cancel out": (
+            {"schedule_k1s": [_CANCELLING]}, {"sch_e", "sch_d"}),
+        "K-1 gains behind a fund distribution": (
+            {"schedule_k1s": [_CANCELLING], "form1099_div": [_FUND]},
+            {"sch_e", "sch_d", "sch_b"}),
+        "fund distribution only": ({"form1099_div": [_FUND]}, {"sch_b"}),
         # Itemizes from Form 1098 alone (issue #47).
         "Form 1098 only": (
             {"form1098s": [Form1098(lender="Synthetic Bank",
@@ -253,7 +265,7 @@ class LineWithoutItsFormTests(_Case):
         for source in form_1040_sources.LINE_SOURCES:
             with self.subTest(line=source.line, key=source.key):
                 results = {source.key: 5_000, "standard_deduction": 0}
-                scenario = self._return(form1099_b=[_lot()])
+                scenario = self._return()
                 owed = self._check(results, scenario=scenario)
                 self.assertEqual([s.key for s in owed], [source.key])
                 self.assertEqual(
@@ -272,21 +284,28 @@ class LineWithoutItsFormTests(_Case):
             with self.subTest(name):
                 self.assertEqual(self._check(results), [])
 
-    def test_schedule_d_is_owed_unless_all_of_line_7a_is_distributions(self):
-        fund = Form1099DIV(payer="Synthetic Fund", ordinary_dividends=0.0,
-                           capital_gain_distributions=4_000.0)
-        for name, amount, parts, owed in (
-                ("distributions only", 4_000, {}, False),
-                ("an amount from elsewhere", 4_001, {}, True),
-                ("K-1 gains that cancel out", 4_000, {"schedule_k1s": [
-                    _k1(net_short_term_capital_gain=-500.0,
-                        net_long_term_capital_gain=500.0)]}, True)):
+    def test_schedule_d_is_owed_for_the_source_not_the_amount(self):
+        for name, amount, k1s, owed in (
+                ("distributions only", 4_000, [], False),
+                ("an amount from elsewhere", 4_001, [], True),
+                ("K-1 gains hidden by a distribution", 4_000,
+                 [_CANCELLING], True),
+                ("K-1 gains that leave line 7a blank", None,
+                 [_CANCELLING], True)):
             with self.subTest(name):
-                scenario = self._return(form1099_div=[fund], **parts)
+                scenario = self._return(
+                    form1099_div=[_FUND] if amount else [], schedule_k1s=k1s)
                 self.assertEqual(
                     [s.form for s in self._check(
                         {"capital_gain_loss": amount}, scenario=scenario)],
                     ["sch_d"] if owed else [])
+
+    def test_distributions_alone_tick_schedule_d_not_required(self):
+        scenario = self._return(form1099_div=[_FUND])
+        results = self.orch.compute_federal(scenario)
+        self.assertEqual(results["capital_gain_loss"], 4_000)
+        self.assertTrue(self.orch._form_1040_checkbox_values(
+            scenario, results)["sch_d_not_required"])
 
     def test_a_dropped_form_that_is_ready_refuses(self):
         # Schedule 2 ready, and its gate wrongly silent.

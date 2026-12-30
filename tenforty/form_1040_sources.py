@@ -17,40 +17,40 @@ FIRST_YEAR = 2026
 _SCHEDULE_B_OVER = 1_500
 
 
-def _always(scenario: Scenario, results: dict) -> bool:
-    return True
-
-
 def _over_schedule_b_amount(key: str) -> Callable[[Scenario, dict], bool]:
-    return lambda scenario, results: results[key] > _SCHEDULE_B_OVER
+    return lambda scenario, results: (
+        (results.get(key) or 0) > _SCHEDULE_B_OVER)
 
 
 def _more_than_fund_distributions(scenario: Scenario, results: dict) -> bool:
-    """Line 7a goes without a Schedule D only when all of it is capital gain
-    distributions."""
+    """Line 7a goes without a Schedule D only when capital gain distributions
+    are its one source. Sales and K-1 gains need it even when they net to zero
+    or a distribution hides them."""
     if scenario.form1099_b or any(
             k1.net_short_term_capital_gain or k1.net_long_term_capital_gain
             or k1.section_1231_gain for k1 in scenario.schedule_k1s):
         return True
     distributions = sum(
         d.capital_gain_distributions for d in scenario.form1099_div)
-    return irs_round(results["capital_gain_loss"]) != irs_round(distributions)
+    return irs_round(results.get("capital_gain_loss") or 0) != irs_round(distributions)
 
 
 def _itemized(scenario: Scenario, results: dict) -> bool:
     """The route the return took, not whether it states an itemized block."""
-    return not results.get("standard_deduction")
+    return (bool(results.get("applied_deduction"))
+            and not results.get("standard_deduction"))
 
 
 @dataclasses.dataclass(frozen=True)
 class LineSource:
-    """One amount taken from another form. ``form`` is None for a form
-    tenforty never produces."""
+    """One amount taken from another form, needed when the line is not zero
+    or, if given, when ``when`` says so. ``form`` is None for a form tenforty
+    never produces."""
     line: str
     key: str
     form: str | None
     title: str
-    when: Callable[[Scenario, dict], bool] = _always
+    when: Callable[[Scenario, dict], bool] | None = None
 
 
 LINE_SOURCES: tuple[LineSource, ...] = (
@@ -130,8 +130,9 @@ LINES_NOT_CHECKED: dict[str, str] = {
 def forms_owed_to_lines(
     scenario: Scenario, results: dict, attached: Collection[str],
 ) -> list[LineSource]:
-    """The nonzero 1040 lines whose form is not among ``attached``."""
+    """The 1040 lines that need a form which is not among ``attached``."""
     return [
         source for source in LINE_SOURCES
-        if results.get(source.key) and source.when(scenario, results)
-        and source.form not in attached]
+        if source.form not in attached
+        and (source.when(scenario, results) if source.when
+             else results.get(source.key))]
