@@ -143,17 +143,16 @@ class ExcessSocialSecurityGuardTests(unittest.TestCase):
         self.assertIn("Schedule 3 line 11", str(ctx.exception))
 
     def test_guard_runs_ahead_of_the_workbook_route(self):
-        # MFS is not on the native grid, so this scenario would route to
-        # the workbook; the refusal must come first.
+        # No production return is off the spine, so the split is forced.
         scenario = Scenario(
-            config=dataclasses.replace(
-                _battery_config(_YEAR, _S),
-                filing_status=FilingStatus.MARRIED_FILING_SEPARATELY),
+            config=_battery_config(_YEAR, _S),
             w2s=[_w2_at_maximum(_YEAR, "Synthetic Employer A"),
                  _w2_at_maximum(_YEAR, "Synthetic Employer B")])
         with mock.patch.object(
                 ReturnOrchestrator, "_compute_1040_via_workbook",
-                side_effect=AssertionError("routed to the workbook")):
+                side_effect=AssertionError("routed to the workbook")
+        ), mock.patch.object(ReturnOrchestrator, "_scenario_in_spine_scope",
+                             return_value=False):
             with self.assertRaisesRegex(NotImplementedError,
                                         "Schedule 3 line 11"):
                 self._compute(scenario)

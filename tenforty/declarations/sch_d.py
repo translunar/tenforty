@@ -266,7 +266,7 @@ _LINES_2021 = (
              "Do you have qualified dividends on Form 1040, 1040-SR, or "
              "1040-NR, line 3a?",
              NearLabel("Do you have qualified dividends on Form 1040,",
-                       LabelRelation.AFTER_WRAPPED),
+                       LabelRelation.ROW_BELOW_LABEL),
              NearLabel("No. Complete the rest of Form 1040,",
                        LabelRelation.LEFT_OF)),
 )

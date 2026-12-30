@@ -312,6 +312,54 @@ class BatteryRowTests(unittest.TestCase):
                                    load(2021).standard_deduction["single"])
 
 
+class HandWorkedReturnTests(unittest.TestCase):
+    """Four invented 2021 returns, worked by hand from the official 2021 form
+    and instructions by someone who had not seen this code. These use the real
+    2021 params."""
+
+    LINES = {
+        "5e": "sch_a_line_5e_salt_capped",
+        "8a": "sch_a_line_8a_mortgage_interest",
+        "8d": "sch_a_line_8d_mortgage_insurance",
+        "8e": "sch_a_line_8e_mortgage_total",
+        "10": "sch_a_line_10_interest_total",
+        "14": "sch_a_line_14_charity_total",
+        "17": "sch_a_line_17_total",
+    }
+    # status, AGI, state tax, property tax, interest, premiums, gifts
+    # -> lines 5e, 8a, 8d, 8e, 10, 14, 17
+    RETURNS = {
+        "A": (("single", 84_300, 0, 4_215, 9_840, 1_326, 1_150),
+              (4_215, 9_840, 1_326, 11_166, 11_166, 1_150, 16_531)),
+        "B": (("married_filing_jointly", 103_450, 0, 7_260, 21_375, 2_418,
+               2_900),
+              (7_260, 21_375, 1_451, 22_826, 22_826, 2_900, 32_986)),
+        "C": (("head_of_household", 112_700, 0, 6_135, 16_480, 1_875, 900),
+              (6_135, 16_480, 0, 16_480, 16_480, 900, 23_515)),
+        "D": (("single", 105_200, 6_480, 7_915, 18_260, 1_640, 900),
+              (10_000, 18_260, 656, 18_916, 18_916, 900, 29_816)),
+    }
+
+    def test_every_line_matches(self):
+        for name, (facts, expected) in self.RETURNS.items():
+            status, agi, state, prop, interest, premiums, gifts = facts
+            s = make_simple_scenario()
+            s.config = dataclasses.replace(
+                s.config, year=2021, filing_status=status,
+                spouse_birthdate="1986-07-04" if name == "B" else None)
+            s.mortgage_insurance_premiums_qualify = True
+            s.itemized_deductions = ItemizedDeductions(
+                state_income_tax=state, property_tax=prop,
+                mortgage_interest=interest,
+                mortgage_insurance_premiums=premiums,
+                charitable_contributions=gifts)
+            out = sch_a.compute(s, upstream={"f1040": {"agi": agi}})
+            got = {line: out.get(key, 0) for line, key in self.LINES.items()}
+            with self.subTest(name):
+                self.assertEqual(
+                    got, dict(zip(self.LINES, expected, strict=True)))
+
+
 class WorkbookTests(unittest.TestCase):
     """The path for filing statuses outside the native spine."""
 

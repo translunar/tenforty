@@ -42,13 +42,10 @@ class SchCWorkbookGuardTests(unittest.TestCase):
         )
 
     def _workbook_path_scenario(self):
-        """A scenario that GENUINELY routes to the workbook path.
+        """A married-filing-separately return, which is off the native grid.
 
-        Married-filing-separately is never declared on the native grid (years.NATIVE_SPINE_STATUSES), so
-        `_scenario_in_spine_scope` returns False and `_compute_1040_pipeline`
-        routes to `_compute_1040_via_workbook`. The assertions in the tests
-        confirm the routing predicate directly, so the branch is not assumed.
-        """
+        Production refuses it earlier (tests/test_filing_status_refusal.py),
+        so these tests call the workbook step directly."""
         s = make_simple_scenario()
         s.config.filing_status = "married_filing_separately"
         return s
@@ -56,11 +53,8 @@ class SchCWorkbookGuardTests(unittest.TestCase):
     def test_fires_when_business_set_on_workbook_path(self):
         """A Schedule C business on a workbook-path scenario -> refuse.
 
-        Routes through `_compute_1040_pipeline` so the PIPELINE'S OWN routing
-        (not a direct call) selects the workbook branch, then the guard raises
-        NotImplementedError before any spreadsheet evaluation. Falsifiable:
-        delete the guard and the pipeline proceeds into the workbook compute
-        instead of raising here.
+        The guard raises NotImplementedError before any spreadsheet
+        evaluation: with it deleted, the mocked engine is reached instead.
         """
         s = self._workbook_path_scenario()
         s.schedule_c_businesses = [
@@ -72,12 +66,12 @@ class SchCWorkbookGuardTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             orch = self._orch(tmp)
             eff, _ = orch._build_effective_scenario(s)
-            # Prove the scenario really takes the workbook branch (guard useless
-            # otherwise): the spine-scope predicate excludes it.
             self.assertFalse(orch._scenario_in_spine_scope(eff))
             self.assertTrue(eff.schedule_c_businesses)
-            with self.assertRaises(NotImplementedError) as ctx:
-                orch._compute_1040_pipeline(eff)
+            with mock.patch.object(
+                orch.engine, "compute", side_effect=_EngineReached,
+            ), self.assertRaises(NotImplementedError) as ctx:
+                orch._compute_1040_via_workbook(eff)
         msg = str(ctx.exception).lower()
         # Message must name BOTH the cause (workbook wiring) and the truth
         # (the native path supports Schedule C for declared statuses) so a

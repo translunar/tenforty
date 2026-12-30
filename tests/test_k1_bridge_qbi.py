@@ -216,13 +216,17 @@ class WorkbookQbiThresholdGuardUnitTests(unittest.TestCase):
     `_build_effective_scenario`'s S-corp waterfall / compute-time gates are
     orthogonal to it."""
 
-    def _mfs_scenario_with_qbi(self, qbi_amount=70_000.0,
+    def setUp(self):
+        # No production return is off the native spine, so the split to the
+        # workbook path the guard lives on is forced.
+        off_spine = patch.object(ReturnOrchestrator, "_scenario_in_spine_scope",
+                                 return_value=False)
+        off_spine.start()
+        self.addCleanup(off_spine.stop)
+
+    def _scenario_with_qbi(self, qbi_amount=70_000.0,
                                acknowledges_qbi_below_threshold=False):
         scenario = make_k1_scenario()
-        # MFS: never declared on the native grid, so this routes to the
-        # workbook path the guard lives on (2025 MFJ is native since
-        # declare-2025).
-        scenario.config.filing_status = FilingStatus.MARRIED_FILING_SEPARATELY
         # Set EXPLICITLY, never inherited: `make_k1_scenario()` (tests/
         # helpers.py) turns every K-1 gate attestation ON, including
         # `acknowledges_qbi_below_threshold`, so the fixture default here is
@@ -252,7 +256,7 @@ class WorkbookQbiThresholdGuardUnitTests(unittest.TestCase):
         )
 
     def test_raises_when_qbi_positive_and_workbook_taxable_income_above_threshold(self):
-        scenario = self._mfs_scenario_with_qbi()
+        scenario = self._scenario_with_qbi()
         self.assertFalse(scenario.config.acknowledges_qbi_below_threshold)
         with patch.object(
             ReturnOrchestrator, "_compute_1040_via_workbook",
@@ -270,7 +274,7 @@ class WorkbookQbiThresholdGuardUnitTests(unittest.TestCase):
         `acknowledges_qbi_below_threshold`; this workbook-path message must
         too, since the two refuse the same class of scenario and differ only
         in which route the filer's filing status happened to take."""
-        scenario = self._mfs_scenario_with_qbi()
+        scenario = self._scenario_with_qbi()
         with patch.object(
             ReturnOrchestrator, "_compute_1040_via_workbook",
             return_value={"taxable_income_before_qbi_deduction": 500_000.0},
@@ -291,7 +295,7 @@ class WorkbookQbiThresholdGuardUnitTests(unittest.TestCase):
         False. Asserting on the message as well as the type pins that the
         KeyError is the guard's own deliberate refusal and not an incidental
         dict lookup failing somewhere else in the pipeline."""
-        scenario = self._mfs_scenario_with_qbi()
+        scenario = self._scenario_with_qbi()
         self.assertFalse(scenario.config.acknowledges_qbi_below_threshold)
         with patch.object(
             ReturnOrchestrator, "_compute_1040_via_workbook",
@@ -316,7 +320,7 @@ class WorkbookQbiThresholdGuardUnitTests(unittest.TestCase):
         class rather than by what the filer attested. With the attestation
         set, the guard is bypassed and the workbook result passes through
         untouched."""
-        scenario = self._mfs_scenario_with_qbi(
+        scenario = self._scenario_with_qbi(
             acknowledges_qbi_below_threshold=True)
         sentinel_result = {
             "taxable_income_before_qbi_deduction": 500_000.0,
@@ -339,7 +343,7 @@ class WorkbookQbiThresholdGuardUnitTests(unittest.TestCase):
         })
 
     def test_does_not_raise_and_passes_through_result_when_below_threshold(self):
-        scenario = self._mfs_scenario_with_qbi()
+        scenario = self._scenario_with_qbi()
         sentinel_result = {
             "taxable_income_before_qbi_deduction": 100_000.0,
             "sentinel": "unmodified",
@@ -359,7 +363,7 @@ class WorkbookQbiThresholdGuardUnitTests(unittest.TestCase):
     def test_does_not_raise_when_qbi_is_zero_even_above_threshold(self):
         """QBI == 0 must never trigger the guard, regardless of taxable
         income -- mirrors f8995.compute's `qbi_total > 0` condition."""
-        scenario = self._mfs_scenario_with_qbi(qbi_amount=0.0)
+        scenario = self._scenario_with_qbi(qbi_amount=0.0)
         sentinel_result = {"taxable_income_before_qbi_deduction": 500_000.0}
         with patch.object(
             ReturnOrchestrator, "_compute_1040_via_workbook",

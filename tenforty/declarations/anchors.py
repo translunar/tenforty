@@ -25,9 +25,11 @@ class LabelRelation(enum.Enum):
     AFTER_WRAPPED = "after_wrapped"   # on the row after a label that wraps
     # On the row directly above a print-once phrase, beginning under its
     # span (a row whose own label is a bare letter or repeated word, e.g.
-    # Schedule E 29b above line 30). The mirror (row directly below) is
-    # unshipped: no line needs it.
+    # Schedule E 29b above line 30).
     ROW_ABOVE_LABEL = "row_above_label"
+    # On the row directly below a print-once phrase, beginning under its span,
+    # where a blank gap makes it more than a wrap away (Schedule D line 22).
+    ROW_BELOW_LABEL = "row_below_label"
 
 
 class FieldRelation(enum.Enum):

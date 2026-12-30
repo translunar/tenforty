@@ -733,12 +733,13 @@ class SpineGateTests(unittest.TestCase):
             qdcgt_tax(150_000.0, 1_000.0, 1_000.0, load_federal(2025),
                       self.MFS)
 
-    def test_undeclared_mfs_with_1095a_still_refuses(self):  # carve-out holds
+    def test_undeclared_mfs_with_1095a_still_refuses(self):
         scenario = dataclasses.replace(
             _high_income(2025, self.MFS),
             form_1095a=Form1095A(months=tuple(
                 Form1095AMonth(premium=500, slcsp=500, aptc=0)
                 for _ in range(12))))
-        with self.assertRaisesRegex(NotImplementedError,
-                                    "out of native-1040-spine scope"):
+        with self.assertRaisesRegex(
+                NotImplementedError,
+                "cannot prepare a married filing separately return yet"):
             _orchestrator(self).compute_federal(scenario)

@@ -1192,6 +1192,26 @@ def refuse_joint_schedule_c(scenario: Scenario) -> None:
             "return by hand.")
 
 
+# Not on the native grid in any year, and never will be routed elsewhere: the
+# vendor workbook refuses both itself, and is only a cross-check in tests.
+_UNSUPPORTED_STATUSES = {
+    FilingStatus.MARRIED_FILING_SEPARATELY: "married filing separately",
+    FilingStatus.QUALIFYING_WIDOW: "qualifying surviving spouse",
+}
+
+
+def refuse_unsupported_filing_status(scenario: Scenario) -> None:
+    """FAIL-CLOSED, before anything else is asked or calculated."""
+    label = _UNSUPPORTED_STATUSES.get(
+        parse_filing_status(scenario.config.filing_status))
+    if label is not None:
+        raise NotImplementedError(
+            f"tenforty cannot prepare a {label} return yet, for any tax "
+            f"year. No part of this return was calculated. Prepare it "
+            f"another way. Do not pick a different filing status to get past "
+            f"this.")
+
+
 # The dependents refusal, ONE string: later lanes extend it here (e.g. a
 # head-of-household qualifying-person clause), never at a call site.
 DEPENDENTS_REFUSAL = (
@@ -1957,13 +1977,15 @@ class ReturnOrchestrator:
     def _compute_1040_pipeline_core(
         self, effective_scenario: Scenario,
     ) -> dict[str, object]:
-        """Native 1040 spine for in-scope scenarios; XLSX oracle otherwise.
+        """The native 1040 spine (gather native schedule computes →
+        compute_spine), after the refusals that apply to every return.
 
-        Runs the native spine (gather native schedule computes → compute_spine)
-        only when ``_scenario_in_spine_scope`` holds (a (year, filing status)
-        declared in years.NATIVE_SPINE_STATUSES). Out-of-scope scenarios (the
-        undeclared filer classes) fall back to ``_compute_1040_via_workbook``
-        until the spine is extended."""
+        The branch to ``_compute_1040_via_workbook`` below is unreachable in
+        production: both filing statuses off the native grid refuse on the
+        first line, and the EIC-possible returns
+        ``_scenario_in_spine_scope`` holds back refuse before it. Pinned by
+        tests/test_filing_status_refusal.py."""
+        refuse_unsupported_filing_status(effective_scenario)
         from tenforty.params.federal import load as load_params
         from tenforty.forms import f1040_spine
         params = load_params(effective_scenario.config.year)
@@ -2376,8 +2398,7 @@ class ReturnOrchestrator:
         spreadsheet evaluation step, the 1099-G withholding supplement, and
         the form_1040.compute step.
 
-        In production only filer classes outside the declared native grid
-        reach it; tests also drive it directly as an oracle.
+        A test cross-check only: no production return reaches it.
         """
         # The oracle-only EIC answer adapter (tests/eic_oracle_adapter.py,
         # the sole writer of the workbook's EIC answers) marks the
@@ -2560,6 +2581,7 @@ class ReturnOrchestrator:
         Delegates to `_build_effective_scenario` and `_compute_1040_pipeline`
         — see those for waterfall and pipeline contracts.
         """
+        refuse_unsupported_filing_status(scenario)
         effective_scenario, corp_results = self._build_effective_scenario(scenario)
         results_1040 = self._compute_1040_pipeline(effective_scenario)
         return {**corp_results, **results_1040}
@@ -3883,6 +3905,7 @@ class ReturnOrchestrator:
         Returns a tuple of (results, emitted) where results is the merged
         1040+corp output dict and emitted maps form names to PDF paths.
         """
+        refuse_unsupported_filing_status(scenario)
         self._refuse_missing_source_documents(scenario)
         effective_scenario, corp_results = self._build_effective_scenario(scenario)
         results_1040 = self._compute_1040_pipeline(effective_scenario)

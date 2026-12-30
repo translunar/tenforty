@@ -94,6 +94,8 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_material_participation::ScheduleCTests::test_an_unanswered_loss_refuses_at_compute",
     "qbi_minimum_participation_unanswered":
         "tests.test_qbi_minimum_deduction::WholeReturnTests::test_an_unanswered_schedule_c_refuses",
+    "schedule_d_special_rate_gain":
+        "tests.test_special_rate_sales::SpecialRateSaleTests::test_a_whole_return_refuses_every_year",
     "schedule_c_not_materially_participating":
         "tests.test_material_participation::ScheduleCTests::test_no_refuses_at_load_in_every_year",
     "form_1095a_tax_exempt_interest":
@@ -584,6 +586,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "schedule_c_participation_unanswered",
                 "schedule_c_loss_participation_unanswered",
                 "qbi_minimum_participation_unanswered",
+                "schedule_d_special_rate_gain",
                 "charitable_carryover_not_modeled",
                 "charitable_gift_kinds_unanswered",
                 "charitable_gifts_not_all_cash",
@@ -622,6 +625,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "prior_year_salt_cap_reduced",
              "opportunity_fund_answer_unusable",
              "opportunity_fund_disposition",
+             "schedule_d_special_rate_gain",
              "charitable_carryover_not_modeled",
              "charitable_gift_kinds_unanswered",
              "charitable_gifts_not_all_cash",

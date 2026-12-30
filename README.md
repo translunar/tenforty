@@ -12,7 +12,7 @@ tenforty is open-source, transparent, and verifiable. Anyone can audit the math.
 
 Three orchestrator entry points, one per return type:
 
-- **Federal 1040** (`compute_federal` / `run_full_return`) — a native Python spine computes single, married-filing-jointly and head-of-household returns for tax years 2021–2025, including the childless Earned Income Credit for 2022–2025 (single/MFJ). A 2021 return that may qualify for the EIC refuses (`eic_2021_not_modeled`); returns with dependents refuse at the dependents gate. Married-filing-separately and qualifying-widow(er) returns route to a third-party Excel workbook ([incometaxspreadsheet.com](https://sites.google.com/view/incometaxspreadsheet/home)) driven through LibreOffice — in practice the workbook currently refuses both at its own diagnostics. The workbook's main role is the cross-check oracle for the native spine. Native Python fills the IRS PDFs either way.
+- **Federal 1040** (`compute_federal` / `run_full_return`) — a native Python spine computes single, married-filing-jointly and head-of-household returns for tax years 2021–2025, including the childless Earned Income Credit for 2022–2025 (single/MFJ). A 2021 return that may qualify for the EIC refuses (`eic_2021_not_modeled`); returns with dependents refuse at the dependents gate. Married-filing-separately and qualifying-surviving-spouse returns are refused before anything is calculated. The tests cross-check the native spine against a third-party Excel workbook ([incometaxspreadsheet.com](https://sites.google.com/view/incometaxspreadsheet/home)) driven through LibreOffice; no return is prepared with it.
 - **Corporate 1120-S** (`compute_corporate` / `run_full_return`) — native Python compute (no third-party XLS exists for 1120-S); waterfalls synthesized K-1s into the federal 1040 pipeline.
 - **California 540** (`run_full_california_return`) — native Python compute (no third-party XLS exists for CA); reads federal results downstream and applies state-specific divergences via Schedule CA (540).
 
@@ -27,7 +27,7 @@ For the structural picture (modules, oracle isolation, PDF mapping pattern), see
 ### Prerequisites
 
 - Python 3.12+
-- LibreOffice (`brew install --cask libreoffice` on macOS) — only needed for returns the native spine does not cover (see above) and for the oracle tests
+- LibreOffice (`brew install --cask libreoffice` on macOS) — only needed for the oracle tests
 - The federal XLS workbooks from [incometaxspreadsheet.com](https://sites.google.com/view/incometaxspreadsheet/home) (already at `spreadsheets/federal/<year>/1040.xlsx`, 2021–2025)
 
 ### Setup
@@ -128,9 +128,9 @@ Every form listed below is Compute-and-Emit for **tax years 2021–2025**; **For
 
 | Form | Compute | Emit | Prints when |
 |------|---------|------|-------------|
-| Form 1040 | yes (native spine; workbook route only for MFS / qualifying-widow(er) filers) | yes | always |
+| Form 1040 | yes (single, joint and head of household) | yes | always |
 | Schedule 1 | yes | yes | line 10 or line 26 nonzero |
-| Schedule 2 | yes | yes, native path only | excess-APTC repayment, SE tax, or Additional Medicare Tax nonzero; workbook-path returns print the totals on the 1040 with no Schedule 2 |
+| Schedule 2 | yes | yes | excess-APTC repayment, SE tax, or Additional Medicare Tax nonzero |
 | Schedule A | yes | yes | itemized total beats the standard deduction |
 | Schedule B (Parts I–II, and "No" on Part III lines 7a and 8) | yes | yes | interest or dividends ≥ $1,500 |
 | Schedule C | yes, native path only (one per business); a married-filing-jointly return refuses | yes (one PDF per business) | any Schedule C business |
@@ -141,7 +141,7 @@ Every form listed below is Compute-and-Emit for **tax years 2021–2025**; **For
 | Form 4868 | yes; the boxes on lines 8 to 10 (out of the country, Form 1040-NR and, from 2026, a declared disaster) are left blank | yes | always |
 | Form 8582 | yes | yes | passive loss or carryforward, or a net rental loss |
 | Form 8949 | yes | yes | at least one lot off the Box A/D aggregate path |
-| Form 8959 | yes (Parts I–II; Part III RRTA is zero) | yes | workbook says required, or Medicare wages over the threshold |
+| Form 8959 | yes (Parts I–II; Part III RRTA is zero) | yes | Additional Medicare Tax nonzero |
 | Form 8962 | yes | yes | a 1095-A block with nonzero premium, SLCSP or APTC, unless income is below the poverty line without the exception and there was no advance |
 | Form 8995 | yes (simple path only) | yes | QBI deduction or QBI loss carryforward nonzero |
 | Form 1040-X | yes | yes (Rev. December 2025, any amendable year 2021–2025) | `run_amendment_packet` |
@@ -175,7 +175,6 @@ These are the places where a computed figure does not reach a printed line. Each
 
 | Item | What happens |
 |------|--------------|
-| Workbook-path returns (MFS / qualifying-widow(er) filers) | The workbook's 1040 line 17 can include AMT and its line 24 can include the net investment income tax, and it computes any EIC. Only the 1040 lines print; no Form 6251, Form 8960, Schedule 3 or EIC worksheet is emitted, and Schedule 2 is withheld because tenforty cannot reproduce those components |
 | Form 540 total credits (exemption-credit-inclusive), PTET credit, final liability | Computed internally; line totals are printed through the form's own derivations, not as separate cells |
 | Form 1120-S: built-in gains tax (2025); energy-efficient-buildings deduction, refundable credits and the Schedule B digital-asset question (2021–2022); Schedule K other-deductions mirror (2021–2023) | Computed or stated, but that year's template has no cell for it, so it is suppressed from the fill |
 | Schedule D (540) transaction detail rows | Totals print; the per-row detail does not |
@@ -187,6 +186,7 @@ tenforty does not model the forms below. A scenario that would need one is refus
 
 - **Federal credits and taxes:** Form 6251 (AMT; a scenario that could owe it needs `acknowledges_no_federal_amt`), Schedule 3 (not emitted), Form 8812 / child tax credit (not modeled; returns with dependents refuse), EIC beyond the native childless 2022–2025 single/MFJ support (2021 EIC-possible returns refuse), Form 8863 (education credits), Form 2441, Form 8880, Form 5695, Form 1116, Form 8960 (NIIT), Form 5329, Form 2210, Schedule H.
 - **Income and basis forms:** Form 1099-R / retirement distributions, Form 8606, Form 8889 (HSA), SSA-1099, W-2G, Form 4797, Schedule F, Form 6252, Form 8615, Form 8283, Form 8839.
+- **Sales taxed at special rates:** the Schedule D Tax Worksheet. A return with a net long-term gain on collectibles (28% rate) or on section 1250 property is refused when the form sends it there.
 - **Business forms:** Form 8995-A (over-threshold QBI; refused), Form 8829 (home office; refused), Form 6198 (at-risk; attestation), Form 7203 (S-corp basis; attestation, hand-attach), Form 461 (excess business loss; refused over threshold), 1120-S Schedules L, M-1, M-2, M-3 and Form 1125-A/E (attested out), Schedule E Part II continuation sheets (more than 4 K-1s; refused unless attested, and rows beyond D are dropped), Schedule B Part III / FBAR (a true `has_foreign_accounts` or `has_foreign_trust` is refused; `has_foreign_trust` must be answered for a return that prints Schedule B, and for every return from 2026).
 - **California:** Schedule CA (540) Part II adjustments listed under `divergences:` on lines 11-13 (refused; lines 4, 6, 8a, 9, 15, 16, 19-21 and 27 are calculated, also for a filer who itemizes for California only, and the state income tax, SALT cap and 2021 mortgage insurance adjustments are made automatically), Schedule P (540) AMT, the 1% Health Services Tax on taxable income over $1,000,000 (Form 540 line 62; refused), FTB 3853 (health-care coverage penalty; a stated coverage gap is refused), Form 540NR, Form 100X (CA S-corp amendment; the amended 100S and K-1 are emitted with a READ-FIRST note), and the other CA scope-outs enforced as attestations (NOL carryover, depreciation and IRA-basis divergences, RDP status, excess business loss carryover, §1031 personal property, worker reclassification, other-state tax credit, RRB, paid family leave; see `_CA_ATTESTATIONS` in `tenforty/attestations.py`).
 - **Other states:** none.
@@ -205,14 +205,13 @@ tenforty does not model the forms below. A scenario that would need one is refus
 
 ### Not yet implemented
 
-- **Native married-filing-separately and qualifying-widow(er) returns.** These route to the workbook path, which needs LibreOffice and currently refuses both at its own diagnostics.
+- **Married-filing-separately and qualifying-surviving-spouse returns.** Refused in every year, before anything is calculated.
 - **Additional state returns** (every state besides California).
 - **FreeFileFillableForms automation** (Playwright-driven submission pipeline).
 - Everything in "Not supported" above.
 
 ### Limitations
 
-- **Workbook-path returns refuse Schedule C and the self-employed health-insurance deduction.** An MFS or qualifying-widow(er) filer routes to the vendor workbook, which tenforty has not wired for Schedule C, Schedule SE or Schedule 1 line 17; a scenario carrying either is refused rather than computed with the income or deduction silently dropped.
 - **Tax-exempt interest.** Enter it on the 1099 that reported it: `tax_exempt_interest` on a `form1099_int` entry, or `exempt_interest_dividends` on a `form1099_div` entry. The total prints on Form 1040 line 2a and Schedule CA line 2a, and counts toward the EIC investment income limit and the premium tax credit's modified AGI. Tax-exempt interest from a Schedule K-1 has no input yet, so it is not on line 2a or in either of those tests. A California return refuses until each kind is addressed: other states' bonds for 1099-INT interest, the fund 50% rule for 1099-DIV dividends. A nonzero `form_1095a.tax_exempt_interest` is refused, and so is any tax-exempt interest on a workbook-path return (MFS or qualifying widow(er)).
 - **Schedule C features refused (not modeled).** A scenario that uses cost of goods sold / inventory, returns and allowances, home office, vehicle expenses, depletion, statutory-employee status, or a multi-business §162(l) self-employed health-insurance allocation is refused rather than computed or printed wrong. A Schedule C net loss computes only when `acknowledges_sch_c_all_investment_at_risk: true` (box 32a; Form 6198 is not modeled); an S corporation K-1 whose Schedule E Part II row nets to a loss gets line 28 column (e) checked and needs `acknowledges_form_7203_attached_separately: true` (Form 7203 is not produced — attach it by hand; the gate is enforced on the native compute path and at PDF emit, but a compute-only run on the workbook path, i.e. an MFS or qualifying-widow(er) filer, does not enforce it); and any return whose un-netted business losses exceed the §461(l) threshold is refused (Form 461 is not modeled). Schedule C, Schedule SE and Schedule 2 emit for tax years 2021–2025.
 - **Large charitable gifts.** When `charitable_contributions` is over 20% of AGI and could change the return, it asks `charitable_gifts_all_cash_to_public_charities`. Answered `true`, tenforty applies the 60% of AGI limit and reports the amount that carries forward to later years. For 2021 it may also ask `elects_2021_qualified_charitable_contributions`, which raises the limit to 100%. Any other kind of gift that large is refused, and so is a California return with gifts over 50% of federal AGI.

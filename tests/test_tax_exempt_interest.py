@@ -298,9 +298,10 @@ class WorkbookPathTests(_OrchestratorCase):
                               {"form1099_div": [_div(5_000.0)]}):
                     with self.assertRaisesRegex(
                             NotImplementedError, "workbook_tax_exempt_interest"):
-                        orch.compute_federal(_return(status=status, **forms))
+                        orch._compute_1040_via_workbook(
+                            _return(status=status, **forms))
                 with self.assertRaises(FileNotFoundError):
-                    orch.compute_federal(_return(status=status))
+                    orch._compute_1040_via_workbook(_return(status=status))
 
 
 class Form1095AFieldRefusalTests(_OrchestratorCase):
