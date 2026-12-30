@@ -110,11 +110,6 @@ EIC_DECLINABLE_YEARS: tuple[int, ...] = (2026,)
 WORK_AUTHORIZATION_QUESTION_FIRST_YEAR: int = 2026
 
 
-# First tax year that refuses "no section 1231 gain" beside a K-1 showing one.
-# Earlier years still accept it and leave the gain out of the tax.
-SECTION_1231_CONFLICT_FIRST_YEAR: int = 2026
-
-
 # First tax year whose Form 1040 has a line for Form 1062 (line 24b), and so
 # the first asked whether a gain could be a farmland sale paid in installments.
 FORM_1062_FIRST_YEAR: int = 2026

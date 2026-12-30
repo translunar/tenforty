@@ -2737,8 +2737,7 @@ _WORK_AUTHORIZATION_REFUSALS: tuple[ScopedRefusal, ...] = (
 # --- Section 1231: the answer and the K-1 disagree -------------------------
 
 def _k1s_against_no_section_1231_gain(s: Scenario) -> list[str]:
-    if (s.config.year < _years.SECTION_1231_CONFLICT_FIRST_YEAR
-            or s.config.acknowledges_no_section_1231_gain is not True):
+    if s.config.acknowledges_no_section_1231_gain is not True:
         return []
     return [f"{k1.entity_name!r} ({k1.section_1231_gain:,.2f})"
             for k1 in s.schedule_k1s if k1.section_1231_gain]
