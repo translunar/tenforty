@@ -42,6 +42,21 @@ _RESOURCE_PACKAGE = "tenforty.params.california.divergences"
 # CA return does not yet consume — see the guard in materialize_user_divergence.
 SCH_D_ROUTED_LINES: frozenset[str] = frozenset({"Sch D 540", "Schedule D-1"})
 
+# Schedule CA Part II lines whose entries `forms.sch_ca` calculates. An entry
+# on any other Part II line is refused.
+_CALCULATED_PART_II_LINES: frozenset[str] = frozenset(
+    {"6", "8a", "9", "15", "16", "27"})
+
+# Part II lines that can hold several unrelated items, so one row may be
+# entered more than once if the notes tell the entries apart.
+REPEATABLE_LINES: frozenset[str] = frozenset(
+    {"Part II 16", "Part II 21", "Part II 27"})
+
+CLAIM_OF_RIGHT_ID = "claim-of-right-deduction-or-credit-ca-uses-ca-tax-rate-ss"
+# Schedule CA (540) instructions, all years: a repayment of "$3,000 or less"
+# is a line 21 expense, subject to the 2% floor.
+CLAIM_OF_RIGHT_LINE_21_MAX = 3_000
+
 # Schedule CA Part II lines whose adjustment `forms.sch_ca.compute_part_ii`
 # always makes: state income tax out (5a), no federal SALT cap (5e), and 2021
 # mortgage insurance premiums out (8d).
@@ -108,9 +123,9 @@ class CatalogEntry:
     triggers: tuple[str, ...] = ()
     gate: bool = False
     derivable_via: str | None = None
-    # Why the row has no effect this year. Its id still loads as reviewed, so
-    # older files keep working, but an amount for it is refused.
-    not_applicable: str | None = None
+    # Why an amount for this row is refused. Its id still loads as reviewed, so
+    # older files keep working.
+    entry_refused: str | None = None
 
 
 class CatalogError(Exception):
@@ -133,7 +148,7 @@ _KNOWN_ROW_KEYS = frozenset(
         "triggers",
         "gate",
         "derivable_via",
-        "not_applicable",
+        "entry_refused",
     }
 )
 _KNOWN_AUTO_KEYS = frozenset({"federal_key", "ca540_field"})
@@ -295,13 +310,13 @@ def _build_entry(year: int, index: int, raw: object) -> CatalogEntry:
         "`derivable_via` must be a string when present",
     )
 
-    not_applicable = raw.get("not_applicable")
+    entry_refused = raw.get("entry_refused")
     _require(
-        not_applicable is None
-        or (isinstance(not_applicable, str) and bool(not_applicable.strip())),
+        entry_refused is None
+        or (isinstance(entry_refused, str) and bool(entry_refused.strip())),
         year,
         where,
-        "`not_applicable` must be a non-empty string when present",
+        "`entry_refused` must be a non-empty string when present",
     )
 
     return CatalogEntry(
@@ -318,7 +333,7 @@ def _build_entry(year: int, index: int, raw: object) -> CatalogEntry:
         triggers=triggers,
         gate=gate,
         derivable_via=derivable_via,
-        not_applicable=not_applicable,
+        entry_refused=entry_refused,
     )
 
 
@@ -389,22 +404,48 @@ def is_part_ii_line(sch_ca_line: object) -> bool:
             and sch_ca_line.startswith("Part II "))
 
 
-def refuse_not_applicable(entry: CatalogEntry) -> None:
-    """Refuse an amount for a row that has no effect this year."""
-    if entry.not_applicable is not None:
+def _part_ii_line(sch_ca_line: str) -> str:
+    """'8a' from 'Part II 8a' or 'Part II line 8a'."""
+    return sch_ca_line.split()[-1]
+
+
+def is_calculated_part_ii_line(sch_ca_line: str) -> bool:
+    return (is_part_ii_line(sch_ca_line)
+            and _part_ii_line(sch_ca_line) in _CALCULATED_PART_II_LINES)
+
+
+def _check_claim_of_right(amount: float, direction: str | None) -> None:
+    if direction == "sub":
         raise ValueError(
-            f"divergence {entry.id!r} ({entry.sch_ca_line}) does not apply "
-            f"this year: {entry.not_applicable}. Remove it from "
-            f"`divergences:`.")
+            f"divergence {CLAIM_OF_RIGHT_ID!r} (Part II 16): a subtraction "
+            f"removes a federal deduction, usually because the repayment is "
+            f"taken as a California credit (\"IRC 1341\", Form 540 line 78). "
+            f"tenforty has no federal amount on that line and cannot "
+            f"calculate that credit. Prepare this California return outside "
+            f"tenforty.")
+    if amount <= CLAIM_OF_RIGHT_LINE_21_MAX:
+        raise ValueError(
+            f"divergence {CLAIM_OF_RIGHT_ID!r} (Part II 16): a repayment of "
+            f"${CLAIM_OF_RIGHT_LINE_21_MAX:,} or less goes on line 21, where "
+            f"the 2% floor applies. Enter it as "
+            f"'other-expenses-2-floor-suspended-federally-tcja-ca-doesn'.")
+
+
+def refuse_blocked_entry(entry: CatalogEntry) -> None:
+    """Refuse an amount for a row the catalog blocks, giving its reason."""
+    if entry.entry_refused is not None:
+        raise ValueError(
+            f"divergence {entry.id!r} ({entry.sch_ca_line}) cannot be "
+            f"entered: {entry.entry_refused}.")
 
 
 def refuse_part_ii_divergence(
         sch_ca_line: str, catalog_id: str | None = None) -> NoReturn:
     """Refuse a user's Part II row. Part II feeds the itemized deduction
-    (Form 540 line 18), never California AGI, and tenforty has no path that
-    applies such a row."""
+    (Form 540 line 18), never California AGI; only the lines in
+    ``_CALCULATED_PART_II_LINES`` are calculated."""
     name = f" {catalog_id!r}" if catalog_id else ""
-    if sch_ca_line.split()[-1] in _AUTOMATIC_PART_II_LINES:
+    if _part_ii_line(sch_ca_line) in _AUTOMATIC_PART_II_LINES:
         raise ValueError(
             f"divergence{name} ({sch_ca_line}): tenforty already makes this "
             f"adjustment. Remove the entry from `divergences:`.")
@@ -433,7 +474,7 @@ def materialize_user_divergence(
     ``description`` come from the catalog entry; only ``amount`` (and, for BOTH
     rows, the resolved column) come from the user.
     """
-    refuse_not_applicable(entry)
+    refuse_blocked_entry(entry)
     if entry.sch_ca_line in SCH_D_ROUTED_LINES:
         raise ValueError(
             f"divergence {entry.id!r} routes to {entry.sch_ca_line} (capital "
@@ -442,7 +483,8 @@ def materialize_user_divergence(
             f"id to the `reviewed:` list only if it does not apply: a reviewed "
             f"item is left out of the return."
         )
-    if is_part_ii_line(entry.sch_ca_line):
+    if (is_part_ii_line(entry.sch_ca_line)
+            and not is_calculated_part_ii_line(entry.sch_ca_line)):
         refuse_part_ii_divergence(entry.sch_ca_line, entry.id)
 
     if amount <= 0:
@@ -450,6 +492,9 @@ def materialize_user_divergence(
             f"divergence {entry.id!r}: amount must be > 0, got {amount!r} "
             f"(a zero or negative divergence amount is a load error)."
         )
+
+    if entry.id == CLAIM_OF_RIGHT_ID:
+        _check_claim_of_right(amount, direction)
 
     if entry.direction in (CatalogDirection.ADD, CatalogDirection.SUB):
         if direction is not None:

@@ -587,13 +587,16 @@ class SchemaGateTests(unittest.TestCase):
         # Schedule CA Part II 2% lines (19-21) only raise the deduction, so
         # they are Add in every year: 2021/2022 had Both (6 rows), 2023-2025
         # had Sub (9 rows).
+        #
+        # Re-pinned 2026-12-30: 321/338/409 -> 331/338/424. Line 27 gained one
+        # row per use, five a year: two Add and three Sub.
         counts = {CatalogDirection.ADD: 0, CatalogDirection.BOTH: 0, CatalogDirection.SUB: 0}
         for year in YEARS:
             for entry in load_catalog(year):
                 counts[entry.direction] += 1
-        self.assertEqual(counts[CatalogDirection.ADD], 321)
+        self.assertEqual(counts[CatalogDirection.ADD], 331)
         self.assertEqual(counts[CatalogDirection.BOTH], 338)
-        self.assertEqual(counts[CatalogDirection.SUB], 409)
+        self.assertEqual(counts[CatalogDirection.SUB], 424)
 
 
 class PartIIRowTests(unittest.TestCase):
@@ -630,12 +633,19 @@ class PartIIRowTests(unittest.TestCase):
                 with self.subTest(year=year, id=row):
                     self.assertIn("R&TC 17024.5", rows[row].source_citation)
 
-    def test_only_seating_rights_in_2025_do_not_apply(self):
-        self.assertEqual(
-            [(year, e.id) for year in YEARS
-             for e in load_catalog(year) if e.not_applicable is not None],
-            [(2025,
-              "college-athletic-seating-rights-disallowed-federally-tcja")])
+    def test_the_rows_that_take_no_amount(self):
+        every_year = {
+            "college-access-tax-credit-fund-deduction-must-remove-if",
+            "ca-itemized-adjustments-adoption-nontaxable-income",
+            "state-legislator-travel-ca-overnight-only",
+            "adoption-expenses-claimed-as-ca-credit"}
+        for year in YEARS:
+            blocked = {e.id for e in load_catalog(year)
+                       if e.entry_refused is not None}
+            with self.subTest(year=year):
+                self.assertEqual(blocked, every_year | (
+                    {"college-athletic-seating-rights-disallowed-federally-"
+                     "tcja"} if year == 2025 else set()))
 
 
 class SourceCitationSchemaTests(unittest.TestCase):

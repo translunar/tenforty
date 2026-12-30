@@ -157,12 +157,17 @@ class PartIIMappingCellsTests(unittest.TestCase):
     def test_part_ii_keys_map_to_the_cells_their_tooltips_name(self):
         for year in CA_YEARS:
             cells = part_ii_cells(_template(year))
-            tokens = {*_expected(year), "5cA", "12A"}
+            tokens = {*_expected(year), "5cA", "12A", "8aC", "8eB", "8eC",
+                      *(line + col for line in ("6", "9", "10", "15", "16")
+                        for col in "ABC")}
             if year == 2021:
-                tokens |= {"8dA", "8dB", "8eB", "10B"}
+                tokens |= {"8dA", "8dB"}
             mapping = PdfSchCa.get_mapping(year)
             placed = {k: v for k, v in mapping.items()
-                      if k.startswith("sch_ca_line_part_ii_")}
+                      if k.startswith("sch_ca_line_part_ii_")
+                      # Lines 6 and 27 have a type box and an amount box; see
+                      # tests/test_ca_part_ii_adjustments.py.
+                      and "_type" not in k and not k.endswith("_ii_27")}
             with self.subTest(year=year):
                 self.assertEqual(
                     placed,

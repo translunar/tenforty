@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tenforty.models import ScheduleCBusiness, W2
+from tenforty.models import CA540Return, ScheduleCBusiness, W2
 from tenforty.orchestrator import ReturnOrchestrator, refuse_caleitc_not_modeled
 from tests.helpers import SPREADSHEETS_DIR, make_simple_scenario
 
@@ -128,4 +128,5 @@ class CaComputeRunsTheGateFirstTests(unittest.TestCase):
             pass
         with mock.patch("tenforty.orchestrator.form_sch_ca.compute",
                         side_effect=Stop), self.assertRaises(Stop):
-            self.orch._compute_ca_results(_ca(w2s=[_w2(40_000.0)]), None, {})
+            self.orch._compute_ca_results(
+                _ca(w2s=[_w2(40_000.0)]), CA540Return(), {})

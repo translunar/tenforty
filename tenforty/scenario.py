@@ -13,7 +13,9 @@ from tenforty.attestations import validate_load_time
 from tenforty.ca_divergences import (
     is_part_ii_line,
     materialize_user_divergence,
-    refuse_not_applicable,
+    REPEATABLE_LINES,
+    is_calculated_part_ii_line,
+    refuse_blocked_entry,
     refuse_part_ii_divergence,
     resolve_divergence_id,
 )
@@ -939,12 +941,13 @@ def _load_ca_divergence(data: dict, year: int) -> "CASchCAAdjustment":
     with it. Unknown keys, an unknown id, a non-positive amount, and the
     direction-key rules all fail closed (see ``ca_divergences``)."""
     if (isinstance(data, dict) and "id" not in data
-            and is_part_ii_line(data.get("sch_ca_line"))):
+            and is_part_ii_line(data.get("sch_ca_line"))
+            and not is_calculated_part_ii_line(data["sch_ca_line"])):
         # Copied from a resolved snapshot, or written by hand: asking for an
         # id would only lead to this refusal.
         catalog_id = data.get("catalog_id")
         if catalog_id is not None:
-            refuse_not_applicable(resolve_divergence_id(year, catalog_id))
+            refuse_blocked_entry(resolve_divergence_id(year, catalog_id))
         refuse_part_ii_divergence(data["sch_ca_line"], catalog_id)
     if not isinstance(data, dict) or "id" not in data:
         raise ValueError(
@@ -972,11 +975,22 @@ def _load_ca540(data: dict | None, year: int) -> CA540Return | None:
         return None
 
     raw_divergences = data.get("divergences", [])
+    seen: set[tuple[str, str]] = set()
     seen_ids: set[str] = set()
     divergences: list["CASchCAAdjustment"] = []
     for d in raw_divergences:
         adj = _load_ca_divergence(d, year)
-        if adj.catalog_id in seen_ids:
+        if adj.sch_ca_line in REPEATABLE_LINES:
+            note = str(adj.note or "").strip().casefold()
+            if adj.catalog_id in seen_ids and (
+                    not note or (adj.catalog_id, note) in seen
+                    or (adj.catalog_id, "") in seen):
+                raise ValueError(
+                    f"ca540 divergence {adj.catalog_id!r} appears more than "
+                    f"once. Give each entry a different `note` saying what it "
+                    f"is, or combine the amounts.")
+            seen.add((adj.catalog_id, note))
+        elif adj.catalog_id in seen_ids:
             raise ValueError(
                 f"Duplicate ca540 divergence id {adj.catalog_id!r} in "
                 f"`divergences` (each catalog id may appear at most once).")
