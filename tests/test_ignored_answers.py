@@ -1,7 +1,6 @@
 """An answer that contradicts the return, or signals something tenforty does
 not do, has to stop the return rather than be ignored."""
 
-import copy
 import dataclasses
 import tempfile
 import unittest
@@ -9,6 +8,7 @@ from pathlib import Path
 
 from tenforty.models import EntityType, ScheduleK1
 from tenforty.orchestrator import ReturnOrchestrator
+from tests._scorp_fixtures import _make_v1_scenario
 from tests.helpers import SPREADSHEETS_DIR, make_k1_scenario
 
 YEARS = (2021, 2022, 2023, 2024, 2025)
@@ -102,6 +102,37 @@ class Section179Tests(_Returns):
 
     def test_yes_without_an_amount_computes(self):
         self.orch.compute_federal(self.with_k1s(k1()))
+
+
+class MoreThanFourK1sTests(_Returns):
+    FIELD = "acknowledges_no_more_than_four_k1s"
+
+    def test_five_refuse_whatever_the_answer(self):
+        five = [k1(name=f"Synthetic {i} LP") for i in range(5)]
+        for year in YEARS:
+            for answer in (True, False):
+                with self.subTest(year=year, answer=answer):
+                    message = self.refuses(
+                        self.with_k1s(*five, year=year,
+                                      **{self.FIELD: answer}),
+                        self.FIELD, "more than four Schedule K-1s")
+                    self.assertNotIn(f"{self.FIELD}: true", message)
+
+    def test_a_computed_k1_counts(self):
+        """The fifth comes from the filer's own S corporation."""
+        corporation = _make_v1_scenario()
+        scenario = self.with_k1s(
+            *[k1(name=f"Synthetic {i} LP") for i in range(4)],
+            **{f: True for f in vars(corporation.config)
+               if f.startswith("acknowledges_")
+               and getattr(corporation.config, f) is True})
+        self.refuses(dataclasses.replace(
+            scenario, s_corp_return=corporation.s_corp_return),
+            "more than four Schedule K-1s (5)")
+
+    def test_four_compute(self):
+        self.orch.compute_federal(self.with_k1s(
+            *[k1(name=f"Synthetic {i} LP") for i in range(4)]))
 
 
 if __name__ == "__main__":

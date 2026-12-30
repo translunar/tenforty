@@ -224,13 +224,13 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
             "required and must be either true or false. Schedule E Part II "
             "continuation sheets (for more than 4 K-1s) are not implemented "
             "in tenforty v1; compute will raise NotImplementedError if more "
-            "than 4 K-1s are present and this attestation is False."
+            "than 4 K-1s are present, whatever the answer."
         ),
         compute_error=(
-            "Scenario has more than 4 K-1s; Schedule E Part II continuation "
-            "is not implemented in tenforty v1. Set "
-            "`acknowledges_no_more_than_four_k1s: true` to accept that rows "
-            "beyond D will be dropped, or reduce to 4 K-1s."
+            "`acknowledges_no_more_than_four_k1s`: this return has more than "
+            "four Schedule K-1s. Schedule E Part II has room for four, and "
+            "tenforty does not print a second copy. Prepare this return "
+            "outside tenforty."
         ),
     ),
     Attestation(
@@ -2779,7 +2779,24 @@ def _k1s_against_no_section_179(s: Scenario) -> list[str]:
             for k1 in s.schedule_k1s if k1.section_179_deduction]
 
 
+def _k1s_past_the_fourth(s: Scenario) -> list[int]:
+    return [len(s.schedule_k1s)] if _more_than_four_k1s(s) else []
+
+
 _K1_ANSWER_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="more_than_four_k1s",
+        stage="compute",
+        offenders=_k1s_past_the_fourth,
+        message=lambda o: (
+            f"more_than_four_k1s: this return has more than four Schedule "
+            f"K-1s ({o[0]}), counting any from an S corporation computed "
+            f"here. `acknowledges_no_more_than_four_k1s` says there are not. "
+            f"Schedule E Part II has room for four, and tenforty does not "
+            f"print a second copy. Prepare this return outside tenforty."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
     ScopedRefusal(
         name="section_179_answers_conflict",
         stage="compute",

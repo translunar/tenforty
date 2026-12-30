@@ -60,6 +60,8 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_foreign_trust_question::LoadTests::test_yes_refuses",
     "section_1231_answers_conflict":
         "tests.test_form_1062_question::Section1231ConflictTests::test_the_two_answers_conflict",
+    "more_than_four_k1s":
+        "tests.test_ignored_answers::MoreThanFourK1sTests::test_five_refuse_whatever_the_answer",
     "section_179_answers_conflict":
         "tests.test_ignored_answers::Section179Tests::test_yes_with_an_amount_names_the_conflict",
     "self_employment_answers_conflict":
@@ -578,6 +580,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "foreign_trust_not_answered",
                 "foreign_trust_not_supported",
                 "section_1231_answers_conflict",
+                "more_than_four_k1s",
                 "section_179_answers_conflict",
                 "self_employment_answers_conflict",
                 "form_1062_election_not_ruled_out",
@@ -623,6 +626,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "foreign_trust_not_answered",
              "foreign_trust_not_supported",
              "section_1231_answers_conflict",
+             "more_than_four_k1s",
              "section_179_answers_conflict",
              "self_employment_answers_conflict",
              "form_1062_election_not_ruled_out",
