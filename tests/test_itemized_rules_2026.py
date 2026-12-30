@@ -371,6 +371,16 @@ class GiftWithNothingItemizedTests(_TestCase):
             with self.subTest(words=words):
                 self.assertIn(words, str(ctx.exception))
 
+    def test_a_form_1098_total_already_has_the_state_tax(self):
+        # 6,000 of interest + 3,000 of state tax + the gift = 9,900. Counting
+        # the state tax again would pass the 10,400 standard route.
+        with _params(**GIFT):
+            result = self.orch.compute_federal(self._load_w2(
+                3_000.0, 900.0, form1098s=[{
+                    "lender": "Example Bank", "mortgage_interest": 6_000.0}]))
+        self.assertEqual(result["schedule_a_total"], 9_000)
+        self.assertEqual(result["total_deductions"], 10_400)
+
     def test_following_the_message_counts_the_state_tax_once(self):
         with _params(**GIFT):
             result = self.orch.compute_federal(self._load_w2(
