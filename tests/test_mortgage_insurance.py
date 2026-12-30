@@ -11,18 +11,21 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+import openpyxl
 import yaml
 
 from tenforty import __main__ as cli
 from tenforty import mortgage_insurance
 from tenforty.forms import sch_a
+from tenforty.mappings.f1040 import F1040
 from tenforty.models import FilingStatus, Form1098, ItemizedDeductions, W2
+from tenforty.oracle.flattener import flatten_scenario
 from tenforty.orchestrator import (
     ReturnOrchestrator, _scenario_with_effective_itemized)
 from tenforty.params.federal import load
 from tenforty.scenario import load_scenario
 from tests.helpers import (
-    make_simple_scenario, scope_out_attestation_defaults)
+    SPREADSHEETS_DIR, make_simple_scenario, scope_out_attestation_defaults)
 
 SYNTHETIC = {
     "mortgage_insurance_phaseout_start": {
@@ -269,6 +272,58 @@ class ScheduleATests(unittest.TestCase):
                     mortgage_insurance_premiums=1.0)
                 with self.assertRaisesRegex(ValueError, "premiums"):
                     sch_a.compute(s, {"f1040": {"agi": 50_000}})
+
+
+class WorkbookTests(unittest.TestCase):
+    """The path for filing statuses outside the native spine."""
+
+    def test_only_2021_maps_the_workbook_cell(self):
+        key = "mortgage_insurance_premiums"
+        self.assertEqual(F1040.get_inputs(2021)[key], "S46")
+        self.assertEqual(F1040.SHEET_MAP[2021][key], "Sch. A")
+        for year in LATER_YEARS:
+            with self.subTest(year=year):
+                self.assertNotIn(key, F1040.get_inputs(year))
+                self.assertNotIn(key, F1040.SHEET_MAP[year])
+
+    def test_the_cell_is_the_input_for_line_8d(self):
+        path = SPREADSHEETS_DIR / "federal" / "2021" / "1040.xlsx"
+        if not path.exists():
+            self.skipTest("2021 workbook not present")
+        sheet = openpyxl.load_workbook(path)["Sch. A"]
+        self.assertIsNone(sheet["S46"].value)
+        self.assertFalse(sheet["S46"].protection.locked)
+        self.assertEqual(sheet["L46"].value, "8d")
+        self.assertIn("S46", sheet["M46"].value)
+
+    def test_only_2021_sends_the_1098_premiums(self):
+        for year in (2021, *LATER_YEARS):
+            with self.subTest(year=year), synthetic_2021():
+                s = make_simple_scenario()
+                s.config = dataclasses.replace(s.config, year=year)
+                s.form1098s = [
+                    Form1098("A", 1.0, mortgage_insurance_premiums=300.0),
+                    Form1098("B", 1.0, mortgage_insurance_premiums=200.0)]
+                flat = flatten_scenario(s)
+                self.assertEqual(flat.get("mortgage_insurance_premiums"),
+                                 500.0 if year == 2021 else None)
+
+    def test_premiums_in_the_block_refuse(self):
+        s = make_simple_scenario()
+        s.config = dataclasses.replace(
+            s.config, year=2021, filing_status="married_filing_separately")
+        with tempfile.TemporaryDirectory() as tmp:
+            orchestrator = ReturnOrchestrator(
+                spreadsheets_dir=Path(tmp), work_dir=Path(tmp))
+            s.itemized_deductions = ItemizedDeductions(
+                mortgage_insurance_premiums=300.0)
+            with self.assertRaisesRegex(
+                    NotImplementedError, "mortgage insurance premiums"):
+                orchestrator._compute_1040_via_workbook(s)
+            # Without them it goes on, and stops at the missing workbook.
+            s.itemized_deductions = ItemizedDeductions()
+            with self.assertRaises(FileNotFoundError):
+                orchestrator._compute_1040_via_workbook(s)
 
 
 class NoteTests(unittest.TestCase):

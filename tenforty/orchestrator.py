@@ -2450,6 +2450,19 @@ class ReturnOrchestrator:
                 "(dd)) lands. Use the native path, which supports the field."
             )
 
+        # FAIL-CLOSED: the workbook is never handed the itemized_deductions
+        # block, so premiums stated there would vanish.
+        block = effective_scenario.itemized_deductions
+        if block is not None and block.mortgage_insurance_premiums:
+            raise NotImplementedError(
+                f"You stated ${block.mortgage_insurance_premiums:,.2f} of "
+                f"mortgage insurance premiums in `itemized_deductions`. For "
+                f"your filing status, tenforty reads them only from "
+                f"`form1098s`, and it would leave these off the return. If "
+                f"your Form 1098 and W-2 entries hold every itemized amount, "
+                f"remove the `itemized_deductions` block. Otherwise prepare "
+                f"this return another way.")
+
         # FAIL-CLOSED: the workbook is never handed Form 1040 line 2a, and
         # its handling of the line (its own EIC test included) is unconfirmed.
         tax_exempt = tax_exempt_interest_total(effective_scenario)

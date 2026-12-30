@@ -352,6 +352,8 @@ READERS = {
     "mortgage_insurance.py:form_1098_premiums",
     "mortgage_insurance.py:stated_premiums",
     "oracle/flattener.py:_flatten_1098s",
+    # Refuses premiums the workbook would drop.
+    "orchestrator.py:_compute_1040_via_workbook",
     "orchestrator.py:_compute_native_schedules",
     "orchestrator.py:_scenario_with_effective_itemized",
     "orchestrator.py:_should_emit_sch_a",
