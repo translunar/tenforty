@@ -52,6 +52,8 @@ SOURCES: tuple[str, ...] = (
     "FTB 3514 instructions (https://www.ftb.ca.gov/forms/2022/2022-3514-instructions.html), "
     "'B. Differences in California and Federal Law' / Step 1 (exclusive-bound wording "
     "cross-check) and Earned Income Tax Credit Table last bracket.",
+    "FTB 2022 Schedule P (540) and its instructions "
+    "(ftb.ca.gov/forms/2022/2022-540-p.pdf, 2022-540-p-instructions.html)",
 )
 
 ATTESTED: dict[str, object] = {
@@ -258,23 +260,95 @@ ATTESTED: dict[str, object] = {
     # Worksheet: taxable income from Form 540 line 19, less $1,000,000, times 1%
     # (.01).
     "line_62_income_threshold": 1000000,
-    "amt_medical_agi_rate": None,
-    "amt_business_receipts_limit": None,
-    "amt_exemption": None,
-    "amt_exemption_reduction_start": None,
-    "amt_exemption_reduction_rate": None,
-    "amt_exemption_gone_at": None,
-    "amt_child_exemption_base": None,
-    "amt_rate": None,
+    # Source: 2022-540-p.pdf, page 1 (Side 1), line 2. Quote: "Medical and
+    # dental expenses. Enter the smaller of federal Schedule A (Form 1040), line
+    # 4, or 2½% (.025) of federal Form 1040 or 1040-SR, line 11".
+    # Source: 2022-540-p-instructions.html, Part I, Line 2 - Medical and dental
+    # expenses. Quote: "Do not include any adjustment for differences between
+    # federal and California laws.". notes: no percentage restated.
+    "amt_medical_agi_rate": 0.025,
+    # Source: 2022-540-p-instructions.html, General Information G. Alternative
+    # Minimum Taxable Income (AMTI) Exclusion. Quote: "Have aggregate gross
+    # receipts (less returns and allowances) during the taxable year of less
+    # than $1,000,000 from all trades or businesses for which you are the owner
+    # or have an ownership interest.". notes: also: Apply the $1,000,000 test to
+    # the return regardless of filing status. The threshold does not become
+    # $2,000,000 for married /RDP taxpayers filing jointly..
+    # Source: 2022-540-booklet.pdf, page 15, Line 61. Quote: "AMT income does
+    # not include income, adjustments, and items of tax preference related to
+    # any trade or business of a qualified taxpayer who has gross receipts, less
+    # returns and allowances, during the taxable year of less than $1,000,000
+    # from all trades or businesses.".
+    "amt_business_receipts_limit": 1000000,
+    # Source: 2022-540-p.pdf, page 1 (Side 1), line 22. Quote: "Enter on line
+    # 22: (table column) Single or head of household $84,550; Married/RDP filing
+    # jointly or qualifying surviving spouse/RDP $112,734; Married/RDP filing
+    # separately $56,364".
+    # Source: 2022-540-p-instructions.html, Part II, Line 22 - Exemption amount,
+    # Exemption Worksheet, line 1. Quote: "Enter $84,550 if single or head of
+    # household; $112,734 if married/RDP filing jointly or qualifying surviving
+    # spouse/RDP; $56,364 if married/RDP filing separately".
+    # Source: 2022-540-booklet.pdf, page 15, Line 61 - Alternative Minimum Tax
+    # (AMT). Quote: "may owe AMT if your total income is more than: $112,734
+    # married/RDP filing jointly; $84,550 single or head of household; $56,364
+    # married/RDP filing separately".
+    "amt_exemption": {
+        "single": 84550,
+        "married_filing_jointly": 112734,
+        "married_filing_separately": 56364,
+        "head_of_household": 84550,
+        "qualifying_widow": 112734,
+    },
+    # Source: 2022-540-p.pdf, page 1 (Side 1), line 22. Quote: "And line 21 is
+    # not over: $317,062 / $422,750 / $211,371 (same row order as above)".
+    # Source: 2022-540-p-instructions.html, Exemption Worksheet, line 3. Quote:
+    # "Enter $317,062 if single or head of household; $422,750 if married/RDP
+    # filing jointly or qualifying surviving spouse/RDP; $211,371 if married/RDP
+    # filing separately".
+    # Source: 2022-540-booklet.pdf, page 14, Box C (Is Form 540, line 17 more
+    # than:). Quote: "Single or head of household $317,062; Married/RDP filing
+    # jointly or qualifying surviving spouse/RDP $422,750; Married/RDP filing
+    # separately $211,371". notes: same figures, printed for a different purpose
+    # (credit-limit test on Form 540 line 17), not labelled as exemption
+    # phaseout.
+    "amt_exemption_reduction_start": {
+        "single": 317062,
+        "married_filing_jointly": 422750,
+        "married_filing_separately": 211371,
+        "head_of_household": 317062,
+        "qualifying_widow": 422750,
+    },
+    # Source: 2022-540-p-instructions.html, Exemption Worksheet, line 5. Quote:
+    # "Multiply line 4 by 25 percent (.25)".
+    "amt_exemption_reduction_rate": 0.25,
+    # Source: 2022-540-p-instructions.html, Exemption Worksheet, opening
+    # paragraph. Quote: "If line 21 (AMTI) is equal to or more than $655,262 if
+    # single or head of household; $873,686 if married/RDP filing jointly or
+    # qualifying surviving spouse/RDP; $436,827 if married/RDP filing
+    # separately, your exemption amount is zero.".
+    "amt_exemption_gone_at": {
+        "single": 655262,
+        "married_filing_jointly": 873686,
+        "married_filing_separately": 436827,
+        "head_of_household": 655262,
+        "qualifying_widow": 873686,
+    },
+    # Source: 2022-540-p.pdf, page 1, line 22. Quote: "22 Exemption Amount. (If
+    # this schedule is for a certain child under age 24, see instructions.)".
+    # Source: 2022-540-p-instructions.html, Part II, Line 22 - Exemption amount,
+    # Certain Children Under Age 24 and Exemption Worksheet lines 7-10.
+    # Source: 2022-540-booklet.pdf, page 15, Line 61. Quote: "A child under age
+    # 19 or a student under age 24 may owe AMT if the sum of the amount on line
+    # 19 (taxable income) and any preference items listed on Schedule P (540)
+    # and included on the return is more than the sum of $8,300 and the child’s
+    # earned income.". notes: booklet describes the test as child under age 19,
+    # whereas instructions list conditions by age 18; not reconciled in the
+    # documents.
+    "amt_child_exemption_base": 8300,
+    # Source: 2022-540-p.pdf, page 1 (Side 1), line 24. Quote: "Tentative
+    # Minimum Tax. Multiply line 23 by 7.0% (.07)".
+    "amt_rate": 0.07,
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
-    "amt_medical_agi_rate": "Schedule P (540) check, issue #48",
-    "amt_business_receipts_limit": "Schedule P (540) check, issue #48",
-    "amt_exemption": "Schedule P (540) check, issue #48",
-    "amt_exemption_reduction_start": "Schedule P (540) check, issue #48",
-    "amt_exemption_reduction_rate": "Schedule P (540) check, issue #48",
-    "amt_exemption_gone_at": "Schedule P (540) check, issue #48",
-    "amt_child_exemption_base": "Schedule P (540) check, issue #48",
-    "amt_rate": "Schedule P (540) check, issue #48",
 }
