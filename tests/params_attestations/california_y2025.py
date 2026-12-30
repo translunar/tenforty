@@ -220,7 +220,23 @@ ATTESTED: dict[str, object] = {
     # Worksheet: taxable income from Form 540 line 19, less $1,000,000, times 1%
     # (.01).
     "line_62_income_threshold": 1000000,
+    "amt_medical_agi_rate": None,
+    "amt_business_receipts_limit": None,
+    "amt_exemption": None,
+    "amt_exemption_reduction_start": None,
+    "amt_exemption_reduction_rate": None,
+    "amt_exemption_gone_at": None,
+    "amt_child_exemption_base": None,
+    "amt_rate": None,
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "amt_medical_agi_rate": "Schedule P (540) check, issue #48",
+    "amt_business_receipts_limit": "Schedule P (540) check, issue #48",
+    "amt_exemption": "Schedule P (540) check, issue #48",
+    "amt_exemption_reduction_start": "Schedule P (540) check, issue #48",
+    "amt_exemption_reduction_rate": "Schedule P (540) check, issue #48",
+    "amt_exemption_gone_at": "Schedule P (540) check, issue #48",
+    "amt_child_exemption_base": "Schedule P (540) check, issue #48",
+    "amt_rate": "Schedule P (540) check, issue #48",
 }

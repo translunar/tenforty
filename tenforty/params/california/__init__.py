@@ -65,6 +65,24 @@ class CaliforniaParams:
     # Form 540 line 62: taxable income over this amount owes a further tax,
     # which tenforty does not calculate.
     line_62_income_threshold: int | None
+    # --- Schedule P (540), the alternative minimum tax ---
+    # Line 2: the share of federal AGI that caps the medical add-back.
+    amt_medical_agi_rate: float | None
+    # Line 17: business items are excluded when gross receipts from all trades
+    # and businesses are LESS THAN this. One amount for every filing status.
+    amt_business_receipts_limit: int | None
+    # Line 22 and its Exemption Worksheet: the exemption, the income (line 21)
+    # it starts to shrink above, the rate it shrinks at, and the income at or
+    # above which it is zero.
+    amt_exemption: dict[str, int] | None
+    amt_exemption_reduction_start: dict[str, int] | None
+    amt_exemption_reduction_rate: float | None
+    amt_exemption_gone_at: dict[str, int] | None
+    # Exemption Worksheet line 7: for certain children under 24, the exemption
+    # is limited to this plus their earned income.
+    amt_child_exemption_base: int | None
+    # Line 24: the tentative minimum tax rate.
+    amt_rate: float | None
 
     def for_status(self, status: "FilingStatus | str") -> "StatusView":
         """Projection of these params onto one filing status. Per-status
@@ -85,6 +103,9 @@ PER_STATUS_CALIFORNIA_FIELDS: tuple[str, ...] = (
     "renter_credit_agi_threshold",
     "renter_credit_amount",
     "exemption_credit_reduction_agi_step",
+    "amt_exemption",
+    "amt_exemption_reduction_start",
+    "amt_exemption_gone_at",
 )
 
 

@@ -139,4 +139,13 @@ PARAMS = CaliforniaParams(
     charitable_agi_limit_rate=0.50,
     # 2022 booklet, Form 540 line 62: "more than $1,000,000".
     line_62_income_threshold=1_000_000,
+    # Schedule P (540): pending transcription.
+    amt_medical_agi_rate=None,
+    amt_business_receipts_limit=None,
+    amt_exemption=None,
+    amt_exemption_reduction_start=None,
+    amt_exemption_reduction_rate=None,
+    amt_exemption_gone_at=None,
+    amt_child_exemption_base=None,
+    amt_rate=None,
 )
