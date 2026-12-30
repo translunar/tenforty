@@ -30,6 +30,7 @@ from tenforty.params.federal import load
 from tenforty.verification.batteries import BATTERIES
 from tests.fixtures.spine_battery import (
     _battery_config, _w2, build_itemizer_with_w2_state_tax,
+    build_qbi_k1_deduction,
 )
 from tests.helpers import SPREADSHEETS_DIR
 from tests.test_amendment_packet_emit import _with_ca
@@ -147,6 +148,31 @@ class PrintingTests(_TestCase):
                 with self.subTest(row=name, year=year):
                     self.assertIn("sch_a", self._print(scenario)[1])
         self.assertGreaterEqual(seen, len(years.FEDERAL_YEARS))
+
+
+class NegativeAgiTests(_TestCase):
+
+    def test_medical_deduction_is_only_the_expenses_paid(self):
+        # A capital loss with no income makes AGI -3,000.
+        for year in years.FEDERAL_YEARS:
+            with self.subTest(year=year):
+                base = build_qbi_k1_deduction(year)
+                scenario = dataclasses.replace(
+                    _printable(base), w2s=[], form1099_int=[],
+                    schedule_k1s=[dataclasses.replace(
+                        base.schedule_k1s[0], ordinary_business_income=0.0,
+                        qbi_amount=0.0, net_long_term_capital_gain=-9_000.0)],
+                    itemized_deductions=ItemizedDeductions(
+                        medical_expenses=40_000.0))
+                results, emitted = self._print(scenario)
+                self.assertEqual(results["agi"], -3_000)
+                self.assertEqual(results["schedule_a_total"], 40_000)
+                fields = PdfSchA.get_mapping(year)["scalars"]
+                self.assertEqual(self._read(
+                    emitted["sch_a"], fields, "sch_a_line_3_medical_floor"), 0)
+                self.assertEqual(self._read(
+                    emitted["sch_a"], fields,
+                    "sch_a_line_4_medical_deductible"), 40_000)
 
 
 class AmendedReturnTests(_TestCase):

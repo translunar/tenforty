@@ -78,7 +78,7 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     it = scenario.itemized_deductions or ItemizedDeductions()
 
     medical_gross = irs_round(it.medical_expenses)
-    medical_floor = irs_round(agi * params.medical_agi_floor_pct)
+    medical_floor = irs_round(max(0, agi) * params.medical_agi_floor_pct)
     medical_deductible = max(0, medical_gross - medical_floor)
 
     # Line 5a — state and local income taxes. Sourced primarily from W-2

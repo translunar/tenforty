@@ -2,6 +2,7 @@
 
 import unittest
 
+from tenforty import years
 from tenforty.forms import sch_a as form_sch_a
 from tenforty.models import FilingStatus, ItemizedDeductions
 from tests.helpers import make_simple_scenario
@@ -30,6 +31,29 @@ class SchAMedicalTests(unittest.TestCase):
         upstream = {"f1040": {"agi": 100_000, "magi": 100_000}}
         r = form_sch_a.compute(scenario, upstream=upstream)
         self.assertEqual(r["sch_a_line_4_medical_deductible"], 2_500)
+
+
+class NegativeAgiMedicalFloorTests(unittest.TestCase):
+    """A share of a negative AGI would raise the medical deduction above the
+    expenses paid. The floor stops at zero."""
+
+    def _lines(self, year, agi):
+        scenario = _scenario(medical_expenses=2_000)
+        scenario.config.year = year
+        result = form_sch_a.compute(scenario, upstream={"f1040": {"agi": agi}})
+        return [result[k] for k in (
+            "sch_a_line_1_medical_gross", "sch_a_line_2_agi",
+            "sch_a_line_3_medical_floor", "sch_a_line_4_medical_deductible")]
+
+    def test_the_floor_is_zero_when_agi_is_not_positive(self):
+        for year in years.FEDERAL_YEARS:
+            for agi in (-5_000, 0):
+                with self.subTest(year=year, agi=agi):
+                    self.assertEqual(
+                        self._lines(year, agi), [2_000, agi, 0, 2_000])
+
+    def test_a_small_positive_agi_still_has_a_floor(self):
+        self.assertEqual(self._lines(2025, 1_000), [2_000, 1_000, 75, 1_925])
 
 
 class SchASaltTests(unittest.TestCase):
