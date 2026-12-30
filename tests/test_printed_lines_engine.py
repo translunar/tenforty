@@ -169,6 +169,51 @@ class ColumnTests(unittest.TestCase):
                          Problem(WRONG_PLACE, "row 3"))
 
 
+class ListWithoutAHeadingTests(unittest.TestCase):
+    """Schedule B's payer names: blank spaces under the line's own words, with
+    no heading over them. The amounts beside them do have one."""
+    _SCH_B = _2026 / "f1040sb.pdf"
+    _INTEREST = ("1", "List name of payer. If any interest is from", "Interest")
+    _DIVIDENDS = ("5", "List name of payer:", "Ordinary Dividends")
+
+    def _payer(self, line, field, row):
+        number, words, part = line
+        return check(LineRow(number, words, part=part, row=row),
+                     f"{_P1}.{field}", self._SCH_B)
+
+    def test_each_payer_space(self):
+        for line, field, row in (
+                (self._INTEREST, "Line1_ReadOrder[0].f1_03[0]", 1),
+                (self._INTEREST, "f1_05[0]", 2),
+                (self._INTEREST, "f1_29[0]", 14),
+                (self._DIVIDENDS, "ReadOrderControl[0].f1_34[0]", 1),
+                (self._DIVIDENDS, "f1_36[0]", 2),
+                (self._DIVIDENDS, "f1_62[0]", 15)):
+            with self.subTest(field=field):
+                self.assertIsNone(self._payer(line, field, row))
+
+    def test_a_neighbouring_space_fails(self):
+        self.assertEqual(self._payer(self._INTEREST, "f1_07[0]", 2),
+                         Problem(WRONG_PLACE, "row 3"))
+
+    def test_the_amount_beside_the_payer_fails(self):
+        self.assertEqual(
+            self._payer(self._INTEREST, "f1_06[0]", 2).kind, WRONG_PLACE)
+
+    def test_a_payer_in_the_other_part_fails(self):
+        self.assertIsNotNone(self._payer(self._INTEREST, "f1_36[0]", 2))
+        self.assertIsNotNone(self._payer(self._DIVIDENDS, "f1_05[0]", 2))
+
+    def test_a_part_heading_on_two_rows_is_read_whole(self):
+        row = LineRow("6", "Add the amounts on line 5. Enter the",
+                      part="Ordinary Dividends")
+        self.assertIsNone(check(row, f"{_P1}.f1_64[0]", self._SCH_B))
+        self.assertEqual(
+            check(LineRow(row.line, row.words, part="Ordinary"),
+                  f"{_P1}.f1_64[0]", self._SCH_B),
+            Problem(TEXT, "Ordinary Dividends"))
+
+
 class NumberNotBesideTheBoxTests(unittest.TestCase):
     _F4868 = _2026 / "f4868.pdf"
     _ROW = LineRow("4", "Estimate of total tax liability for 2026",
@@ -286,8 +331,8 @@ class LoadTableTests(unittest.TestCase):
             "dollar amount":
                 'k: {kind: line, line: "1", words: "Enter $1,000"}',
             "bad side": 'k: {kind: caption, side: "below", words: "x"}',
-            "row without column":
-                'k: {kind: line, line: "1", words: "x", row: "2"}',
+            "row not a number":
+                'k: {kind: line, line: "1", words: "x", row: "last"}',
             "leftover questions": 'questions: ["unsure"]',
         }.items():
             with self.subTest(name), self.assertRaises(TableError):
