@@ -17,6 +17,11 @@ anything this year NOT FIT the existing dataclass shapes or form set?
 (Precedent: OBBBA turned the scalar SALT cap into a phaseout structure.)
 If yes: STOP — that's a schema/design change to spec first, not a port.
 
+Compare every line of every form with last year's, not only the new amounts:
+a line can keep its number and change its meaning. Record each document you
+used as FINAL or DRAFT. A draft can show what is coming; it is never a source
+for a param or a mapping.
+
 ## 1. Fetch assets — USER STEP (downloads)
 
     python scripts/fetch_year_assets.py --jurisdiction federal --year YYYY
@@ -24,13 +29,24 @@ If yes: STOP — that's a schema/design change to spec first, not a port.
 
 Optional: download the year's XLS workbook from incometaxspreadsheet.com
 to spreadsheets/federal/YYYY/1040.xlsx (enables the acceptance gate).
-Check: every file passed the fetcher's PDF validation.
+The script tries every file and reports each one: final, draft only, missing,
+REJECTED or UNREACHABLE. It rejects a federal PDF whose title does not state
+the year, or whose text has a draft mark; the IRS's current-form URL can
+still serve last year's edition. Never copy a file into `pdfs/` by hand
+without the same check (`check_federal_form_year`).
+
+An incomplete set is a report, not a failure: forms become final at different
+times. "Draft only" links to a draft that may be for another year.
+Check: nothing is REJECTED or UNREACHABLE (exit 0), and each form still
+missing is listed as waiting.
 
 ## 2. Scaffold
 
     python scripts/scaffold_year.py --jurisdiction federal --year YYYY
     python scripts/scaffold_year.py --jurisdiction california --year YYYY
 
+The federal scaffold also creates the Form 8962 stubs. Fields come from the
+params dataclasses.
 Check: stubs exist; params import raises (fail-closed).
 
 ## 3. Dual-transcribe params (Layer 1)
@@ -38,6 +54,12 @@ Check: stubs exist; params import raises (fail-closed).
 Transcriber A fills `params/<juris>/yYYYY.py` from official publications,
 every value cited. Transcriber B — AIR-GAPPED: never reads A's module,
 any params y-module, or tests/ — fills the attestation stub the same way.
+
+B's brief gives only each field's definition, the question and the citation.
+It never gives a value, and never describes the answer ("one status differs",
+"there is a phase-out"). Someone other than its author checks it for leaks
+before it is sent. Anyone who has read the delta review, or transcribed a
+form that prints the year's amounts, cannot be B.
 Check: `pytest tests/test_params_attestation.py` green. Disagreement →
 human adjudication, never edit-to-agree.
 
@@ -56,13 +78,32 @@ For each form (stems in `tenforty/mappings/catalog.py`):
     python scripts/diff_pdf_fields.py \
         --old pdfs/<juris>/PREV/<stem>.pdf --new pdfs/<juris>/YYYY/<stem>.pdf
 
-IDENTICAL → add the year to the mapping via `inherit_pdf_fields` (or
-point at the shared payload). CHANGED → probe
-(`python scripts/probe_pdf_fields.py --pdf pdfs/<juris>/YYYY/<stem>.pdf`),
-render, read markers, write the year's mapping from what you SEE, and
-commit the probe PDF as evidence. Never type a field name you didn't
-probe or inherit.
-Check: `pytest tests/test_mapping_fields_on_template.py` green.
+The differ is triage. It lists renamed and moved fields; it cannot say that a
+mapping still fits. Neither matching names nor unmoved fields prove a line:
+2026 Form 8959 kept every field name while lines 8-18 changed meaning, and
+line 17's field did not even move.
+
+For each form, in this order:
+
+1. **Expected-line table, written first.** Its author must not have seen the
+   mapping. Give them a folder holding images and text of the blank form and a
+   brief: the compute keys, a plain meaning for each, and the row format. Leave
+   the PDF out, because it contains the field names. Someone else checks the
+   brief for leaks. Commit the table to
+   `tests/fixtures/printed_lines/<stem>_YYYY.yaml` with every row unchanged.
+2. **Mapping, from the form.** Probe
+   (`python scripts/probe_pdf_fields.py --pdf pdfs/<juris>/YYYY/<stem>.pdf`),
+   render, read the markers, and write the mapping from what you SEE. Commit
+   the probe PDF as evidence. Never type a field name you didn't probe. Share an earlier year's payload only if it then
+   passes step 3.
+3. **Printed-line test.** `tests/test_mapping_printed_lines.py` compares the
+   two. If they disagree, neither is presumed right: re-read the form. Never
+   edit a row to agree with the mapping.
+
+The printed-line test covers federal individual forms from 2026. For other
+forms and earlier years, only a rendered-position read is evidence.
+Check: `pytest tests/test_mapping_fields_on_template.py
+tests/test_mapping_printed_lines.py` green.
 
 RENUMBERING TRAP (the reason the marker-probe is mandatory for CHANGED
 forms): the IRS reassigns EXISTING field names to different lines between
@@ -75,9 +116,8 @@ Only a rendered-position read (or a filled-emit read-back) is evidence.
   identical field-to-LINE assignment. A form can keep every field name and
   still shift which line each sits on (e.g. Form 1120-S Schedule K: line 16a
   "Tax-exempt interest income" is f3_42 in 2023 but f3_43 in 2024/2025 —
-  same 48-name inventory, one-field line shift). So "the differ says
-  IDENTICAL, therefore inherit is safe" is only true for a payload you have
-  filled-emit-verified on THAT year's own template. When you correct one
+  same 48-name inventory, one-field line shift). So a payload is shared
+  safely only once it is verified on THAT year's own template. When you correct one
   year's cell against another's, filled-emit BOTH templates before trusting
   either — an adjudication is a hypothesis until each render confirms it.
 
@@ -94,6 +134,20 @@ runtime-loaded source of truth (`tenforty/ca_divergences.py` loads it).
 Check: `pytest tests/test_year_completeness_gate.py` green — this is the
 "year is complete" bit flipping on. Attestation-window failures here mean
 a law-scope review (see the gate's message), not a mechanical extension.
+
+### Compute-only first
+
+When params and tables are ready but some forms are not final, put the year in
+`FEDERAL_COMPUTE_ONLY_YEARS` instead. Figures compute; nothing prints. Before
+doing so, make sure the year refuses, by name and before any file is written:
+
+- printing any form, naming the forms still missing;
+- an amended return (`amendable_federal_years()` includes compute-only years);
+- any return that would need a workbook the year does not have;
+- a California return, if California is not ready.
+
+Move the year to `FEDERAL_YEARS` only when every form has a final template and
+a tested mapping. `KNOWN_GAPS` is not a way to declare it early.
 
 ## 7. Full fast suite
 
@@ -123,6 +177,18 @@ This is the oracle tier: run it strictly serial, never with `-n` (soffice has
 a single global slot).
 
 Penny-parity for every workbook year, including the new one.
+
+If no final workbook exists, all of this evidence stands in for it:
+
+- the two independent transcriptions and the published tax table;
+- returns worked by hand from the printed forms, one for each new rule and
+  each filing status, by someone who has not read the code; run them again
+  when a draft form becomes final;
+- the same inputs run with the prior year's params against its workbook,
+  wherever the law did not change.
+
+Do not describe the year as workbook-checked until this gate has run on a
+final workbook.
 
 ## 9. Reconciliation, if a return was filed for YYYY (Layer 7)
 
