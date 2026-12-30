@@ -228,7 +228,8 @@ class NativeEicWithPtcTests(unittest.TestCase):
             config=_battery_config(2025),
             w2s=[_w2(2025, "Synthetic Employer P", 10_000.0, 500.0)],
             form_1095a=Form1095A(months=_months(
-                premium=500, slcsp=500, aptc=aptc)),
+                premium=500, slcsp=500, aptc=aptc),
+                ptc_below_poverty_line_exception_met=True),
             eic_eligibility=favorable_eligibility() if eligibility else None)
 
     def test_computes_natively_with_the_credit_and_form_8962(self):

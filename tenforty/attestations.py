@@ -2889,27 +2889,23 @@ class PremiumCreditFacts:
 
 
 def _ptc_answers_before_their_first_year(s: Scenario) -> list[str]:
-    if s.form_1095a is None:
+    first_year = _years.PTC_ENROLLMENT_QUESTION_FIRST_YEAR
+    if (s.form_1095a is None or s.config.year >= first_year
+            or s.form_1095a.ptc_no_income_based_enrollment is None):
         return []
     return [
-        f"form_1095a.{key} is stated on a tax year {s.config.year} return, "
-        f"but tenforty reads it only from tax year {first_year} on"
-        for key, first_year in (
-            ("ptc_no_income_based_enrollment",
-             _years.PTC_ENROLLMENT_QUESTION_FIRST_YEAR),
-            ("ptc_below_poverty_line_exception_met",
-             _years.PTC_POVERTY_LINE_QUESTION_FIRST_YEAR))
-        if getattr(s.form_1095a, key) is not None
-        and s.config.year < first_year]
+        f"form_1095a.ptc_no_income_based_enrollment is stated on a tax year "
+        f"{s.config.year} return, but tenforty reads it only from tax year "
+        f"{first_year} on"]
 
 
 def _below_poverty_line(subject) -> list:
     if (not isinstance(subject, PremiumCreditFacts)
-            or subject.year < _years.PTC_POVERTY_LINE_QUESTION_FIRST_YEAR
             or subject.percent_of_poverty_line >= 100
-            or subject.block.ptc_below_poverty_line_exception_met is True):
+            or subject.credit <= 0
+            or subject.block.ptc_below_poverty_line_exception_met is not None):
         return []
-    return [subject.block.ptc_below_poverty_line_exception_met]
+    return [subject.percent_of_poverty_line]
 
 
 def _income_based_enrollment(subject) -> list:
@@ -2934,18 +2930,15 @@ _PREMIUM_CREDIT_REFUSALS: tuple[ScopedRefusal, ...] = (
         stage="schedules",
         offenders=_below_poverty_line,
         message=lambda o: (
-            "Household income on Form 8962 line 5 is below 100% of the "
-            "federal poverty line, where the premium tax credit is allowed "
-            "only under an exception. "
-            + ("`form_1095a.ptc_below_poverty_line_exception_met` is false, "
-               "so no credit is allowed and any advance payments must be "
-               "worked out by hand: tenforty does not yet support this case."
-               if o[0] is False else
-               "`form_1095a.ptc_below_poverty_line_exception_met` is not "
-               "answered. The exception's conditions are in the Form 8962 "
-               "instructions, under household income below 100% of the "
-               "federal poverty line. Answer true if you meet all of them, "
-               "or false if you do not.")),
+            f"Household income on Form 8962 line 5 is {o[0]}% of the federal "
+            f"poverty line. Below 100%, the premium tax credit is allowed "
+            f"only under an exception, and "
+            f"`form_1095a.ptc_below_poverty_line_exception_met` is not "
+            f"answered. The exception's conditions are in the Form 8962 "
+            f"instructions, under household income below 100% of the federal "
+            f"poverty line. Answer true if you meet all of them. Answer false "
+            f"if you do not: no credit is then allowed, and advance payments "
+            f"are repaid up to the form's limit."),
         exception=NotImplementedError,
         whole_return=True,
     ),

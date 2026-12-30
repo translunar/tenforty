@@ -3192,7 +3192,7 @@ class ReturnOrchestrator:
                 values=form_8959.compute(scenario, upstream=upstream),
             ))
 
-        if self._should_emit_8962(scenario) and _prepare("f8962"):
+        if self._should_emit_8962(scenario, results) and _prepare("f8962"):
             # values = the f1040 results dict: the spine splats the full
             # f8962 detail-key family (f8962_line_*, f8962_month_*,
             # f8962_ui_box_checked) into it when a 1095-A is computed, so no
@@ -4751,9 +4751,10 @@ class ReturnOrchestrator:
         12 and attach no form; no business yields {}."""
         return bool(sch_se_results.get("sch_se_line_12_se_tax"))
 
-    def _should_emit_8962(self, scenario: Scenario) -> bool:
+    def _should_emit_8962(self, scenario: Scenario, results: dict) -> bool:
         """Emit Form 8962 (PTC) iff the scenario carries a Form 1095-A block
-        with at least one month reporting a nonzero premium, SLCSP, or APTC.
+        with at least one month reporting a nonzero premium, SLCSP, or APTC,
+        unless forms.f8962.compute found that the form is not filed.
 
         Mirrors forms.f8962.compute's own per-month emit predicate (a month
         with all three zero produces no grid row) — so a 1095-A whose every
@@ -4761,7 +4762,7 @@ class ReturnOrchestrator:
         computes f8962 at all when form_1095a is present, so the detail keys
         the spec reads are guaranteed available whenever this returns True."""
         block = scenario.form_1095a
-        if block is None:
+        if block is None or results.get(form_f8962.NOT_ELIGIBLE_KEY) is False:
             return False
         return any(
             m.premium or m.slcsp or m.aptc for m in block.months

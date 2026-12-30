@@ -59,15 +59,13 @@ def _figures(magi, block=None, *, status=SINGLE, **overrides):
 
 
 @contextlib.contextmanager
-def _rules(*, enrollment=YEAR, poverty=YEAR, **overrides):
-    """The 2026 rules over tax year 2025, asking each question from the given
-    year on."""
+def _rules(*, enrollment=YEAR, **overrides):
+    """The 2026 rules over tax year 2025, asking the enrollment question from
+    the given year on."""
     with (mock.patch(f"tenforty.params.f8962.y{YEAR}.PARAMS",
                      _params(**overrides)),
           mock.patch.object(years, "PTC_ENROLLMENT_QUESTION_FIRST_YEAR",
-                            enrollment),
-          mock.patch.object(years, "PTC_POVERTY_LINE_QUESTION_FIRST_YEAR",
-                            poverty)):
+                            enrollment)):
         yield
 
 
@@ -250,13 +248,12 @@ class PovertyLineQuestionTests(_EndToEnd):
                 f"{POVERTY}.*not answered.*Form 8962 instructions"):
             self.orch.compute_federal(self._load(**{ENROLLMENT: True}))
 
-    def test_no_refuses_differently(self):
-        with _rules(**self.BELOW), self.assertRaises(
-                NotImplementedError) as ctx:
-            self.orch.compute_federal(self._load(
+    def test_no_repays_the_whole_advance_when_repayment_is_unlimited(self):
+        with _rules(**self.BELOW):
+            result = self.orch.compute_federal(self._load(
                 **{ENROLLMENT: True, POVERTY: False}))
-        self.assertIn(POVERTY, str(ctx.exception))
-        self.assertNotIn("not answered", str(ctx.exception))
+        self.assertEqual(result["f8962_net_ptc"], 0)
+        self.assertEqual(result["f8962_repayment"], 3_600)
 
     def test_yes_computes(self):
         with _rules(**self.BELOW):
@@ -277,39 +274,16 @@ class PovertyLineQuestionTests(_EndToEnd):
             self._ask(9_999)
         self.assertEqual(self._ask(10_000)["f8962_line_5"], 100)
 
-    def test_the_2021_unemployment_rule_is_not_asked(self):
-        # Its line 5 is 133 whatever the income, so lowering the first year
-        # to 2021 reaches the other 2021 filers only.
-        params = _params(2021)
-        with mock.patch.object(
-                years, "PTC_POVERTY_LINE_QUESTION_FIRST_YEAR", 2021):
-            def ask(**fields):
-                return f8962.compute(
-                    _block(**fields), 5_000.0, 2021, params,
-                    filing_status=SINGLE, family_size=1)
-            self.assertEqual(
-                ask(received_unemployment_2021=True)["f8962_line_5"], 133)
-            with self.assertRaisesRegex(NotImplementedError, POVERTY):
-                ask()
-
 
 class EarlierYearsAreNotAskedTests(_EndToEnd):
 
-    def test_a_2025_return_below_the_poverty_line_still_computes(self):
-        # The existing gap stays open for earlier years (issue 51).
-        self.assertEqual(years.PTC_ENROLLMENT_QUESTION_FIRST_YEAR, 2026)
-        self.assertEqual(years.PTC_POVERTY_LINE_QUESTION_FIRST_YEAR, 2026)
-        result = f8962.compute(_block(), 9_000.0, 2025, load(2025),
-                               filing_status=SINGLE, family_size=1)
-        self.assertLess(result["f8962_line_5"], 100)
-        self.assertGreater(result["f8962_line_24"], 0)
-
     def test_an_answer_refuses_at_load_before_its_first_year(self):
-        for key in (ENROLLMENT, POVERTY):
-            for answer in (True, False):
-                with self.subTest(key=key, answer=answer):
-                    with self.assertRaisesRegex(ValueError, f"{key}.*2026"):
-                        self._load(**{key: answer})
+        self.assertEqual(years.PTC_ENROLLMENT_QUESTION_FIRST_YEAR, 2026)
+        for answer in (True, False):
+            with self.subTest(answer=answer):
+                with self.assertRaisesRegex(ValueError,
+                                            f"{ENROLLMENT}.*2026"):
+                    self._load(**{ENROLLMENT: answer})
 
     def test_a_null_answer_loads(self):
         block = self._load(**{ENROLLMENT: None, POVERTY: None}).form_1095a

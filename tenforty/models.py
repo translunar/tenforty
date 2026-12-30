@@ -1047,12 +1047,13 @@ class Form1095A:
     # existing scenario files state it.
     tax_exempt_interest: float = 0.0
     # Eligibility answers, stated by the filer. None = unanswered. Each is
-    # asked only when it matters (forms/f8962.compute), and only from its
-    # first year (tenforty.years).
+    # asked only when it matters (forms/f8962.compute), the first only from
+    # its first year (tenforty.years).
     # True: no month's coverage came from an income-based special enrollment.
     ptc_no_income_based_enrollment: bool | None = None
     # True: income is below the poverty line, and the filer meets every
-    # condition of the exception in the Form 8962 instructions.
+    # condition of the exception in the Form 8962 instructions. False: no
+    # credit, and the advance is repaid.
     ptc_below_poverty_line_exception_met: bool | None = None
 
 

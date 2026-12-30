@@ -257,7 +257,7 @@ class ShouldEmit8962Tests(unittest.TestCase):
 
     def test_no_1095a_absent_from_predicate_emit_set_and_selector_universe(self):
         scenario = _scenario(2024, form_1095a=None)
-        self.assertFalse(self.orch._should_emit_8962(scenario))
+        self.assertFalse(self.orch._should_emit_8962(scenario, {}))
         results = self.orch.compute_federal(scenario)
         specs = self.orch._federal_individual_emit_specs(scenario, results)
         universe = {s.name for s in specs}
@@ -265,12 +265,12 @@ class ShouldEmit8962Tests(unittest.TestCase):
 
     def test_all_zero_months_do_not_emit(self):
         scenario = _scenario(2024, form_1095a=Form1095A(months=_months(0, 0, 0)))
-        self.assertFalse(self.orch._should_emit_8962(scenario))
+        self.assertFalse(self.orch._should_emit_8962(scenario, {}))
 
     def test_1095a_with_nonzero_month_emits_and_joins_universe(self):
         block = Form1095A(months=_months(premium=500, slcsp=500, aptc=0))
         scenario = _scenario(2024, form_1095a=block)
-        self.assertTrue(self.orch._should_emit_8962(scenario))
+        self.assertTrue(self.orch._should_emit_8962(scenario, {}))
         results = self.orch.compute_federal(scenario)
         specs = self.orch._federal_individual_emit_specs(scenario, results)
         universe = {s.name for s in specs}
