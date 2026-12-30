@@ -4084,19 +4084,21 @@ class ReturnOrchestrator:
             {"f1040": federal_results})
         result = form_sch_ca.compute_part_ii_itemized(
             schedule_a, part_ii, params_california.load(config.year),
-            config.filing_status)
-        gifts = dataclasses.replace(effective, itemized_deductions=block)
-        if federal_itemizes:
-            charitable.refuse_over_california_limit(
-                gifts, federal_results["agi"])
-            return result
+            config.filing_status,
+            full_gifts=irs_round(block.charitable_contributions))
         standard = form_f540.compute_standard_deduction(
             config.year, config.filing_status)
         itemizes = (result["ca_itemized_total"] > standard
                     if spouse_itemizes is None else spouse_itemizes)
+        if itemizes:
+            charitable.ask_about_gifts_for_california(
+                dataclasses.replace(effective, itemized_deductions=block),
+                federal_results["agi"],
+                form_sch_ca.gifts_only_california_counts(part_ii))
+        if federal_itemizes:
+            return result
         if not itemizes:
             return {}
-        charitable.refuse_over_california_limit(gifts, federal_results["agi"])
         return {**result, form_sch_ca.ITEMIZES_FOR_CA_ONLY: True,
                 form_sch_ca.ATTACHED_SCHEDULE_A: schedule_a}
 
@@ -4410,6 +4412,8 @@ class ReturnOrchestrator:
         # an S corporation K-1 loss) are named so the preparer adds them.
         caveats.extend(form_sch_e_part_ii.hand_attachment_notes(eff_amended))
         caveats.extend(charitable.notes(corrected_federal))
+        if amended_scenario.ca540 is not None:
+            caveats.extend(charitable.california_notes(corrected_ca))
         manifest = PacketManifest(
             year=year, mailed_files=tuple(mailed),
             dropped=dropped, caveats=tuple(caveats),

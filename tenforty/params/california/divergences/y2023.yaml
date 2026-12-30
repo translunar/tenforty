@@ -1793,7 +1793,7 @@
   direction: "Sub"
   common: false
   pub1001_page: null
-  source_citation: "2024-edition FTB Pub 1001 p.24; absent from 2023 edition (Pub non-exhaustive); R&TC 17024.5 (federal code as of January 1, 2015)"
+  source_citation: "R&TC 17024.5 (federal code as of January 1, 2015); 2024-edition FTB Pub 1001 p.24; absent from 2023 edition (Pub non-exhaustive). Statute read on a third-party copy"
   ircrtc: "IRC §170(b)(1)(E)"
 
 - id: "postsecondary-charitable-deduction-ca-disallows-for-2"
@@ -1823,7 +1823,7 @@
   direction: "Sub"
   common: false
   pub1001_page: null
-  source_citation: "2024-edition FTB Pub 1001 p.24; absent from 2023 edition (Pub non-exhaustive); R&TC 17024.5 (federal code as of January 1, 2015)"
+  source_citation: "R&TC 17024.5 (federal code as of January 1, 2015); example of the five years: Appeal of Ledson, 2025-OTA-147 (nonprecedential); 2024-edition FTB Pub 1001 p.24; absent from 2023 edition (Pub non-exhaustive). Statute and decision read on third-party copies"
   ircrtc: "IRC §170(b)(1)(E)"
 
 - id: "pre-1-1-2002-stock-to-private-foundation-federal-fmv-ca"

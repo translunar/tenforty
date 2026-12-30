@@ -174,14 +174,15 @@ class CaliforniaTests(Asks):
             return o._compute_ca_results(
                 s, CA540Return(), o.compute_federal(s))
 
-    def test_over_half_of_agi_refuses(self):
+    def test_over_half_of_agi_is_limited(self):
+        # The printed returns are in test_ca_gift_limit.
         for year in YEARS:
-            with self.subTest(year=year):
-                self._california(gifts(50_000.0, year, **{ALL_CASH: True}))
-                with self.assertRaisesRegex(
-                        NotImplementedError, "California.*50%"):
-                    self._california(
-                        gifts(50_001.0, year, **{ALL_CASH: True}))
+            for given in (50_000.0, 50_001.0):
+                with self.subTest(year=year, given=given):
+                    results = self._california(
+                        gifts(given, year, **{ALL_CASH: True}))
+                    self.assertEqual(
+                        results["sch_ca_part_ii_charity"], 50_000)
 
 
 class AmendedPacketTests(unittest.TestCase):

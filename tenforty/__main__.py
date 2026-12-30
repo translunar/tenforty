@@ -337,13 +337,16 @@ def _run_ca(args: argparse.Namespace) -> int:
     )
 
     print(f"Computing {scenario.config.year} California 540 return ({scenario.config.filing_status})...")
-    _ca_results, emitted = orchestrator.run_full_california_return(
+    ca_results, emitted = orchestrator.run_full_california_return(
         scenario=scenario,
         ca_yaml_path=ca_yaml,
         output_dir=args.output_dir,
         federal_yaml_path=federal_yaml,
     )
     _print_mortgage_insurance_note(scenario)
+    for note in charitable.california_notes(ca_results):
+        print()
+        print(note)
 
     combined, retained = _assemble_packets_and_prune(
         emitted, args.output_dir, scenario.config.year,

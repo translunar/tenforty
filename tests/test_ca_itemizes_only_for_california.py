@@ -141,22 +141,6 @@ class LargerDeductionTests(unittest.TestCase):
         self.assertNotIn("sch_a_for_ca", pdfs)
 
 
-class GiftLimitTests(unittest.TestCase):
-    def test_gifts_over_half_of_income_are_refused_for_california_only(self):
-        # 26,000 is under the joint federal standard deduction of 29,200 and
-        # over 50% of 50,000.
-        base = scenario(2024, 0.0, FilingStatus.MARRIED_FILING_JOINTLY,
-                        charitable_contributions=26_000.0)
-        filer = dataclasses.replace(
-            base, charitable_gifts_all_cash_to_public_charities=True,
-            config=dataclasses.replace(
-                base.config, spouse_birthdate="1980-01-01"),
-            w2s=[dataclasses.replace(base.w2s[0], wages=50_000.0)])
-        with self.assertRaisesRegex(
-                NotImplementedError, "California.s limit of 50%"):
-            emit_ca(filer)
-
-
 class SeparateFilerTests(unittest.TestCase):
     """"You and your spouse/RDP must either both itemize your deductions ...
     or both take the standard deduction."

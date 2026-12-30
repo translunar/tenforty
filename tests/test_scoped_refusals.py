@@ -40,8 +40,10 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_charitable_limits::QuestionTests::test_the_election_when_it_matters",
     "charitable_2021_election_wrong_year":
         "tests.test_charitable_limits::QuestionTests::test_the_election_belongs_to_2021",
-    "california_charitable_limit":
-        "tests.test_charitable_limits::CaliforniaTests::test_over_half_of_agi_refuses",
+    "california_gift_kinds_unanswered":
+        "tests.test_ca_gift_limit::QuestionTests::test_unanswered_refuses_the_california_return_only",
+    "california_gifts_not_all_cash":
+        "tests.test_ca_gift_limit::QuestionTests::test_not_all_cash_is_refused_for_california",
     "negative_mortgage_insurance_premium":
         "tests.test_mortgage_insurance::QuestionTests::test_a_negative_premium",
     "mortgage_insurance_premiums_not_in_block":
@@ -592,7 +594,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "charitable_gifts_not_all_cash",
                 "charitable_2021_election_unanswered",
                 "charitable_2021_election_wrong_year",
-                "california_charitable_limit",
+                "california_gift_kinds_unanswered",
+                "california_gifts_not_all_cash",
                 "nonitemizer_gift_exceeds_itemized_gifts",
                 "nonitemizer_gift_not_stated",
                 "itemized_deduction_limitation",
@@ -631,7 +634,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "charitable_gifts_not_all_cash",
              "charitable_2021_election_unanswered",
              "charitable_2021_election_wrong_year",
-             "california_charitable_limit",
+             "california_gift_kinds_unanswered",
+             "california_gifts_not_all_cash",
              "nonitemizer_gift_exceeds_itemized_gifts",
              "nonitemizer_gift_not_stated",
              "itemized_deduction_limitation",

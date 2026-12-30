@@ -36,6 +36,7 @@ from tenforty.models import (
     Form1095A,
     Form1095AMonth,
     Form1099INT,
+    ItemizedDeductions,
     Scenario,
     ScheduleCBusiness,
     ScheduleK1,
@@ -357,6 +358,29 @@ class AmendmentPacketEmitTests(unittest.TestCase):
             int(float(_read_v(out / "schedule_x_2025.pdf",
                               smap["schedule_x_line7"]))),
             round(expected_sx["schedule_x_line7"]))
+
+    def test_the_manifest_carries_the_california_gift_carryover(self):
+        original = _with_ca(build_canonical_wage_investment_rental(2024))
+        agi = round(self.orch.compute_federal(original)["agi"])
+        amended = dataclasses.replace(
+            original,
+            itemized_deductions=dataclasses.replace(
+                original.itemized_deductions or ItemizedDeductions(),
+                charitable_contributions=float(agi)),
+            charitable_gifts_all_cash_to_public_charities=True)
+        filed_path, orig_fed = self._write_federal_filed(original)
+        ca_filed_path, orig_ca = self._write_ca_filed(original, orig_fed)
+        manifest = self.orch.run_amendment_packet(
+            original, amended, AmendmentCase(
+                year=2024, explanation="Added gifts.",
+                original_refund_received=0.0, original_refund_applied=0.0,
+                original_tax_paid=0.0,
+                ca_original_refund_received=max(
+                    0.0, -orig_ca["f540_total_liability"]),
+                ca_original_refund_applied=0.0),
+            filed_path, ca_filed_path, self.tmp / "packet")
+        note, = [c for c in manifest.caveats if c.startswith("California: $")]
+        self.assertIn(f"${agi - round(agi / 2):,}", note)
 
     def test_manifest_ca_divergences_three_buckets(self):
         """The packet manifest carries a CA Schedule CA divergences section with

@@ -45,7 +45,7 @@ SCH_D_ROUTED_LINES: frozenset[str] = frozenset({"Sch D 540", "Schedule D-1"})
 # Schedule CA Part II lines whose entries `forms.sch_ca` calculates. An entry
 # on any other Part II line is refused.
 _CALCULATED_PART_II_LINES: frozenset[str] = frozenset(
-    {"4", "6", "8a", "9", "15", "16", "19", "20", "21", "27"})
+    {"4", "6", "8a", "9", "11", "12", "13", "15", "16", "19", "20", "21", "27"})
 
 # Part II lines that can hold several unrelated items, so one row may be
 # entered more than once if the notes tell the entries apart.
@@ -68,6 +68,10 @@ CLAIM_OF_RIGHT_LINE_21_MAX = 3_000
 # always makes: state income tax out (5a), no federal SALT cap (5e), and 2021
 # mortgage insurance premiums out (8d).
 _AUTOMATIC_PART_II_LINES: frozenset[str] = frozenset({"5a", "5e", "8d", "29"})
+# The 50% gift limit, on lines the filer can also enter other rows on.
+_AUTOMATIC_ROWS: frozenset[str] = frozenset({
+    "cash-charitable-deduction-cap-federal-60-agi-ca-50-of",
+    "cash-charitable-deduction-cap-federal-60-agi-ca-50-of-2"})
 
 
 class CatalogDirection(str, Enum):
@@ -477,7 +481,8 @@ def refuse_part_ii_divergence(
     (Form 540 line 18), never California AGI; only the lines in
     ``_CALCULATED_PART_II_LINES`` are calculated."""
     name = f" {catalog_id!r}" if catalog_id else ""
-    if _part_ii_line(sch_ca_line) in _AUTOMATIC_PART_II_LINES:
+    if (_part_ii_line(sch_ca_line) in _AUTOMATIC_PART_II_LINES
+            or catalog_id in _AUTOMATIC_ROWS):
         raise ValueError(
             f"divergence{name} ({sch_ca_line}): tenforty already makes this "
             f"adjustment. Remove the entry from `divergences:`.")
@@ -516,7 +521,8 @@ def materialize_user_divergence(
             f"item is left out of the return."
         )
     if (is_part_ii_line(entry.sch_ca_line)
-            and not is_calculated_part_ii_line(entry.sch_ca_line)):
+            and (entry.id in _AUTOMATIC_ROWS
+                 or not is_calculated_part_ii_line(entry.sch_ca_line))):
         refuse_part_ii_divergence(entry.sch_ca_line, entry.id)
 
     if amount <= 0:

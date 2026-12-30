@@ -158,8 +158,9 @@ class PartIIMappingCellsTests(unittest.TestCase):
         for year in CA_YEARS:
             cells = part_ii_cells(_template(year))
             tokens = {*_expected(year), "4C", "19", "20", "22", "23", "24",
-                      "25", "5cA", "12A", "8aC", "8eB", "8eC",
-                      *(line + col for line in ("6", "9", "10", "15", "16")
+                      "25", "5cA", "8aC", "8eB", "8eC", "13C",
+                      *(line + col for line in (
+                          "6", "9", "10", "11", "12", "14", "15", "16")
                         for col in "ABC")}
             if year == 2021:
                 tokens |= {"8dA", "8dB"}

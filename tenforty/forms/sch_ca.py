@@ -26,7 +26,7 @@ from tenforty.ca_divergences import (
 from tenforty.models import (
     CASchCAAdjustment, DivergenceDirection, DivergenceSource, FilingStatus)
 from tenforty.params.california import CaliforniaParams
-from tenforty.rounding import irs_round
+from tenforty.rounding import irs_round, irs_round_product
 
 
 # Federal compute key → Sch CA line label (Col A passthrough source).
@@ -404,16 +404,79 @@ def _high_income_reduction(
                irs_round(over * params.itemized_limit_agi_rate))
 
 
+# An easement's limit for California: 26 U.S.C. 170(b)(1)(C)(i) as of January 1,
+# 2015 (R&TC 17024.5); also printed in the 2024 and 2025 line 12 instructions.
+_EASEMENT_LIMIT_PCT = 0.30
+
+
+def gifts_only_california_counts(part_ii) -> float:
+    return sum(adj.amount for adj in part_ii
+               if adj.sch_ca_line.split()[-1] in ("11", "12", "13")
+               and adj.direction is DivergenceDirection.ADDITION)
+
+
+def _gift_lines(sch_a_results, entered, own, params, full_gifts):
+    """Lines 11, 12 and 13, and what is left to carry to later years.
+
+    Lines 11 and 12 (all years): "California limits the amount of your
+    deduction to 50% of your federal AGI." The limit covers this year's cash
+    gifts, then the easement California allows, then the carryover: gifts of
+    the year come before carryovers (26 U.S.C. 170(d)(1)). Line 11 starts from
+    ``full_gifts``, what the filer gave before any federal limit, because
+    column A holds only what the federal return deducted.
+    """
+    federal = sch_a_results.get("sch_a_line_11_charity_cash", 0)
+    noncash = sch_a_results.get("sch_a_line_12_charity_noncash", 0)
+    given = federal if full_gifts is None else full_gifts
+    disallowed = entered("11", DivergenceDirection.SUBTRACTION)
+    _check_subtraction("11", disallowed, given)
+    seating = entered("11", DivergenceDirection.ADDITION)
+    line_12, line_13 = own("12", noncash), own("13")
+    agi = max(0, sch_a_results.get("sch_a_line_2_agi", 0))
+    # Line 12's only addition is the 2023 easement.
+    easement_limit = irs_round_product(agi, _EASEMENT_LIMIT_PCT)
+    if line_12["additions"] > easement_limit:
+        raise ValueError(
+            f"Schedule CA (540) Part II line 12: the conservation easement of "
+            f"{line_12['additions']:,} is more than California's limit, 30% "
+            f"of federal adjusted gross income, {easement_limit:,}. Enter no "
+            f"more than that. The rest carries to later California returns, "
+            f"and tenforty does not track it.")
+
+    wanted = (given - disallowed + seating,
+              noncash - line_12["subtractions"] + line_12["additions"],
+              line_13["additions"])
+    if params is None:
+        allowed = wanted
+    else:
+        room = irs_round_product(agi, params.charitable_agi_limit_rate)
+        allowed = []
+        for amount in wanted:
+            allowed.append(min(amount, room))
+            room -= allowed[-1]
+    line_11 = {"col_a": federal, "additions": seating,
+               "subtractions": federal + seating - allowed[0]}
+    # Column C of lines 12 and 13 is the additional amount deducted.
+    for line, amount, limited in ((line_12, wanted[1], allowed[1]),
+                                  (line_13, wanted[2], allowed[2])):
+        line["additions"] -= amount - limited
+        if line["additions"] < 0:
+            line["subtractions"] -= line["additions"]
+            line["additions"] = 0
+    return line_11, line_12, line_13, sum(wanted) - sum(allowed)
+
+
 def compute_part_ii_itemized(
         sch_a_results: dict, adjustments=(),
         params: CaliforniaParams | None = None,
-        filing_status: FilingStatus | None = None) -> dict:
+        filing_status: FilingStatus | None = None,
+        full_gifts: int | None = None) -> dict:
     """Schedule CA (540) Part II — California itemized deductions.
 
     Start from the federal Schedule A line amounts (``sch_a_results`` — the
     dict returned by ``forms.sch_a.compute``), make the adjustments every
     return needs, and add the filer's own Part II entries (``adjustments``)
-    on lines 4, 6, 8a, 9, 15, 16, 19-21 and 27:
+    on lines 4, 6, 8a, 9, 11-13, 15, 16, 19-21 and 27:
 
     - **Medical (Part II lines 1–4).** Without an entry, CA conforms to the federal
       7.5%-of-AGI floor AND — per the 2024 Schedule CA (540) form — Part II
@@ -428,17 +491,15 @@ def compute_part_ii_itemized(
       state-income-tax portion excluded.
     - **Mortgage insurance premiums (line 8d, 2021 only).** Not deductible in
       California: Col B takes out the whole federal line 8d.
-    - **Mortgage / charity (lines 8, 11–14).** The federal values pass
-      through. A filer whose mortgage interest was limited federally enters
-      the difference on line 8a.
+    - **Mortgage (line 8).** The federal value passes through. A filer whose
+      mortgage interest was limited federally enters the difference on 8a.
+    - **Charity (lines 11–14).** Limited to 50% of federal AGI, starting from
+      ``full_gifts``; the excess is ``ca_charitable_carryover``.
     - **The filer's entries.** Column B may not exceed the line's federal
       amount. Line 27 is one signed amount.
 
-    The caller computes this ONLY when the federal return itemized (federal
-    ``schedule_a_total > 0``); a federal standard-deduction return gets no
-    Part II and Form 540 keeps the CA standard deduction. (v1 scope: CA
-    itemizes iff the federal return itemized — independent CA itemization on a
-    federally-standard return is not modeled.)
+    The caller decides whether the filer itemizes for California
+    (``ReturnOrchestrator._california_itemized``).
 
     Besides the four section sums and ``ca_itemized_total``, the result
     carries the figures the form PRINTS, keyed
@@ -451,7 +512,8 @@ def compute_part_ii_itemized(
     personal-property tax, which is the section sum above.
 
     Input-driven detail lines (1–3, 5a–5c, 6, 8a, 8d, 9, 11, 12, 15, 16, 27,
-    and Col B and Col C of 8e and 10) are emitted only when nonzero, so an unused line stays blank; computed lines are always emitted.
+    and Col B and Col C of 8e, 10 and 11–14) are emitted only when nonzero, so
+    an unused line stays blank; computed lines are always emitted.
     Lines 19–25 (expenses over 2% of federal AGI) are emitted only with an
     entry on lines 19–21.
 
@@ -520,9 +582,9 @@ def compute_part_ii_itemized(
     line_8e = add_up(line_8a, line_8d)
     line_9 = own("9")
     line_10 = add_up(line_8e, line_9)
-    line_11 = fed("sch_a_line_11_charity_cash")
-    line_12 = fed("sch_a_line_12_charity_noncash")
-    line_14 = {"col_a": line_11 + line_12, "subtractions": 0, "additions": 0}
+    line_11, line_12, line_13, ca_carryover = _gift_lines(
+        sch_a_results, entered, own, params, full_gifts)
+    line_14 = add_up(line_11, line_12, line_13)
     line_15 = own("15", fed("sch_a_line_15_casualty"))
     line_16 = own("16", fed("sch_a_line_16_other"))
     line_17 = add_up(line_4, line_7, line_10, line_14, line_15, line_16)
@@ -558,7 +620,7 @@ def compute_part_ii_itemized(
     ca_taxes = line_5b + line_5c + adjusted("6")
     mortgage = (fed("sch_a_line_8a_mortgage_interest")
                 + adjusted("8a") + adjusted("9"))
-    charity = fed("sch_a_line_14_charity_total")
+    charity = net(line_11) + net(line_12) + net(line_13)
     total = (net(line_4) + ca_taxes + mortgage + charity
              + adjusted("15") + adjusted("16") + adjusted("27") + line_25)
 
@@ -611,8 +673,11 @@ def compute_part_ii_itemized(
         **columns("8e", line_8e),
         **columns("9", line_9),
         **columns("10", line_10),
-        _part_ii_key("11", "col_a"): line_11,
-        _part_ii_key("12", "col_a"): line_12,
+        **columns("11", line_11),
+        **columns("12", line_12),
+        _part_ii_key("13", "additions"): line_13["additions"],
+        _part_ii_key("14", "subtractions"): line_14["subtractions"],
+        _part_ii_key("14", "additions"): line_14["additions"],
         **columns("15", line_15),
         **columns("16", line_16),
         _part_ii_key("19"): line_19,
@@ -645,6 +710,7 @@ def compute_part_ii_itemized(
         "sch_ca_part_ii_mortgage": mortgage,
         "sch_ca_part_ii_charity": charity,
         "ca_itemized_total": line_29,
+        **({"ca_charitable_carryover": ca_carryover} if ca_carryover else {}),
         **printed,
     }
 

@@ -3262,15 +3262,34 @@ _ITEMIZED_DEDUCTION_REFUSALS: tuple[ScopedRefusal, ...] = (
         whole_return=True,
     ),
     ScopedRefusal(
-        name="california_charitable_limit",
+        name="california_gift_kinds_unanswered",
         stage="schedules",
-        offenders=lambda r: r.get("sch_ca", {}).get("gifts_over_limit", []),
+        offenders=lambda r: r.get("sch_ca", {}).get(
+            "gifts_over_lowest_limit", []),
         message=lambda o: (
-            f"Your charitable gifts of ${o[0][0]:,.2f} are more than "
-            f"${o[0][1]:,.2f}, California's limit of 50% of your federal "
-            f"adjusted gross income. tenforty does not yet work out the "
-            f"smaller California deduction. Prepare the California return "
-            f"another way."),
+            f"This question is for your California return only. You itemize "
+            f"there, and your charitable gifts of ${o[0]:,.2f} are more than "
+            f"20% of your federal adjusted gross income, so lower limits may "
+            f"apply to some of them. Set the top-level field "
+            f"`charitable_gifts_all_cash_to_public_charities` to true only if "
+            f"every gift was made this year, by cash or check, to a public "
+            f"charity (one of IRS Publication 526's \"50% limit "
+            f"organizations\"), and was given to it, not held in trust \"for "
+            f"the use of\" it. Otherwise set it to false."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="california_gifts_not_all_cash",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_ca", {}).get(
+            "gifts_over_lowest_limit", []),
+        message=lambda o: (
+            f"You itemize for California, where your charitable gifts of "
+            f"${o[0]:,.2f} are more than 20% of your federal adjusted gross "
+            f"income, and not all of them were this year's cash to public "
+            f"charities. Several limits may then apply, and tenforty does not "
+            f"work them out. Prepare the California return another way. This "
+            f"does not affect your federal return."),
         exception=NotImplementedError,
         whole_return=True,
     ),

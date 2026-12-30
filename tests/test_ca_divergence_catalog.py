@@ -336,6 +336,22 @@ class UnsourcedInCurrentEditionTests(unittest.TestCase):
                 self.assertEqual(recited, ids)
 
 
+class EasementCitationTests(unittest.TestCase):
+    """FTB first printed the easement rules in 2024, so the earlier years rest
+    on the statute. 2021 and 2022 used to cite editions that lack them."""
+
+    def test_the_statute_comes_first_and_only_2024_is_cited(self):
+        for year in (2021, 2022, 2023):
+            rows = {e.id: e.source_citation for e in load_catalog(year)}
+            for row in ("conservation-easement-federal-50-agi-ca-30-agi",
+                        "conservation-easement-carryover-federal-15-yr-ca-5-yr"):
+                with self.subTest(year=year, row=row):
+                    self.assertTrue(rows[row].startswith("R&TC 17024.5"))
+                    self.assertIn("2024-edition FTB Pub 1001", rows[row])
+                    self.assertIn("third-party cop", rows[row])
+                    self.assertEqual("Ledson" in rows[row], "carryover" in row)
+
+
 class CatalogLoadTests(unittest.TestCase):
     """Every packaged year loads and yields a non-empty tuple of entries."""
 

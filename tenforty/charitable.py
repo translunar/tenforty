@@ -12,9 +12,6 @@ from tenforty.rounding import irs_round, irs_round_product
 # The lowest limit on any kind of gift (Publication 526: at or below this, the
 # limits "don't apply to you"). 26 U.S.C. 170(b)(1)(D)(i).
 _LOWEST_LIMIT_PCT = 0.20
-# California's limit on every gift. FTB Schedule CA (540) instructions, Part
-# II lines 11 and 12, 2021-2025: "50% of your federal adjusted gross income".
-_CALIFORNIA_LIMIT_PCT = 0.50
 
 
 @dataclass(frozen=True)
@@ -68,17 +65,19 @@ def deductible_gifts(
         amount, carryforward=gifts - amount, elected=amount if elects else 0)
 
 
-def refuse_over_california_limit(
-        scenario: Scenario, federal_agi: float) -> None:
-    """California deducts less than the federal return above its own limit,
-    which is not calculated yet."""
-    block = scenario.itemized_deductions
-    limit = round(max(0, federal_agi) * _CALIFORNIA_LIMIT_PCT, 2)
-    if block is not None and block.charitable_contributions > limit:
+def ask_about_gifts_for_california(
+        scenario: Scenario, federal_agi: float, additions: float) -> None:
+    """Ask what kind of gifts these were when a California return deducts
+    them and the federal one may not, so nobody has asked. ``additions`` are
+    the gifts only California counts. The caller knows itemizing wins."""
+    stated = scenario.itemized_deductions.charitable_contributions
+    all_cash = scenario.charitable_gifts_all_cash_to_public_charities
+    lowest = round(max(0, irs_round(federal_agi)) * _LOWEST_LIMIT_PCT, 2)
+    if stated > 0 and stated + additions > lowest and all_cash is not True:
         enforce_named_refusal(
-            "california_charitable_limit",
-            {"sch_ca": {"gifts_over_limit": [
-                (block.charitable_contributions, limit)]}})
+            "california_gift_kinds_unanswered" if all_cash is None
+            else "california_gifts_not_all_cash",
+            {"sch_ca": {"gifts_over_lowest_limit": [stated + additions]}})
 
 
 def notes(results: Mapping) -> list[str]:
@@ -97,3 +96,13 @@ def notes(results: Mapping) -> list[str]:
             f"limit. It carries to later years, for up to five years. Keep "
             f"this figure: tenforty does not carry it forward for you.")
     return out
+
+
+def california_notes(ca_results: Mapping) -> list[str]:
+    """The same, for the California return."""
+    carried = ca_results.get("ca_charitable_carryover")
+    return [] if not carried else [
+        f"California: ${carried:,} of your charitable gifts is over this "
+        f"year's California limit. It carries to later California returns, for "
+        f"up to five years, and can differ from the federal amount. Keep this "
+        f"figure: tenforty does not carry it forward for you."]
