@@ -119,12 +119,24 @@ PARAMS = CaliforniaParams(
     # sha256 9096ff0ec8a240717753f3f0345f2fa85a7bfaba4a8bcb194f316394a4e15538
     # Inclusive maximum = that bound less $1.
     caleitc_max_earned_income=32_900,
-    # Schedule CA Part II and Form 540 lines 32 and 62: pending transcription.
-    exemption_credit_reduction_agi_step=None,
-    exemption_credit_reduction_per_step=None,
-    itemized_limit_deduction_rate=None,
-    itemized_limit_agi_rate=None,
-    misc_deduction_agi_floor_rate=None,
-    charitable_agi_limit_rate=None,
-    line_62_income_threshold=None,
+    # 2025 booklet, AGI Limitation Worksheet lines d and e: "Divide line c by
+    # $2,500 ($1,250 if married/RDP filing separately)", rounded up; "Multiply
+    # line d by $6".
+    exemption_credit_reduction_agi_step={
+        "single": 2_500,
+        "married_filing_jointly": 2_500,
+        "married_filing_separately": 1_250,
+        "head_of_household": 2_500,
+        "qualifying_widow": 2_500,
+    },
+    exemption_credit_reduction_per_step=6,
+    # 2025 booklet, Itemized Deductions Worksheet line 4 (80%) and line 8 (6%).
+    itemized_limit_deduction_rate=0.80,
+    itemized_limit_agi_rate=0.06,
+    # 2025 Schedule CA (540) line 24: "Multiply line 23 by 2% (0.02)".
+    misc_deduction_agi_floor_rate=0.02,
+    # 2025 booklet, Schedule CA lines 11 and 12: "50% of your federal" AGI.
+    charitable_agi_limit_rate=0.50,
+    # 2025 booklet, Form 540 line 62: "more than $1,000,000".
+    line_62_income_threshold=1_000_000,
 )
