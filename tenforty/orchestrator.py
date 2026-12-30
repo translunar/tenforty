@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from tenforty import charitable, mortgage_insurance
+from tenforty import ca_minimum_tax, charitable, mortgage_insurance
 from tenforty.attestations import (
     enforce_compute_time, enforce_form_3115_refusals,
     enforce_named_refusal, enforce_scoped_refusals, refund_direct_deposit,
@@ -4129,7 +4129,8 @@ class ReturnOrchestrator:
         the amended 540 can never drift from a normally-filed 540.
 
         ``f540.compute`` raises NotImplementedError when the return owes the
-        line 62 tax; that propagates unwrapped.
+        line 62 tax; that propagates unwrapped. So does the refusal from
+        ``ca_minimum_tax.check``.
         """
         refuse_caleitc_not_modeled(scenario)
         # Acknowledgment gate (spec §2.5): a gated + triggered Schedule CA
@@ -4214,7 +4215,8 @@ class ReturnOrchestrator:
         # amendment paths alike; the mappings only translate.
         return {**merged,
                 **form_f540.printed_line_keys(scenario.config.year, merged),
-                **form_sch_ca.part_ii_line_30_keys(merged)}
+                **form_sch_ca.part_ii_line_30_keys(merged),
+                **ca_minimum_tax.check(scenario, effective_ca540, merged)}
 
     def run_amendment_packet(
         self,

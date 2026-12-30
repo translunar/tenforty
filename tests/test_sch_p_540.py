@@ -36,8 +36,8 @@ def schedule_p(year, status, *, agi, deduction, tax, federal_agi=None,
          "f540_taxable_income": max(0, agi - deduction), "f540_ca_tax": tax,
          **{f"sch_ca_line_part_ii_{line[5:]}": amount
             for line, amount in part_ii.items()}},
-        CA540Return(divergences=list(entries)), california.load(year), status,
-        itemized=itemized)
+        CA540Return(divergences=list(entries)),
+        california.load(year).for_status(status), itemized=itemized)
 
 
 class WorkedScheduleTests(unittest.TestCase):
