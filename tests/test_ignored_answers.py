@@ -14,7 +14,8 @@ from pypdf import PdfReader
 
 from tenforty import __main__ as cli
 from tenforty.attestations import _ATTESTATIONS
-from tenforty.models import EntityType, ScheduleK1
+from tenforty.forms.sch_a import NO_INCOME_TAX_STATES
+from tenforty.models import EntityType, ItemizedDeductions, ScheduleK1
 from tenforty.orchestrator import ReturnOrchestrator
 from tests._scorp_fixtures import _make_v1_scenario, set_tax_year
 from tests.helpers import SPREADSHEETS_DIR, make_k1_scenario
@@ -281,6 +282,38 @@ class Form1125Tests(_Corporation):
                 self.assertIn("prepare by hand", printed.getvalue())
                 self.assertIn("Form 1125-A", printed.getvalue())
                 self.assertIn("Form 1125-E", printed.getvalue())
+
+
+class SalesTaxTests(_Returns):
+    FIELD = "acknowledges_sch_a_sales_tax_unsupported"
+
+    def itemizer(self, state, answer, year=2025):
+        scenario = self.with_k1s(year=year, state=state,
+                                 **{self.FIELD: answer})
+        return dataclasses.replace(scenario, itemized_deductions=(
+            ItemizedDeductions(mortgage_interest=30_000.0)))
+
+    def test_the_message_says_what_happens(self):
+        message = next(a for a in _ATTESTATIONS
+                       if a.field == self.FIELD).load_error
+        self.assertIn("Set true to go ahead without it", message)
+        self.assertIn("Set false otherwise", message)
+        self.assertNotIn("v1 will then raise", message)
+
+    def test_false_refuses_and_true_goes_ahead_without_an_income_tax(self):
+        for state in sorted(NO_INCOME_TAX_STATES):
+            for year in YEARS:
+                with self.subTest(state=state, year=year):
+                    self.refuses(self.itemizer(state, False, year),
+                                 self.FIELD)
+                    results = self.orch.compute_federal(
+                        self.itemizer(state, True, year))
+                    self.assertEqual(30_000, results["schedule_a_total"])
+
+    def test_neither_answer_matters_with_an_income_tax(self):
+        for answer in (True, False):
+            results = self.orch.compute_federal(self.itemizer("CA", answer))
+            self.assertEqual(30_000, results["schedule_a_total"])
 
 
 if __name__ == "__main__":

@@ -196,12 +196,12 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
             "election; tenforty v1 implements only the income-tax path. For "
             "filers in no-state-income-tax states (TX, FL, WA, NV, SD, WY, "
             "AK, TN, NH) the sales-tax election is usually the correct "
-            "choice and v1 cannot produce it. Set `false` if your state "
-            "levies an income tax (the income-tax path is correct for you). "
-            "Set `true` ONLY if you are in a no-income-tax state AND you "
-            "have reviewed the consequences — v1 will then raise "
-            "NotImplementedError from Sch A compute rather than silently "
-            "overstating your deduction."
+            "choice and v1 cannot produce it. In one of those states, an "
+            "itemized return depends on the answer. Set true to go ahead without it "
+            "(line 5a then leaves out sales tax, so your deduction may be too "
+            "low and your tax too high). Set false otherwise: Schedule A "
+            "compute then refuses. In a state with an income tax, either "
+            "answer computes."
         ),
         compute_error="",
     ),
