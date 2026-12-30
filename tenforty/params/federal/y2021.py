@@ -173,6 +173,10 @@ PARAMS = FederalParams(
     # Former 26 U.S.C. 68 was suspended for 2018-2025 (section 68(f)); its
     # replacement begins in 2026 (P.L. 119-21 section 70111).
     itemized_limitation_threshold=None,
+    # 2021 allows the deduction; its values are being transcribed.
+    mortgage_insurance_phaseout_start=None,
+    mortgage_insurance_phaseout_step=None,
+    mortgage_insurance_phaseout_rate_per_step=None,
     # SALT cap that applied in the prior year (2020) for the state-refund
     # tax-benefit lookback. 2020 was also the pre-OBBBA flat cap
     # ($10,000; $5,000 MFS), IRC §164(b)(6).

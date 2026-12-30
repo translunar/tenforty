@@ -79,6 +79,11 @@ WAIVED: dict[str, str] = {
     "itemized_limitation_threshold":
         "None in every declared year; a refusal trip-wire, driven at its "
         "boundary in tests/test_itemized_rules_2026.py",
+    **dict.fromkeys((
+        "mortgage_insurance_phaseout_start",
+        "mortgage_insurance_phaseout_step",
+        "mortgage_insurance_phaseout_rate_per_step"),
+        "2021 values are pending on this branch"),
     "salt_phaseout_rate": "OBBBA >$500k phaseout math is scoped out "
                           "(sch_a raises NotImplementedError above threshold)",
     "medical_agi_floor_pct": "no medical-expense battery scenario yet; "

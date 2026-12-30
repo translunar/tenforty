@@ -79,6 +79,9 @@ ATTESTED: dict[str, object] = {
     "charitable_cash_agi_limit_pct": 0.6,
     "nonitemizer_gift_cap": None,
     "itemized_limitation_threshold": None,
+    "mortgage_insurance_phaseout_start": None,
+    "mortgage_insurance_phaseout_step": None,
+    "mortgage_insurance_phaseout_rate_per_step": None,
     # MFJ (§3.01 Table 1) and HoH (§3.01 Table 2) added 2026-10-15 by dual
     # transcription (A: worktree params fill; B: isolated scratch, pasted here
     # by team-lead; mechanical adjudication: full agreement, brackets 7/7 both
@@ -275,7 +278,14 @@ NOT_APPLICABLE: dict[str, str] = {
     ),
 }
 
-PENDING_TRANSCRIPTION: dict[str, str] = {}
+PENDING_TRANSCRIPTION: dict[str, str] = {
+    "mortgage_insurance_phaseout_start":
+        "2021 Schedule A instructions, line 8d",
+    "mortgage_insurance_phaseout_step":
+        "2021 Schedule A instructions, line 8d",
+    "mortgage_insurance_phaseout_rate_per_step":
+        "2021 Schedule A instructions, line 8d",
+}
 
 
 # Childless earned income credit fields (zero qualifying children): not yet

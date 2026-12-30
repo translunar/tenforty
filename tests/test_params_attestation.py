@@ -44,6 +44,10 @@ NO_OP_SENTINELS: dict[str, object] = {
     # None = no non-itemizer gift deduction, and no itemized reduction.
     "nonitemizer_gift_cap": None,
     "itemized_limitation_threshold": None,
+    # None = the year allows no deduction for mortgage insurance premiums.
+    "mortgage_insurance_phaseout_start": None,
+    "mortgage_insurance_phaseout_step": None,
+    "mortgage_insurance_phaseout_rate_per_step": None,
 }
 
 
