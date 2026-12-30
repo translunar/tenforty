@@ -3947,7 +3947,7 @@ class ReturnOrchestrator:
             num_seniors=form_f540.ca_senior_count(
                 scenario.config, params_california.load(scenario.config.year)),
             ca_itemized=ca_part_ii.get("ca_itemized_total"),
-            ca_withholding=int(ca_withholding),
+            ca_withholding=ca_withholding,
         )
         header_keys = {
             "f540_taxpayer_name": scenario.config.full_name,

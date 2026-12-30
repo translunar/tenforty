@@ -1,6 +1,7 @@
 import unittest
 
 from tenforty.models import CA540Return, FilingStatus, VoluntaryContribution
+from tenforty import years
 from tenforty.params import california as ca_params
 from tenforty.forms.f540 import (
     compute_standard_deduction,
@@ -9,6 +10,10 @@ from tenforty.forms.f540 import (
     compute,
     printed_line_keys,
 )
+
+
+def ca_years():
+    return years.CALIFORNIA_YEARS
 
 
 def _printed(year, values):
@@ -1022,6 +1027,74 @@ class F540NonrefundableCreditClampTests(unittest.TestCase):
                     refund = d[cells._cell(year, 115)](r)
                     printed = due if due is not None else -(refund or 0)
                     self.assertEqual(r["f540_total_liability"], printed)
+
+
+class F540CentsRoundOnceTests(unittest.TestCase):
+    """Form 540 prints whole dollars, so an input with cents rounds to the
+    nearest dollar, half up. Amounts that share a line are added with their
+    cents and rounded once."""
+
+    # input name -> result key
+    FIELDS = {
+        "estimated_payments": "f540_estimated_payments",
+        "use_tax": "f540_use_tax",
+        "estimated_tax_penalty": "f540_estimated_tax_penalty",
+        "interest_and_penalties": "f540_interest_and_penalties",
+        "ptet_credit": "f540_ptet_credit",
+    }
+    CASES = ((100.49, 100), (100.50, 101), (100.75, 101), (100.0, 100))
+
+    def _compute(self, year, *, withholding=0, **ca540):
+        return compute(
+            year=year, filing_status=FilingStatus.SINGLE, federal_agi=80_000,
+            ca_agi=80_000, ca540=CA540Return(**ca540),
+            ca_withholding=withholding)
+
+    def test_each_stated_amount_rounds_to_the_nearest_dollar(self):
+        for year in ca_years():
+            for name, key in self.FIELDS.items():
+                for stated, printed in self.CASES:
+                    with self.subTest(year=year, field=name, stated=stated):
+                        r = self._compute(year, **{name: stated})
+                        self.assertEqual(r[key], printed)
+
+    def test_withholding_rounds_to_the_nearest_dollar(self):
+        for year in ca_years():
+            for stated, printed in self.CASES:
+                with self.subTest(year=year, stated=stated):
+                    r = self._compute(year, withholding=stated)
+                    self.assertEqual(r["f540_line71_ca_withholding"], printed)
+
+    def test_voluntary_contributions_add_their_cents_then_round_once(self):
+        gifts = [VoluntaryContribution("WLD", 10.40),
+                 VoluntaryContribution("ALZ", 10.40)]
+        for year in ca_years():
+            with self.subTest(year=year):
+                r = self._compute(year, voluntary_contributions=gifts)
+                self.assertEqual(r["f540_voluntary_contributions"], 21)
+
+    def test_total_liability_is_the_sum_of_the_printed_amounts(self):
+        # Every amount carries cents that round, some up and some down, so
+        # rounding the total instead of the lines would differ.
+        for year in ca_years():
+            with self.subTest(year=year):
+                r = _printed(year, self._compute(
+                    year, withholding=300.50, estimated_payments=200.50,
+                    use_tax=40.40, estimated_tax_penalty=30.40,
+                    voluntary_contributions=[VoluntaryContribution("WLD", 5.40)]))
+                due = r.get("f540_line_114_total_amount_due")
+                self.assertIsNotNone(due)
+                self.assertEqual(r["f540_total_liability"], due)
+
+    def test_ptet_credit_limit_uses_the_printed_credit(self):
+        for year in ca_years():
+            with self.subTest(year=year):
+                r = self._compute(year)
+                room = r["f540_ca_tax"] - r["f540_exemption_credit"]
+                self.assertEqual(self._compute(
+                    year, ptet_credit=room + 0.40)["f540_ptet_credit"], room)
+                with self.assertRaises(NotImplementedError):
+                    self._compute(year, ptet_credit=room + 0.50)
 
 
 class F540Line13FederalAgiTests(unittest.TestCase):
