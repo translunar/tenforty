@@ -113,9 +113,12 @@ class DepreciationLineTests(unittest.TestCase):
             {**RENTAL, **BUSINESS}, entry(activity="rental", amount=300),
             entry(activity="business", amount=200))
         self.assertLines(results, business=200, rental=300)
-        with self.assertRaisesRegex(ValueError, "Duplicate"):
-            self.california(RENTAL, entry(activity="rental"),
-                            entry(activity="rental"))
+        rental, unnamed = entry(activity="rental"), entry()
+        for pair in ((rental, rental), (rental, unnamed), (unnamed, rental),
+                     (unnamed, unnamed)):
+            with self.subTest(pair), self.assertRaisesRegex(
+                    ValueError, "Duplicate"):
+                self.california(RENTAL, *pair)
 
     def test_an_activity_the_return_does_not_have_is_refused(self):
         for income, activity in ((RENTAL, "business"), (BUSINESS, "rental")):
