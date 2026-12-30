@@ -56,6 +56,10 @@ _BOTH_LINE = "Part I §C 13"
 _ONLY_2024_ID = "ca-microbusiness-covid-19-relief-grant-ca-excludes"
 
 
+# Part II lines tenforty adjusts by itself. Line 8d is a row only in 2021.
+AUTOMATIC = ("Part II 5a", "Part II 5e", "Part II 8d")
+
+
 class ResolveDivergenceIdTests(unittest.TestCase):
     def test_known_id_resolves_to_catalog_entry(self):
         entry = resolve_divergence_id(2025, _SUB_ID)
@@ -218,11 +222,11 @@ class PartIIRefusalTests(unittest.TestCase):
                 self.assertIn(entry.sch_ca_line, message)
                 self.assertEqual(
                     "already makes this adjustment" in message,
-                    entry.sch_ca_line in ("Part II 5a", "Part II 5e"))
+                    entry.sch_ca_line in AUTOMATIC)
                 self.assertEqual(
                     "itemized deductions" in message
                     and "`reviewed:`" in message,
-                    entry.sch_ca_line not in ("Part II 5a", "Part II 5e"))
+                    entry.sch_ca_line not in AUTOMATIC)
 
     def test_a_reviewed_part_ii_id_changes_nothing(self):
         federal = {"agi": 80_000.0}
@@ -264,7 +268,8 @@ class PartIIRefusalTests(unittest.TestCase):
 
     def test_a_hand_written_line_without_an_id_gets_the_message(self):
         for line, applied in (("Part II 11", False), ("Part II line 11", False),
-                              ("Part II 5a", True), ("Part II line 5e", True)):
+                              ("Part II 5a", True), ("Part II line 5e", True),
+                              ("Part II 8d", True)):
             with self.subTest(line=line):
                 message = self._refusal(
                     {"sch_ca_line": line, "amount": 5.0}, 2025)

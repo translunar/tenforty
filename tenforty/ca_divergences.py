@@ -43,8 +43,9 @@ _RESOURCE_PACKAGE = "tenforty.params.california.divergences"
 SCH_D_ROUTED_LINES: frozenset[str] = frozenset({"Sch D 540", "Schedule D-1"})
 
 # Schedule CA Part II lines whose adjustment `forms.sch_ca.compute_part_ii`
-# always makes: state income tax out (5a) and no federal SALT cap (5e).
-_AUTOMATIC_PART_II_LINES: frozenset[str] = frozenset({"5a", "5e"})
+# always makes: state income tax out (5a), no federal SALT cap (5e), and 2021
+# mortgage insurance premiums out (8d).
+_AUTOMATIC_PART_II_LINES: frozenset[str] = frozenset({"5a", "5e", "8d"})
 
 
 class CatalogDirection(str, Enum):
