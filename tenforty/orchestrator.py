@@ -47,6 +47,7 @@ from tenforty.forms import f1120s as form_f1120s
 from tenforty.forms import f100s as form_f100s
 from tenforty.forms import f100s_k1 as form_f100s_k1
 from tenforty.forms import sch_ca as form_sch_ca
+from tenforty.california_answers import refuse_problem_answers
 from tenforty.ca_divergences import (
     check_unaddressed_divergences,
     entry_citation,
@@ -4133,6 +4134,7 @@ class ReturnOrchestrator:
         check_reclassified_premiums(
             effective_ca540.divergences,
             scenario.config.acknowledges_no_ic_worker_reclassification)
+        refuse_problem_answers(scenario, effective_ca540)
         part_i, part_ii = form_sch_ca.split_parts(effective_ca540.divergences)
         sch_ca_results = form_sch_ca.compute(
             dataclasses.replace(effective_ca540, divergences=part_i),
@@ -4250,6 +4252,10 @@ class ReturnOrchestrator:
         # Nor changed voluntary contributions (Form 540, side 4).
         enforce_named_refusal("contributions_changed_in_amendment_packet", {
             "original": original_scenario, "amended": amended_scenario})
+        # The California compute asks this too, but only after the 1040-X is
+        # written.
+        if amended_scenario.ca540 is not None:
+            refuse_problem_answers(amended_scenario, amended_scenario.ca540)
 
         output_dir.mkdir(parents=True, exist_ok=True)
         year = amended_scenario.config.year

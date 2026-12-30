@@ -1326,6 +1326,22 @@ def _checked(pdf_path, suffix=""):
     }
 
 
+class AmendedProblemAnswerTests(unittest.TestCase):
+    def test_a_problem_answer_is_refused_before_anything_is_written(self):
+        original = _with_ca(build_canonical_wage_investment_rental(2024))
+        amended = dataclasses.replace(original, config=dataclasses.replace(
+            original.config, acknowledges_no_ca_nol_carryover=False))
+        tmp = Path(tempfile.mkdtemp())
+        orch = ReturnOrchestrator(
+            spreadsheets_dir=REPO_ROOT / "spreadsheets", work_dir=tmp / "work")
+        with self.assertRaisesRegex(
+                NotImplementedError, "acknowledges_no_ca_nol_carryover"):
+            orch.run_amendment_packet(
+                original, amended, None, tmp / "none", tmp / "none",
+                tmp / "packet")
+        self.assertFalse((tmp / "packet").exists())
+
+
 class AmendedContributionTests(unittest.TestCase):
     """Booklets 2021-2025, amended return instructions: "You cannot amend
     voluntary contributions. Enter the amount from your original return." """

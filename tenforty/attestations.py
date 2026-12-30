@@ -115,6 +115,9 @@ def _never(s: Scenario) -> bool:
     and `enforce_compute_time` skips the entry entirely.
 
     Use this for attestations that:
+    - Are California questions. `california_answers.refuse_problem_answers`
+      refuses the California return on the problem answer; the federal return
+      must not, so they cannot fire here.
     - Raise eagerly in a different place (e.g. `has_foreign_accounts=True`
       raises `NotImplementedError` immediately in `_validate_scenario_config`
       because no scenario context makes a foreign account safe).
@@ -650,8 +653,8 @@ _CA_ATTESTATIONS = (
             "bonus depreciation under IRC §168(k); §179 expense election; "
             "ISO exercises; private-activity municipal bond interest; "
             "real-estate operating losses outside passive limits; %-depletion. "
-            "Compute will raise NotImplementedError if any of these signals "
-            "appear and this attestation is False."
+            "Set false if you have any: the California return is then refused. "
+            "The federal return is not affected."
         ),
         compute_error="",
     ),
@@ -732,8 +735,8 @@ _CA_ATTESTATIONS = (
             "for taxpayers with AGI ≥ $250,000 (single) / $500,000 (HoH/MFJ). "
             "Below the threshold, CA still allows broader §1031 nonrecognition "
             "(including personal property). tenforty v1 does not model this "
-            "below-threshold divergence; supply any §1031 personal-property "
-            "adjustment directly via worksheet entries."
+            "below-threshold divergence and takes no adjustment for it. Set "
+            "false if it applies: the California return is then refused."
         ),
         compute_error="",
         applies_in_years=frozenset({2021, 2022, 2023, 2024, 2025}),

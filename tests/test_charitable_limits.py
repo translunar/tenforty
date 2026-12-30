@@ -17,6 +17,7 @@ from tenforty.params.federal import load
 from tenforty.orchestrator import ReturnOrchestrator
 from tenforty.summary import SNAPSHOT_SCHEMA, cover_table
 from tests.synthetic_year_2026 import synthetic_2026
+from tests.helpers import CA_SCOPE_OUT_FIELDS
 from tests.test_mortgage_insurance import computed, data, loaded
 
 ALL_CASH = "charitable_gifts_all_cash_to_public_charities"
@@ -167,6 +168,7 @@ def charitable_fields(path):
 
 class CaliforniaTests(Asks):
     def _california(self, contents):
+        contents["config"].update(dict.fromkeys(CA_SCOPE_OUT_FIELDS, True))
         s = loaded(contents)
         with tempfile.TemporaryDirectory() as tmp:
             o = ReturnOrchestrator(
