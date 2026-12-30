@@ -176,6 +176,11 @@ ATTESTED: dict[str, object] = {
 }
 
 NOT_APPLICABLE: dict[str, str] = {
+    "prior_year_salt_cap_floor": (
+        'The limit for 2021 was a flat $10,000 ($5,000 MFS) with no '
+        'income dependence; the income phasedown applies only to '
+        'years beginning after 12/31/2024.'
+    ),
     "salt_phaseout_threshold": (
         "No SALT phaseout exists for TY2022: IRC §164(b)(6) imposes a flat "
         "$10,000 ($5,000 MFS) cap. The income-based phaseout regime begins with "
@@ -226,10 +231,11 @@ SOURCES: tuple[str, ...] = (
     "2022 Instructions for Form 1040 (and 1040-SR), https://www.irs.gov/pub/irs-prior/i1040gi--2022.pdf: "
     "Line 12 is 'Itemized Deductions or Standard Deduction' with no line 12b and no non-itemizer "
     "charitable cash deduction (nonitemizer_charitable_cap None — the 2020-2021-only provision expired).",
+    '26 U.S.C. 164(b)(6) '
+    'https://www.law.cornell.edu/uscode/text/26/164',
 )
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
-    "prior_year_salt_cap_floor": "awaiting independent transcription",
 }
 
 

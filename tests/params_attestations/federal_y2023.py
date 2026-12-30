@@ -46,6 +46,11 @@ import math
 # in 2025. salt_phaseout_rate is a real 0.0 value (no reduction), not None, so
 # it needs no not-applicable declaration.
 NOT_APPLICABLE: dict[str, str] = {
+    "prior_year_salt_cap_floor": (
+        'The limit for 2022 was a flat $10,000 ($5,000 MFS) with no '
+        'income dependence; the income phasedown applies only to '
+        'years beginning after 12/31/2024.'
+    ),
     "salt_phaseout_threshold": "No SALT phaseout under the 2023 flat cap (IRC §164(b)(6)); the phaseout regime begins with OBBBA in 2025.",
     "nonitemizer_charitable_cap": (
         "No non-itemizer charitable cash deduction exists for TY2023. The "
@@ -357,10 +362,11 @@ SOURCES: tuple[str, ...] = (
     "'Itemized Deductions or Standard Deduction' with no line 12b non-itemizer "
     "charitable cash deduction (nonitemizer_charitable_cap None; the 2020-2021 "
     "provision expired).",
+    '26 U.S.C. 164(b)(6) '
+    'https://www.law.cornell.edu/uscode/text/26/164',
 )
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
-    "prior_year_salt_cap_floor": "awaiting independent transcription",
 }
 
 
