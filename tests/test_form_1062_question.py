@@ -107,9 +107,17 @@ class Form1062Tests(_Case):
 
     def test_yes_computes(self):
         for name, parts in ASKED.items():
+            if name == "section 1250 lot":
+                continue  # gets past this question, to the next test's refusal
             with self.subTest(name):
                 self.assertIsNotNone(self.orch.compute_federal(
                     self._return(parts, True))["total_tax"])
+
+    def test_yes_leaves_section_1250_gain_to_its_own_refusal(self):
+        with self.assertRaisesRegex(
+                NotImplementedError, "Schedule D Tax Worksheet"):
+            self.orch.compute_federal(
+                self._return(ASKED["section 1250 lot"], True))
 
     def test_no_other_return_is_asked(self):
         for name, parts in NOT_ASKED.items():

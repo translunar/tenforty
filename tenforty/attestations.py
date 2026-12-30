@@ -447,8 +447,9 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
         compute_error=(
             "A 1099-B lot is flagged is_28_rate_collectible=True but "
             "`acknowledges_no_28_rate_gain` is false. The 28%-rate gain "
-            "worksheet feeds Sch D's preferential-rate tax computation; "
-            "set the attestation to true to affirm awareness."
+            "worksheet feeds Sch D's preferential-rate tax computation. "
+            "Set the attestation to true to affirm awareness. A return whose "
+            "tax needs that worksheet is refused either way."
         ),
     ),
     Attestation(
@@ -465,7 +466,8 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
             "A 1099-B lot is flagged is_section_1250=True but "
             "`acknowledges_no_unrecaptured_section_1250` is false. The "
             "Unrecaptured §1250 Gain Worksheet feeds Sch D line 19; set "
-            "the attestation to true to affirm awareness."
+            "the attestation to true to affirm awareness. A return whose tax "
+            "needs that worksheet is refused either way."
         ),
     ),
     # --- 1120-S scope-out attestations (Sub-plan 2) ---
@@ -3132,6 +3134,36 @@ _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Sales taxed at special rates ------------------------------------------
+
+def _special_rate_message(sales: Sequence[tuple[str, bool]]) -> str:
+    message = (
+        f"This return has a gain taxed at a special rate: form1099_b "
+        f"{_join([repr(name) for name, _ in sales])}. Its tax comes from the "
+        f"Schedule D Tax Worksheet, which tenforty does not calculate, so the "
+        f"tax could be too low. ")
+    if any(is_1250 for _, is_1250 in sales):
+        message += (
+            "Section 1250 gain should also come from Form 4797, which "
+            "tenforty does not support. ")
+    return message + (
+        "Prepare this return another way. Do not remove a true flag to get "
+        "past this.")
+
+
+# Asked by name from forms/sch_d, before a result exists.
+_SPECIAL_RATE_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="schedule_d_special_rate_gain",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_d", {}).get("special_rate_sales", []),
+        message=_special_rate_message,
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 # --- Itemized deductions ---------------------------------------------------
 
 def _gift_over_itemized_gifts_message(
@@ -3395,6 +3427,7 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _STATE_REFUND_REFUSALS
     + _OPPORTUNITY_FUND_REFUSALS
     + _PARTICIPATION_REFUSALS
+    + _SPECIAL_RATE_REFUSALS
     + _ITEMIZED_DEDUCTION_REFUSALS
     + _MORTGAGE_INSURANCE_REFUSALS
 )

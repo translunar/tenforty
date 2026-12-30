@@ -8,7 +8,7 @@ subtraction, no re-partitioning. The no-double-count invariant is
 enforced separately on the f8949 emission.
 """
 
-from tenforty.attestations import enforce_compute_time
+from tenforty.attestations import enforce_compute_time, enforce_named_refusal
 from tenforty.models import K1FanoutData, Scenario
 from tenforty.params.federal import load as load_federal_params
 from tenforty.rounding import irs_round
@@ -73,6 +73,14 @@ def compute(
     line_15 = (line_8a["gain"] + line_8b["gain"] + line_9["gain"]
                + line_10["gain"] + k1_long + line_13)
     line_16 = line_7 + line_15
+
+    line_18, line_19 = _special_rate_lines(f8949, line_7, line_15, line_16)
+    enforce_named_refusal("schedule_d_special_rate_gain", {"sch_d": {
+        "special_rate_sales": [
+            (lot.description, bool(line_19 and lot.is_section_1250))
+            for lot in scenario.form1099_b if not lot.short_term
+            and (line_18 and lot.is_28_rate_collectible
+                 or line_19 and lot.is_section_1250)]}})
 
     # --- Line 21: IRC §1211(b) net-capital-loss limitation ---------------
     # "If line 16 is a loss, enter here and on Form 1040 line 7 the SMALLER
@@ -265,9 +273,24 @@ def compute(
         # zero, and not the gain).
         **({"sch_d_line_21_allowed_loss": line_21} if line_16 < 0 else {}),
         **carryforward_keys,
-        "sch_d_unrecap_1250": f8949.get("f8949_total_unrecap_1250", 0),
-        "sch_d_28_rate_gain": f8949.get("f8949_total_28_rate_gain", 0),
+        "sch_d_unrecap_1250": line_19,
+        "sch_d_28_rate_gain": line_18,
     }
+
+
+def _special_rate_lines(
+        f8949: dict, line_7: int, line_15: int, line_16: int) -> tuple[int, int]:
+    """Lines 18 and 19, from the 28% Rate Gain Worksheet and the Unrecaptured
+    Section 1250 Gain Worksheet. Both are 0 unless line 17 is "Yes".
+
+    A short-term loss reduces both, and a loss on collectibles reduces line
+    19. A long-term carryover would too, but line 14 is always 0 here. The
+    unrecaptured gain on a sale is at most its whole gain, which is used."""
+    if line_15 <= 0 or line_16 <= 0:
+        return 0, 0
+    net = f8949.get("f8949_total_28_rate_gain", 0) + min(0, line_7)
+    return max(0, net), max(
+        0, f8949.get("f8949_total_unrecap_1250", 0) + min(0, net))
 
 
 def routing_answers(values: dict, qualified_dividends: float) -> dict:

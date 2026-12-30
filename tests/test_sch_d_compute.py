@@ -112,42 +112,6 @@ class TestSchDAggregateVsForm8949Split(unittest.TestCase):
         self.assertEqual(out["sch_d_line_15_net_long"], 2000)
         self.assertEqual(out["sch_d_line_16_total"], 2200)
 
-    def test_28_rate_feeds_line_19(self) -> None:
-        scen = _scenario(
-            [
-                _lot(
-                    description="Coin",
-                    date_acquired="2020-01-15",
-                    proceeds=5000.0,
-                    cost_basis=1000.0,
-                    short_term=False,
-                    is_28_rate_collectible=True,
-                ),
-            ],
-            acknowledges_no_28_rate_gain=True,
-        )
-        f8949_result = f8949.compute(scen, upstream={})
-        out = sch_d.compute(scen, upstream={"f8949": f8949_result})
-        self.assertEqual(out["sch_d_28_rate_gain"], 4000)
-
-    def test_section_1250_feeds_line_18(self) -> None:
-        scen = _scenario(
-            [
-                _lot(
-                    description="REIT",
-                    date_acquired="2020-01-15",
-                    proceeds=10000.0,
-                    cost_basis=7000.0,
-                    short_term=False,
-                    is_section_1250=True,
-                ),
-            ],
-            acknowledges_no_unrecaptured_section_1250=True,
-        )
-        f8949_result = f8949.compute(scen, upstream={})
-        out = sch_d.compute(scen, upstream={"f8949": f8949_result})
-        self.assertEqual(out["sch_d_unrecap_1250"], 3000)
-
     def test_k1_cap_gain_adds_to_sch_d(self) -> None:
         scen = _scenario([])
         f8949_result = f8949.compute(scen, upstream={})
