@@ -85,6 +85,12 @@ class FederalParams:
     # Income above which itemized deductions are reduced (26 U.S.C. 68(a)(2)).
     # None = the year has no reduction. Only a refusal reads it.
     itemized_limitation_threshold: dict[str, int] | None
+    # Mortgage insurance premiums (26 U.S.C. 163(h)(3)(E)): the AGI above which
+    # the deduction shrinks, and the share of it lost for each step of AGI, or
+    # part of one, over that. All None = the year allows no deduction.
+    mortgage_insurance_phaseout_start: dict[str, int] | None
+    mortgage_insurance_phaseout_step: dict[str, int] | None
+    mortgage_insurance_phaseout_rate_per_step: float | None
     # IRC §1211(b) net-capital-loss limitation: the maximum net capital loss
     # deductible against ordinary income in a single year (Schedule D line
     # 21). $3,000 for all statuses except $1,500 for married filing
@@ -184,6 +190,8 @@ EIC_SCALAR_FIELDS: tuple[str, ...] = (
 # the year has no such provision; otherwise every filing status has a column.
 PER_STATUS_YEAR_SCOPED_FIELDS: tuple[str, ...] = (
     "itemized_limitation_threshold",
+    "mortgage_insurance_phaseout_start",
+    "mortgage_insurance_phaseout_step",
     "nonitemizer_gift_cap",
     "prior_year_salt_cap_floor",
 )

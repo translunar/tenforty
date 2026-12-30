@@ -29,6 +29,7 @@ from decimal import Decimal
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
+from tenforty import mortgage_insurance
 from tenforty import years as _years
 from tenforty.models import (
     FORM_3115_ASSET_ACCOUNTS, PERSONAL_PROPERTY_CLASSES,
@@ -2737,8 +2738,7 @@ _WORK_AUTHORIZATION_REFUSALS: tuple[ScopedRefusal, ...] = (
 # --- Section 1231: the answer and the K-1 disagree -------------------------
 
 def _k1s_against_no_section_1231_gain(s: Scenario) -> list[str]:
-    if (s.config.year < _years.SECTION_1231_CONFLICT_FIRST_YEAR
-            or s.config.acknowledges_no_section_1231_gain is not True):
+    if s.config.acknowledges_no_section_1231_gain is not True:
         return []
     return [f"{k1.entity_name!r} ({k1.section_1231_gain:,.2f})"
             for k1 in s.schedule_k1s if k1.section_1231_gain]
@@ -2803,6 +2803,72 @@ _FORM_1062_REFUSALS: tuple[ScopedRefusal, ...] = (
             f"election is made, set `acknowledges_no_form_1062_election: "
             f"true` under `config`. Otherwise prepare this return outside "
             f"tenforty."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
+# --- Schedule B line 8: foreign trusts -------------------------------------
+
+def _foreign_trust_question(year: int) -> str:
+    return (f"Schedule B line 8 asks: 'During {year}, did you receive a "
+            "distribution from, or were you the grantor of, or transferor to, "
+            "a foreign trust?'")
+
+
+def _unusable_foreign_trust_answer(s: Scenario) -> list[str]:
+    answer = s.config.has_foreign_trust
+    if answer is None or isinstance(answer, bool):
+        return []
+    return [f"config.has_foreign_trust must be true or false; got {answer!r}. "
+            f"{_foreign_trust_question(s.config.year)}"]
+
+
+def _unanswered_foreign_trust(s: Scenario) -> list[str]:
+    # A year with no Form 1040 yet refuses for that reason instead.
+    computable = (*_years.FEDERAL_YEARS, *_years.FEDERAL_COMPUTE_ONLY_YEARS)
+    if (s.config.year < _years.FOREIGN_TRUST_QUESTION_FIRST_YEAR
+            or s.config.year not in computable
+            or s.config.has_foreign_trust is not None):
+        return []
+    return [_foreign_trust_question(s.config.year)]
+
+
+def _foreign_trust(s: Scenario) -> list[str]:
+    if s.config.has_foreign_trust is not True:
+        return []
+    return [_foreign_trust_question(s.config.year)]
+
+
+_FOREIGN_TRUST_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="foreign_trust_answer_unusable",
+        stage="load",
+        offenders=_unusable_foreign_trust_answer,
+        message=lambda o: f"{'; '.join(o)}.",
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        # At compute, not load: an S corporation file loads through the same
+        # config and has no Schedule B.
+        name="foreign_trust_not_answered",
+        stage="compute",
+        offenders=_unanswered_foreign_trust,
+        message=lambda o: (
+            f"foreign_trust_not_answered: {o[0]} A foreign trust requires "
+            f"Part III at any amount of income, so this return must answer. "
+            f"Set config.has_foreign_trust to true or false."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="foreign_trust_not_supported",
+        stage="load",
+        offenders=_foreign_trust,
+        message=lambda o: (
+            f"{o[0]} This return answers yes (config.has_foreign_trust: "
+            f"true). tenforty does not support foreign trusts or Form 3520, "
+            f"so it cannot produce this return."),
         exception=NotImplementedError,
         whole_return=True,
     ),
@@ -3086,6 +3152,108 @@ _ITEMIZED_DEDUCTION_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Mortgage insurance premiums -------------------------------------------
+
+def _stated_premiums(s: Scenario, *, deductible: bool) -> list[float]:
+    """The premiums the return would use, when stated and when the year's
+    deduction for them exists (or, with ``deductible=False``, does not)."""
+    stated = mortgage_insurance.stated_premiums(s)
+    if not stated or (mortgage_insurance.deduction_allowed(s.config.year)
+                      is not deductible):
+        return []
+    return [stated]
+
+
+def _negative_premiums(s: Scenario) -> list[float]:
+    block = s.itemized_deductions
+    negative = [p for p in (
+        *(f.mortgage_insurance_premiums for f in s.form1098s),
+        *([block.mortgage_insurance_premiums] if block else [])) if p < 0]
+    if negative and mortgage_insurance.deduction_allowed(s.config.year):
+        return negative
+    return []
+
+
+def _premiums_missing_from_block(s: Scenario) -> list[float]:
+    if (s.itemized_deductions is None
+            or s.itemized_deductions.mortgage_insurance_premiums):
+        return []
+    on_1098s = mortgage_insurance.form_1098_premiums(s)
+    if on_1098s and mortgage_insurance.deduction_allowed(s.config.year):
+        return [on_1098s]
+    return []
+
+
+_MORTGAGE_INSURANCE_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="negative_mortgage_insurance_premium",
+        stage="load",
+        offenders=_negative_premiums,
+        message=lambda o: (
+            f"A `mortgage_insurance_premiums` amount is negative "
+            f"({_join([f'{p:,.2f}' for p in o])}). Enter the amount you "
+            f"actually paid."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="mortgage_insurance_premiums_not_in_block",
+        stage="load",
+        offenders=_premiums_missing_from_block,
+        message=lambda o: (
+            f"Your Form 1098 entries state ${o[0]:,.2f} of mortgage insurance "
+            f"premiums, but the `itemized_deductions` block has none, and "
+            f"tenforty uses only the block when there is one. Copy the amount "
+            f"to `itemized_deductions.mortgage_insurance_premiums`, or remove "
+            f"it from the Form 1098 entry if it is not yours to deduct."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="mortgage_insurance_premiums_not_deductible_this_year",
+        stage="load",
+        offenders=lambda s: [
+            (p, s.config.year) for p in _stated_premiums(s, deductible=False)
+        ] if s.itemized_deductions is not None else [],
+        message=lambda o: (
+            f"Mortgage insurance premiums are not deductible for tax year "
+            f"{o[0][1]}. Remove the ${o[0][0]:,.2f} in `itemized_deductions."
+            f"mortgage_insurance_premiums`."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="mortgage_insurance_premiums_unanswered",
+        stage="load",
+        offenders=lambda s: [
+            (p, s.config.year) for p in _stated_premiums(s, deductible=True)
+        ] if s.mortgage_insurance_premiums_qualify is None else [],
+        message=lambda o: (
+            f"You stated ${o[0][0]:,.2f} of mortgage insurance premiums. Set "
+            f"the top-level field `mortgage_insurance_premiums_qualify` to "
+            f"true only if all of these are true, and to false otherwise: "
+            f"(1) the insurance contract was issued after December 31, 2006; "
+            f"(2) the loan was to buy, build or substantially improve your "
+            f"main home or second home, and is secured by it; (3) the amount "
+            f"is only your share, if someone other than a spouse filing "
+            f"jointly with you also paid; and (4) no part of it was prepaid "
+            f"for a period after {o[0][1]}, unless the Department of Veterans "
+            f"Affairs or the Rural Housing Service provided the insurance."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="mortgage_insurance_premiums_not_qualifying",
+        stage="load",
+        offenders=lambda s: _stated_premiums(s, deductible=True)
+        if s.mortgage_insurance_premiums_qualify is False else [],
+        message=lambda o: (
+            f"You answered that the ${o[0]:,.2f} of mortgage insurance "
+            f"premiums does not meet every condition. Either remove the "
+            f"premiums, or enter only the part that qualifies and answer "
+            f"true. If the amount came from a Form 1098 entry, change it "
+            f"there."),
+        whole_return=True,
+    ),
+)
+
+
 _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     _DEPRECIATION_SHAPE_REFUSALS + _DEPRECIATION_RESOLVER_REFUSALS
     + _DEPRECIATION_CONVENTION_REFUSALS + _DEPRECIATION_FORM_TRIGGER_REFUSALS
@@ -3094,12 +3262,14 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
     + _EIC_REFUSALS
     + _WORK_AUTHORIZATION_REFUSALS
+    + _FOREIGN_TRUST_REFUSALS
     + _SECTION_1231_REFUSALS
     + _FORM_1062_REFUSALS
     + _PREMIUM_CREDIT_REFUSALS
     + _STATE_REFUND_REFUSALS
     + _PARTICIPATION_REFUSALS
     + _ITEMIZED_DEDUCTION_REFUSALS
+    + _MORTGAGE_INSURANCE_REFUSALS
 )
 
 

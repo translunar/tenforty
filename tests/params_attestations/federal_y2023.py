@@ -46,6 +46,16 @@ import math
 # in 2025. salt_phaseout_rate is a real 0.0 value (no reduction), not None, so
 # it needs no not-applicable declaration.
 NOT_APPLICABLE: dict[str, str] = {
+    "mortgage_insurance_phaseout_start": (
+        '26 U.S.C. 163(h)(3)(E)(iv)(I) ends the deduction for premiums paid '
+        'after December 31, 2021. Sec. 163(h)(3)(F)(i)(III), which turns that '
+        'off, was added by P.L. 119-21 sec. 70108 for taxable years beginning '
+        'after December 31, 2025, so 2023 has no deduction.'
+    ),
+    "mortgage_insurance_phaseout_step":
+        'As for mortgage_insurance_phaseout_start.',
+    "mortgage_insurance_phaseout_rate_per_step":
+        'As for mortgage_insurance_phaseout_start.',
     "nonitemizer_gift_cap": (
         'Sec. 70424(b) applies the amendment only to taxable years '
         'beginning after December 31, 2025, so it does not apply to 2023.'
@@ -105,6 +115,9 @@ ATTESTED: dict[str, object] = {
     "charitable_cash_agi_limit_pct": 0.6,
     "nonitemizer_gift_cap": None,
     "itemized_limitation_threshold": None,
+    "mortgage_insurance_phaseout_start": None,
+    "mortgage_insurance_phaseout_step": None,
+    "mortgage_insurance_phaseout_rate_per_step": None,
 
     # IRS Rev. Proc. 2022-38 §3.01, TABLE 3 - Section 1(j)(2)(C), "Unmarried
     # Individuals (other than Surviving Spouses and Heads of Households)"
@@ -402,6 +415,8 @@ SOURCES: tuple[str, ...] = (
     '26 U.S.C. 68(f) before its 2025 amendment, quoted in the Amendments '
     'note, and P.L. 119-21 sec. 70111(c); '
     'https://www.law.cornell.edu/uscode/text/26/68',
+    '26 U.S.C. 163(h)(3)(E) and (F), and the 2025 amendment note; '
+    'https://www.law.cornell.edu/uscode/text/26/163',
 )
 
 PENDING_TRANSCRIPTION: dict[str, str] = {}

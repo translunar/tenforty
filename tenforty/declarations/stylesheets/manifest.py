@@ -49,6 +49,13 @@ PACKAGES: dict[int, Package] = {
         folder="PY2026R10"),
 }
 
+# Tax years declared before the IRS published their stylesheets: no second
+# witness yet, so the cross-check covers them once a package is added above.
+AWAITING_PACKAGE: dict[int, str] = {
+    2026: "the IRS published TY2025's package on 2026-04-08; TY2026's is not "
+          "out yet",
+}
+
 # Form-years whose extraction is empty, each with its reason; recorded here,
 # never skipped (the coverage test pins this exact list). Every XSL_NAME form
 # IS present in Stylesheets/<tax year>/ of every package (checked against each

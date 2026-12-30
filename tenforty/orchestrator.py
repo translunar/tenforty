@@ -7,6 +7,7 @@ from pathlib import Path
 
 import yaml
 
+from tenforty import mortgage_insurance
 from tenforty.attestations import (
     enforce_compute_time, enforce_form_3115_refusals,
     enforce_named_refusal, enforce_scoped_refusals, refund_direct_deposit,
@@ -57,10 +58,12 @@ from tenforty.models import (
 from tenforty.forms import sch_d_540 as form_sch_d_540
 from tenforty.forms import f540 as form_f540
 from tenforty.forms import ftb3532 as form_ftb3532
+from tenforty.filing.names import names_on_return, printed_names
 from tenforty.filing.pdf import PdfFiller
 from tenforty.form_1040_sources import (
     FIRST_YEAR as FORM_1040_SOURCES_FIRST_YEAR)
-from tenforty.form_1040_sources import LineSource, forms_owed_to_lines
+from tenforty.form_1040_sources import (
+    LineSource, forms_owed_to_lines, needs_schedule_d)
 from tenforty.verification.fill import (
     FillSpec, fill as chokepoint_fill, fill_spec_for)
 from tenforty.verification.record import (
@@ -184,6 +187,32 @@ def _flatten_sch_b_rows(sch_b_values: dict) -> dict:
         flat[f"dividend_payer_{i}"] = row["payer"]
         flat[f"dividend_amount_{i}"] = row["amount"]
     return flat
+
+
+def _schedule_b_total_mismatch(
+        sch_b_values: dict, results: dict) -> str | None:
+    """The refusal for a Schedule B whose totals are not the Form 1040 lines
+    they are carried to, or None."""
+    wrong = [
+        f"Schedule B line {line} is {sch_b_values[key]}, but Form 1040 line "
+        f"{f1040_line} is {results.get(f1040_key)}"
+        for line, key, f1040_line, f1040_key in (
+            ("4", "taxable_interest", "2b", "taxable_interest"),
+            ("6", "total_ordinary_dividends", "3b", "ordinary_dividends"))
+        if sch_b_values[key] != results.get(f1040_key)]
+    if not wrong:
+        return None
+    return (f"schedule_b_total_mismatch: {'; '.join(wrong)}. The two must "
+            f"agree, so this is an error in tenforty, not in your scenario.")
+
+
+def _names_or_refusal(config: TaxReturnConfig, template: Path,
+                      field_path: str, form: str) -> tuple[str, str | None]:
+    """The name line, and the refusal when the names do not fit its box."""
+    try:
+        return printed_names(config, template, field_path, form), None
+    except NotImplementedError as refusal:
+        return " & ".join(names_on_return(config)), str(refusal)
 
 
 def _make_k1_from_1120s_allocation(alloc: K1Allocation) -> ScheduleK1:
@@ -321,6 +350,31 @@ def refuse_unanswered_work_authorization(config: TaxReturnConfig) -> None:
             "filing jointly, a U.S. citizen, U.S. national, or an alien "
             "lawfully authorized to work in the U.S.? (see instructions)'. "
             "Either answer prints; tenforty never answers it for you.")
+
+
+def _foreign_answers_not_no(config: TaxReturnConfig) -> str | None:
+    """The refusal for a return whose foreign account or foreign trust
+    question is not answered "no", or None. The loader asks first; this covers
+    a return built in code, and a 2021-2025 file with no trust answer."""
+    not_no = [key for key in ("has_foreign_accounts", "has_foreign_trust")
+              if getattr(config, key) is not False]
+    if not not_no:
+        return None
+    return ("foreign_questions_not_no: Schedule B lines 7a and 8 ask about "
+            "foreign accounts and foreign trusts, and tenforty supports only "
+            "a return that answers no to both. Not answered false in the "
+            "scenario config: " + ", ".join(f"`{key}`" for key in not_no)
+            + ".")
+
+
+def refuse_unless_foreign_answers_are_no(config: TaxReturnConfig) -> None:
+    """From the year every return must answer, refuse to print any form
+    without both. Earlier years refuse only Schedule B itself."""
+    from tenforty import years
+    if config.year < years.FOREIGN_TRUST_QUESTION_FIRST_YEAR:
+        return
+    if refusal := _foreign_answers_not_no(config):
+        raise NotImplementedError(refusal)
 
 
 # First tax year with the Schedule 1-A seniors deduction, which tenforty
@@ -532,6 +586,23 @@ def _ca540_to_yaml_dict(ca540: CA540Return) -> dict:
     }
 
 
+def _w2_state_tax_could_itemize(scenario: Scenario) -> bool:
+    """Whether state tax withheld on W-2s, up to the SALT cap, beats the
+    standard deduction by itself. Only then does a filer who entered no
+    itemized amounts need a Schedule A. Computing one for any state tax would
+    refuse returns that are right today: its refusals cover the SALT phase-out
+    and states without an income tax."""
+    state_tax = irs_round(sum(w.state_tax_withheld for w in scenario.w2s))
+    if not state_tax:
+        return False
+    from tenforty.forms.f1040_spine import standard_deduction_for
+    from tenforty.params.federal import load as _load_federal_params
+    params = _load_federal_params(scenario.config.year)
+    cap = params.for_status(scenario.config.filing_status).salt_cap_starting
+    return min(state_tax, cap) > standard_deduction_for(
+        scenario.config, params)
+
+
 def _scenario_with_effective_itemized(scenario: Scenario) -> Scenario:
     """Return a Scenario whose itemized_deductions field is populated.
 
@@ -546,20 +617,28 @@ def _scenario_with_effective_itemized(scenario: Scenario) -> Scenario:
       unchanged (direct itemized_deductions takes precedence; callers that set
       both are already signalling their intent).
     - If ``scenario.form1098s`` is non-empty, synthesize an ItemizedDeductions
-      from the summed mortgage_interest and property_tax across all 1098s.
+      from the summed mortgage_interest and property_tax across all 1098s,
+      and their mortgage insurance premiums in a year that deducts them.
       Other ItemizedDeductions fields (medical, state income tax, charity) are
       left at 0.0 — they are not carried on Form 1098.
-    - If neither is set, return the scenario unchanged (no itemized deductions).
+    - If neither is set, W-2 state tax alone can still itemize: synthesize an
+      all-zero ItemizedDeductions, to which forms.sch_a adds that tax
+      (``_w2_state_tax_could_itemize``).
+    - Otherwise return the scenario unchanged (no itemized deductions).
     """
     if scenario.itemized_deductions is not None:
         return scenario
-    if not scenario.form1098s:
+    if not scenario.form1098s and not _w2_state_tax_could_itemize(scenario):
         return scenario
     total_mortgage = sum(f.mortgage_interest for f in scenario.form1098s)
     total_property_tax = sum(f.property_tax for f in scenario.form1098s)
     effective_itemized = ItemizedDeductions(
         mortgage_interest=total_mortgage,
         property_tax=total_property_tax,
+        mortgage_insurance_premiums=(
+            mortgage_insurance.form_1098_premiums(scenario)
+            if mortgage_insurance.deduction_allowed(scenario.config.year)
+            else 0.0),
     )
     return dataclasses.replace(scenario, itemized_deductions=effective_itemized)
 
@@ -2372,6 +2451,19 @@ class ReturnOrchestrator:
                 "(dd)) lands. Use the native path, which supports the field."
             )
 
+        # FAIL-CLOSED: the workbook is never handed the itemized_deductions
+        # block, so premiums stated there would vanish.
+        block = effective_scenario.itemized_deductions
+        if block is not None and block.mortgage_insurance_premiums:
+            raise NotImplementedError(
+                f"You stated ${block.mortgage_insurance_premiums:,.2f} of "
+                f"mortgage insurance premiums in `itemized_deductions`. For "
+                f"your filing status, tenforty reads them only from "
+                f"`form1098s`, and it would leave these off the return. If "
+                f"your Form 1098 and W-2 entries hold every itemized amount, "
+                f"remove the `itemized_deductions` block. Otherwise prepare "
+                f"this return another way.")
+
         # FAIL-CLOSED: the workbook is never handed Form 1040 line 2a, and
         # its handling of the line (its own EIC test included) is unconfirmed.
         tax_exempt = tax_exempt_interest_total(effective_scenario)
@@ -2807,6 +2899,7 @@ class ReturnOrchestrator:
                 "(null) in this scenario."
             )
         refuse_unanswered_work_authorization(scenario.config)
+        refuse_unless_foreign_answers_are_no(scenario.config)
         # Joint return with a blank spouse name/SSN: refuse before any form
         # is prepared (shared chokepoint for emit_pdfs and amendments).
         refuse_blank_mfj_spouse_identity(scenario.config, "Form 1040")
@@ -2854,22 +2947,33 @@ class ReturnOrchestrator:
             specs.append(self._form_1040_spec(scenario, results))
 
         if _prepare("4868"):
+            f4868_values = form_4868.compute(scenario, upstream=upstream)
+            f4868_values["full_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f4868.pdf"),
+                Pdf4868.get_mapping(year)["full_name"], "Form 4868")
             specs.append(_FederalFormSpec(
                 name="4868", template=_fed("f4868.pdf"),
                 output_name=f"f4868_{year}.pdf",
                 form=("federal", "4868"), key=year,
                 fill_spec=fill_spec_for(Pdf4868, year),
-                values=form_4868.compute(scenario, upstream=upstream),
+                values=f4868_values,
+                refusal=names_refusal,
             ))
 
         if self._should_emit_sch_b(scenario, results) and _prepare("sch_b"):
             sch_b_values = form_sch_b.compute(scenario, upstream=upstream)
+            sch_b_values["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f1040sb.pdf"),
+                PdfSchB.get_mapping(year)["taxpayer_name"], "Schedule B")
             specs.append(_FederalFormSpec(
                 name="sch_b", template=_fed("f1040sb.pdf"),
                 output_name=f"f1040sb_{year}.pdf",
                 form=("federal", "sch_b"), key=year,
                 fill_spec=fill_spec_for(PdfSchB, year),
                 values=_flatten_sch_b_rows(sch_b_values),
+                refusal=(_foreign_answers_not_no(scenario.config)
+                         or _schedule_b_total_mismatch(sch_b_values, results)
+                         or names_refusal),
             ))
 
         if self._should_emit_sch_d(scenario) and _prepare("sch_d"):
@@ -4388,43 +4492,9 @@ class ReturnOrchestrator:
         sch_e_part_ii's per-entity-type classification of which K-1s
         contribute -- a copy that rots the moment that classification changes.
 
-        "The lines it gates" is the whole of the claim, and it is deliberately
-        NOT "the figure Schedule B prints". Those CAN be different numbers,
-        because the two are rounded by different conventions: Schedule B
-        rounds each payer and sums the rounded figures, while the 1099 leg of
-        compute_income_preamble rounds once over the raw sum.
-
-        This docstring deliberately states NO rule for when the two agree.
-        That condition carries caveats, and it lives in exactly ONE place --
-        ``K1ScheduleBEmitPathAgreesWith1040Tests`` in
-        tests/test_k1_ordinary_income_totals.py. Read it there; do not
-        reconstruct it here from the two rows below. (Every earlier attempt to
-        state the rule in two places produced two texts that disagreed.)
-
-        Two measured examples, native path, single filer, two 1099-INTs,
-        no K-1:
-
-            2 x 749.60   line 2b = 1499   Sch B line 4 = 1500   gate declines
-            2 x 750.25   line 2b = 1501   Sch B line 4 = 1500   gate fires
-
-        The gate follows line 2b, so in the first row it declines while the
-        Schedule B that would have printed totals 1,500. Judged against the
-        predicate this method actually implements -- ``>= 1500.0`` applied to
-        line 2b -- that is the predicate answering correctly: line 2b is
-        1,499, which is below 1,500. Note the basis matters here, because
-        ``>=`` is inclusive: measured, a return whose line 2b is exactly 1,500
-        (two 1099-INTs at 750.00) makes this gate FIRE. So "1,499.20 is not
-        over $1,500" would be the wrong justification -- it reasons from the
-        IRS's "over $1,500" wording, which is not the predicate below.
-        Whether ``>=`` or "over" is correct is a PRE-EXISTING question this
-        method's change neither created nor settles; it is chartered as
-        follow-up unit (p), which owns it.
-
-        The 1040-vs-Schedule-B rounding split is likewise real and
-        pre-existing, chartered as follow-up unit (n) -- the 1099 leg's
-        round-once-over-the-raw-sum convention. Whichever convention
-        (n) settles on, this gate keeps tracking lines 2b/3b by reference and
-        needs no edit -- which is the actual value of reading by reference.
+        Schedule B's own totals are the same figures: both forms add the
+        cents and round once, and a printed Schedule B that disagrees with
+        the 1040 refuses (``_schedule_b_total_mismatch``).
 
         ⚠️ SCOPE -- the no-drift guarantee above is NATIVE-PATH ONLY. It does
         NOT hold on the XLSX workbook path, which _compute_1040_pipeline uses
@@ -4434,9 +4504,9 @@ class ReturnOrchestrator:
         and ..._ordinary_dividends, but F1040.INPUTS carries no such keys, and
         oracle.engine drops unmapped input keys silently. So for that filer
         class this gate reads a value NAMED like a total that is in fact the
-        1099 slice, while the Schedule B emitted in the same packet DOES carry
-        the K-1 payers (form_sch_b.compute receives the fanout regardless of
-        which 1040 path ran). The $1,400-on-a-1099 + $1,400-on-a-K-1 case is
+        1099 slice, while Schedule B itself DOES carry the K-1 payers
+        (form_sch_b.compute receives the fanout regardless of which 1040 path
+        ran), so when the gate fires the mismatch check refuses the return. The $1,400-on-a-1099 + $1,400-on-a-K-1 case is
         therefore still unfixed for a filer outside that grid, and their
         K-1 interest/dividends are still outside AGI.
 
@@ -4580,8 +4650,9 @@ class ReturnOrchestrator:
         }
 
     def _should_emit_sch_d(self, scenario: Scenario) -> bool:
-        """Emit Sch D whenever any 1099-B transactions exist in the scenario."""
-        return bool(scenario.form1099_b)
+        """Emit Sch D for any sale or K-1 capital gain or loss, whatever the
+        total. The 1040's "Schedule D not required" box reads this too."""
+        return needs_schedule_d(scenario)
 
     def _should_emit_sch_e(self, scenario: Scenario) -> bool:
         """Emit Sch E whenever any rental property (Part I) OR any K-1 (Part II)."""

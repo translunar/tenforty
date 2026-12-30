@@ -17,15 +17,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tenforty import years
 from tenforty.declarations import forms, propose, registry
 from tenforty.declarations.model import expand
+from tenforty.declarations.stylesheets import manifest
 from tenforty.verification import crosscheck as crosscheck_mod
 from tenforty.verification.crosscheck import crosscheck, undeclared_amount_lines
 
 
 def _federal_declarations():
     return sorted(((form, key) for form, key in registry.declared_forms()
-                   if form[0] == "federal"), key=str)
+                   if form[0] == "federal"
+                   and key not in manifest.AWAITING_PACKAGE), key=str)
 
 
 def _method(form, key):
@@ -113,6 +116,18 @@ class WitnessDiscrepancyTests(unittest.TestCase):
         from tenforty.declarations import sch_se
         self.assertEqual(crosscheck_mod.discrepancies_in_force(sch_se, 2024),
                          {})
+
+
+class AwaitingPackageTests(unittest.TestCase):
+    """A year skips the cross-check only until its package is pinned."""
+
+    def test_no_awaiting_year_has_a_package(self):
+        self.assertEqual(
+            set(manifest.AWAITING_PACKAGE) & set(manifest.PACKAGES), set())
+
+    def test_an_awaiting_year_is_not_switched_on(self):
+        self.assertEqual(
+            set(manifest.AWAITING_PACKAGE) & set(years.FEDERAL_YEARS), set())
 
 
 class FormCoverageReportTests(unittest.TestCase):

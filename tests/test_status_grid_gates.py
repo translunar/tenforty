@@ -372,8 +372,22 @@ class YearScopedFieldGateTests(unittest.TestCase):
         self.assertEqual(prior_salt_floor_gaps([prior, wrong]), [2026])
 
 
+def _mortgage_insurance_partly_set(params) -> bool:
+    return len({getattr(params, f"mortgage_insurance_phaseout_{part}") is None
+                for part in ("start", "step", "rate_per_step")}) > 1
+
+
 class ItemizedRuleGateTests(unittest.TestCase):
     _YEARS = years.FEDERAL_YEARS + years.FEDERAL_COMPUTE_ONLY_YEARS
+
+    def test_mortgage_insurance_fields_are_all_present_or_all_none(self):
+        for year in self._YEARS:
+            with self.subTest(year=year):
+                self.assertFalse(
+                    _mortgage_insurance_partly_set(load_federal(year)))
+        self.assertTrue(_mortgage_insurance_partly_set(dataclasses.replace(
+            load_federal(2025),
+            mortgage_insurance_phaseout_rate_per_step=0.5)))
 
     @staticmethod
     def _statuses(year):

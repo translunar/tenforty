@@ -29,6 +29,12 @@ EXERCISED: dict[str, tuple[str, ...]] = {
     "salt_cap_floor": ("itemizer_with_w2_state_tax",),
     "salt_phaseout_threshold": ("itemizer_with_w2_state_tax",),  # consulted every itemizer
     "nonitemizer_charitable_cap": ("charitable_nonitemizer_2021",),
+    **dict.fromkeys((
+        "mortgage_insurance_phaseout_start",
+        "mortgage_insurance_phaseout_step",
+        "mortgage_insurance_phaseout_rate_per_step"),
+        ("mortgage_insurance_full__single",
+         "mortgage_insurance_reduced__single")),
     # EXERCISED, deliberately NOT waived: the defect this unit exists to fix
     # is precisely an unenforced §1211(b) cap, which regresses SILENTLY — a
     # loss deducted in full instead of at $3,000 understates tax badly and

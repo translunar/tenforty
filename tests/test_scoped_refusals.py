@@ -32,6 +32,22 @@ from tests.helpers import (
 
 # refusal name -> "tests.module::Class::test_method" that makes it fire.
 FIRING_PROOFS: dict[str, str] = {
+    "negative_mortgage_insurance_premium":
+        "tests.test_mortgage_insurance::QuestionTests::test_a_negative_premium",
+    "mortgage_insurance_premiums_not_in_block":
+        "tests.test_mortgage_insurance::QuestionTests::test_1098_premiums_left_out_of_the_block",
+    "mortgage_insurance_premiums_not_deductible_this_year":
+        "tests.test_mortgage_insurance::QuestionTests::test_block_premiums_in_a_year_without_the_deduction",
+    "mortgage_insurance_premiums_unanswered":
+        "tests.test_mortgage_insurance::QuestionTests::test_unanswered",
+    "mortgage_insurance_premiums_not_qualifying":
+        "tests.test_mortgage_insurance::QuestionTests::test_not_qualifying",
+    "foreign_trust_answer_unusable":
+        "tests.test_foreign_trust_question::LoadTests::test_only_true_or_false_is_an_answer",
+    "foreign_trust_not_answered":
+        "tests.test_foreign_trust_question::LoadTests::test_no_answer_refuses_to_compute_and_quotes_the_form",
+    "foreign_trust_not_supported":
+        "tests.test_foreign_trust_question::LoadTests::test_yes_refuses",
     "section_1231_answers_conflict":
         "tests.test_form_1062_question::Section1231ConflictTests::test_the_two_answers_conflict",
     "form_1062_election_not_ruled_out":
@@ -534,6 +550,9 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "invalid_tax_exempt_interest",
                 "declines_eic_wrong_year",
                 "work_authorization_answer_unusable",
+                "foreign_trust_answer_unusable",
+                "foreign_trust_not_answered",
+                "foreign_trust_not_supported",
                 "section_1231_answers_conflict",
                 "form_1062_election_not_ruled_out",
                 "ptc_answer_wrong_year",
@@ -547,6 +566,11 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "nonitemizer_gift_exceeds_itemized_gifts",
                 "nonitemizer_gift_not_stated",
                 "itemized_deduction_limitation",
+                "negative_mortgage_insurance_premium",
+                "mortgage_insurance_premiums_not_in_block",
+                "mortgage_insurance_premiums_not_deductible_this_year",
+                "mortgage_insurance_premiums_unanswered",
+                "mortgage_insurance_premiums_not_qualifying",
             ])
 
     def test_whole_return_entries_are_exactly_the_return_wide_ones(self):
@@ -559,6 +583,9 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "invalid_tax_exempt_interest",
              "declines_eic_wrong_year",
              "work_authorization_answer_unusable",
+             "foreign_trust_answer_unusable",
+             "foreign_trust_not_answered",
+             "foreign_trust_not_supported",
              "section_1231_answers_conflict",
              "form_1062_election_not_ruled_out",
              "ptc_answer_wrong_year",
@@ -569,7 +596,12 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "charitable_carryover_not_modeled",
              "nonitemizer_gift_exceeds_itemized_gifts",
              "nonitemizer_gift_not_stated",
-             "itemized_deduction_limitation"])
+             "itemized_deduction_limitation",
+             "negative_mortgage_insurance_premium",
+             "mortgage_insurance_premiums_not_in_block",
+             "mortgage_insurance_premiums_not_deductible_this_year",
+             "mortgage_insurance_premiums_unanswered",
+             "mortgage_insurance_premiums_not_qualifying"])
 
     def test_names_are_unique(self):
         names = [r.name for r in attestations._SCOPED_REFUSALS]

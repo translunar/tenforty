@@ -1,3 +1,4 @@
+from tenforty import mortgage_insurance
 from tenforty.forms.depreciation.resolver import (
     mid_quarter_applies,
     resolve as resolve_depreciation,
@@ -140,6 +141,9 @@ def _flatten_1098s(scenario: Scenario, flat: dict[str, object]) -> None:
         flat["mortgage_interest"] = total_mortgage
     if total_property_tax:
         flat["property_tax"] = total_property_tax
+    premiums = mortgage_insurance.form_1098_premiums(scenario)
+    if premiums and mortgage_insurance.deduction_allowed(scenario.config.year):
+        flat["mortgage_insurance_premiums"] = premiums
 
 
 _RENTAL_PROPERTY_LETTERS = "abcdefgh"

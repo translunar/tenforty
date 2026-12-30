@@ -689,6 +689,10 @@ class TaxReturnConfig:
     # Sch B Part III (FBAR) scope-out attestation. None → scenario omitted it
     # and load_scenario raises; True → raises NotImplementedError; False → OK.
     has_foreign_accounts: bool | None = None
+    # Schedule B line 8: a distribution from, or being grantor of or transferor
+    # to, a foreign trust. True refuses; False prints "No". Unanswered refuses
+    # every return from 2026, and in earlier years only a printed Schedule B.
+    has_foreign_trust: bool | None = None
     # Sch A line 5a scope-out attestation. None → load_scenario raises. True →
     # scenario accepts the state-income-tax-only 5a path (sch_a.compute logs
     # INFO if state is in the no-income-tax set). False → sch_a.compute raises
@@ -1018,6 +1022,9 @@ class ItemizedDeductions:
     property_tax: float = 0.0
     mortgage_interest: float = 0.0
     charitable_contributions: float = 0.0
+    # Schedule A line 8d, before the income limit. Only some years allow it;
+    # see tenforty/mortgage_insurance.py.
+    mortgage_insurance_premiums: float = 0.0
 
 
 _MONTH_KEYS = ("jan", "feb", "mar", "apr", "may", "jun",
@@ -1758,6 +1765,9 @@ class Scenario:
     # asset model cannot tell a listed asset from any other. Scenario-level,
     # not a config field.
     acknowledges_no_listed_property: bool | None = None
+    # Whether the stated mortgage insurance premiums meet every condition on
+    # Schedule A line 8d. None = unstated; asked only when it matters.
+    mortgage_insurance_premiums_qualify: bool | None = None
     # Accepted but inert: a nonzero net premium tax credit is refused by the
     # 1040 payments-footing guard whether or not this is stated (rulings
     # R-P1, R-S4-2); kept so existing scenarios still load (its removal is a

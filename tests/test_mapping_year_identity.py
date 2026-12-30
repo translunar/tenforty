@@ -13,9 +13,15 @@ from tenforty.mappings.pdf_sch_e import PdfSchE
 
 class IdenticalYearPayloadTests(unittest.TestCase):
     def test_2024_equals_2025(self):
-        for cls in (PdfSchB, PdfSchE, PdfF1120SK1):
+        for cls in (PdfSchE, PdfF1120SK1):
             with self.subTest(form=cls._FORM_NAME):
                 self.assertEqual(cls.get_mapping(2024), cls.get_mapping(2025))
+
+    def test_sch_b_2025_differs_only_in_the_line_7a_box(self):
+        old, new = PdfSchB.get_mapping(2024), PdfSchB.get_mapping(2025)
+        self.assertEqual(set(old), set(new))
+        self.assertEqual({k for k in old if old[k] != new[k]},
+                         {"foreign_accounts_no"})
 
     def test_2025_equals_2026_f1120s_k1(self):
         self.assertEqual(PdfF1120SK1.get_mapping(2025),
