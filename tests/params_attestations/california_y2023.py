@@ -176,21 +176,47 @@ ATTESTED: dict[str, object] = {
     # bound, minus $1). Attested the CalEITC-column figure (the maximum earnings
     # with which a taxpayer can qualify for CalEITC), not the YCTC/FYTC figure.
     "caleitc_max_earned_income": 30950,
-    "exemption_credit_reduction_agi_step": None,
-    "exemption_credit_reduction_per_step": None,
-    "itemized_limit_deduction_rate": None,
-    "itemized_limit_agi_rate": None,
-    "misc_deduction_agi_floor_rate": None,
-    "charitable_agi_limit_rate": None,
-    "line_62_income_threshold": None,
+    # Source: 2023/booklet.pdf, Personal Income Tax Booklet 2023, page 14, Form
+    # 540 line 32 AGI Limitation Worksheet, line d. Quote: "Divide line c by
+    # $2,500 ($1,250 if married/RDP filing separately)". notes: Worksheet gives
+    # one figure, $2,500, with $1,250 for married/RDP filing separately; no
+    # separate figure printed for qualifying surviving spouse/RDP, head of
+    # household or married filing jointly, so those take $2,500.
+    "exemption_credit_reduction_agi_step": {
+        "single": 2500,
+        "married_filing_jointly": 2500,
+        "married_filing_separately": 1250,
+        "head_of_household": 2500,
+        "qualifying_widow": 2500,
+    },
+    # Source: 2023/booklet.pdf, Personal Income Tax Booklet 2023, page 14, Form
+    # 540 line 32 AGI Limitation Worksheet, line e. Quote: "Multiply line d by
+    # $6".
+    "exemption_credit_reduction_per_step": 6,
+    # Source: 2023/booklet.pdf, Schedule CA (540) Instructions 2023, page 67,
+    # line 29 Itemized Deductions Worksheet, line 4. Quote: "Multiply line 3 by
+    # 80% (.80)".
+    "itemized_limit_deduction_rate": 0.8,
+    # Source: 2023/booklet.pdf, Schedule CA (540) Instructions 2023, page 67,
+    # line 29 Itemized Deductions Worksheet, line 8. Quote: "Multiply line 7 by
+    # 6% (.06)".
+    "itemized_limit_agi_rate": 0.06,
+    # Source: 2023/sch_ca.pdf, Schedule CA (540) 2023, Side 6 (pdf page 6), Part
+    # II, line 24. Quote: "Multiply line 23 by 2% (0.02)". notes: Line 23 is
+    # 'Enter amount from federal Form 1040 or 1040-SR, line 11'.
+    "misc_deduction_agi_floor_rate": 0.02,
+    # Source: 2023/booklet.pdf, Schedule CA (540) Instructions 2023, page 66
+    # (line 11) and page 66 (line 12). Quote: "California limits the amount of
+    # your deduction to 50% of your federal AGI". notes: Lines 11 and 12 agree:
+    # both state the same 50% limit in the same words.
+    "charitable_agi_limit_rate": 0.5,
+    # Source: 2023/booklet.pdf, Personal Income Tax Booklet 2023, page 16, Form
+    # 540 line 62 Mental Health Services Tax. Quote: "If your taxable income is
+    # more than $1,000,000". tax_name: Mental Health Services Tax notes:
+    # Worksheet: taxable income from Form 540 line 19, less $1,000,000, times 1%
+    # (.01).
+    "line_62_income_threshold": 1000000,
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
-    "exemption_credit_reduction_agi_step": "Schedule CA Part II calculation, issue #48",
-    "exemption_credit_reduction_per_step": "Schedule CA Part II calculation, issue #48",
-    "itemized_limit_deduction_rate": "Schedule CA Part II calculation, issue #48",
-    "itemized_limit_agi_rate": "Schedule CA Part II calculation, issue #48",
-    "misc_deduction_agi_floor_rate": "Schedule CA Part II calculation, issue #48",
-    "charitable_agi_limit_rate": "Schedule CA Part II calculation, issue #48",
-    "line_62_income_threshold": "Schedule CA Part II calculation, issue #48",
 }
