@@ -7,13 +7,14 @@ the tax cannot be prepared here. The federal return never reaches this check.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING
 
 from tenforty.forms import f540, sch_p_540
 from tenforty.models import FilingStatus
 from tenforty.params import california
-from tenforty.rounding import irs_round_total
+from tenforty.rounding import irs_round, irs_round_total
 
 if TYPE_CHECKING:
     from tenforty.models import CA540Return, Scenario, TaxReturnConfig
@@ -92,14 +93,18 @@ def _child_refusal(lines: Mapping[str, int], questions: list[str]) -> str:
         f"Answer true or false:\n{asked}")
 
 
+def _owed(lines: Mapping[str, int]) -> str:
+    return (
+        f"This California return would owe ${lines['26']:,} of alternative "
+        f"minimum tax. Its tentative minimum tax is ${lines['24']:,} and its "
+        f"regular tax is ${lines['25']:,} (Schedule P (540) lines 24 and 25).")
+
+
 def _refusal(lines: Mapping[str, int]) -> str:
     added = "; ".join(f"{name}, ${lines[line]:,}"
                       for line, name in _ADDED_BACK if lines[line])
     message = (
-        f"This California return would owe ${lines['26']:,} of alternative "
-        f"minimum tax. Its tentative minimum tax is ${lines['24']:,} and its "
-        f"regular tax is ${lines['25']:,} (Schedule P (540) lines 24 and 25). "
-        f"tenforty does not file Schedule P. Prepare this California return "
+        f"{_owed(lines)} tenforty does not file Schedule P. Prepare this California return "
         f"outside tenforty. The federal return is not affected.")
     if added:
         message += f"\nAdded back to taxable income: {added}."
@@ -149,27 +154,100 @@ def notes(ca_results: Mapping) -> list[str]:
     return list(ca_results.get(ATTACH_KEY, ()))
 
 
-def check(scenario: "Scenario", ca540: "CA540Return",
-          ca_results: Mapping) -> dict:
+def _business_income(scenario: "Scenario", ca_results: Mapping,
+                     federal_results: Mapping) -> int:
+    """The business income line 17 can be sure of: Schedule C profit, with its
+    Schedule CA line 3 adjustments, less the self-employed deductions. A K-1 or
+    rental may be a business too, but tenforty can't tell, so it is left out."""
+    if not scenario.schedule_c_businesses:
+        return 0
+    adjustment = "sch_ca_line_part_i_b_3_"
+    return max(0, irs_round(
+        (federal_results.get("sch_1_line_3_business_income") or 0)
+        - (ca_results.get(f"{adjustment}subtractions") or 0)
+        + (ca_results.get(f"{adjustment}additions") or 0)
+        - (federal_results.get("sch_1_line_15_se_tax") or 0)
+        - (federal_results.get("sch_1_line_17_se_health") or 0)))
+
+
+@dataclass(frozen=True)
+class _Outcome:
+    lines: dict[str, int]
+    # None when the lower exemption for children does not apply.
+    child_questions: list[str] | None
+    # Worksheet line 9, when the lower exemption applies.
+    exemption_limit: int | None = None
+    # The tax is owed only with the lower exemption.
+    child_decides: bool = False
+
+    @property
+    def owed(self) -> bool:
+        return bool(self.lines["26"])
+
+
+def _work_out(scenario: "Scenario", ca540: "CA540Return", ca_results: Mapping,
+              params: "StatusView", excluded: int) -> _Outcome:
+    config = scenario.config
+    lines = sch_p_540.compute(
+        ca_results, ca540, params, itemized=_itemized(
+            ca_results, ca540, config.year, config.filing_status),
+        excluded_business_income=excluded)
+    questions = _child_questions(config, ca540, params.status)
+    if questions is None or lines["26"]:
+        return _Outcome(lines, questions)
+    limit = params.amt_child_exemption_base + irs_round_total(
+        w2.wages for w2 in scenario.w2s)
+    lines.update(sch_p_540.part_ii_lines(
+        lines["21"], lines["25"], params, limit))
+    return _Outcome(lines, questions, limit, bool(lines["26"]))
+
+
+def check(scenario: "Scenario", ca540: "CA540Return", ca_results: Mapping,
+          federal_results: Mapping) -> dict:
     """Schedule P's lines, under ``RESULT_KEY``, and under ``ATTACH_KEY`` a
     note when the schedule must be attached. Raises NotImplementedError
     when the tax would be owed."""
     config = scenario.config
     params = california.load(config.year).for_status(config.filing_status)
-    lines = sch_p_540.compute(
-        ca_results, ca540, params, itemized=_itemized(
-            ca_results, ca540, config.year, config.filing_status))
-    if lines["26"]:
+    limit = params.amt_business_receipts_limit
+    receipts = irs_round_total(
+        business.gross_receipts for business in scenario.schedule_c_businesses)
+    under_limit = ca540.business_receipts_under_limit
+    if receipts >= limit:
+        if under_limit:
+            raise ValueError(
+                f"ca540 `business_receipts_under_limit` is true, but the "
+                f"Schedule C gross receipts on this return are "
+                f"${receipts:,}, not less than ${limit:,}. Correct one of "
+                f"them.")
+        under_limit = False
+
+    income = _business_income(scenario, ca_results, federal_results)
+    outcome = _work_out(
+        scenario, ca540, ca_results, params, income if under_limit else 0)
+    lines = outcome.lines
+    if not outcome.owed:
+        note = _attach_note(lines, outcome.child_questions)
+        return {RESULT_KEY: lines, **({ATTACH_KEY: (note,)} if note else {})}
+
+    if under_limit is None and income and not _work_out(
+            scenario, ca540, ca_results, params, income).owed:
         raise NotImplementedError(
-            _refusal(lines) + _loss_note(lines, params, None))
-    questions = _child_questions(config, ca540, params.status)
-    if questions is not None:
-        limit = params.amt_child_exemption_base + irs_round_total(
-            w2.wages for w2 in scenario.w2s)
-        lines.update(sch_p_540.part_ii_lines(
-            lines["21"], lines["25"], params, limit))
-        if lines["26"]:
-            raise NotImplementedError(_child_refusal(lines, questions)
-                                      + _loss_note(lines, params, limit))
-    note = _attach_note(lines, questions)
-    return {RESULT_KEY: lines, **({ATTACH_KEY: (note,)} if note else {})}
+            f"{_owed(lines)} A small business can be left out of that tax, "
+            f"and then this return would owe none. Answer true or false in "
+            f"`ca540.business_receipts_under_limit`: were gross receipts "
+            f"(sales, less returns) from all your businesses together, with "
+            f"your share of any partnership or S corporation, less than "
+            f"${limit:,}? The limit is the same on a joint return.")
+    message = (_child_refusal(lines, outcome.child_questions)
+               if outcome.child_decides else _refusal(lines))
+    message += _loss_note(lines, params, outcome.exemption_limit)
+    has_business = (scenario.schedule_c_businesses or scenario.schedule_k1s
+                    or scenario.rental_properties)
+    if has_business and under_limit is not False:
+        message += (
+            f"\nThe real tax may be lower. Schedule P leaves out business "
+            f"income (line 17) when gross receipts from all your businesses "
+            f"are less than ${limit:,}. Of that income, tenforty can count "
+            f"only Schedule C profit, here ${income:,}.")
+    raise NotImplementedError(message)

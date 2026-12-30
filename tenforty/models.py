@@ -1546,6 +1546,10 @@ class CA540Return:
     both_parents_deceased: bool | None = None
     full_time_student: bool | None = None
     earned_over_half_of_support: bool | None = None
+    # Whether gross receipts from every business the filer owns or has a share
+    # in are under the limit in Schedule P (540) General Information G. Asked
+    # for only when the answer decides whether the minimum tax is owed.
+    business_receipts_under_limit: bool | None = None
     divergences: list[CASchCAAdjustment] = field(default_factory=list)
     # Catalog ids the user has explicitly reviewed (spec §2.2 `reviewed:` list).
     # Every id is validated against the year's catalog at load; carried for

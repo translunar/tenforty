@@ -576,6 +576,7 @@ def _ca540_to_yaml_dict(ca540: CA540Return) -> dict:
         "both_parents_deceased": ca540.both_parents_deceased,
         "full_time_student": ca540.full_time_student,
         "earned_over_half_of_support": ca540.earned_over_half_of_support,
+        "business_receipts_under_limit": ca540.business_receipts_under_limit,
         "voluntary_contributions": [
             # Same keys the CA YAML loader reads, so the snapshot's list can
             # be pasted back into a `ca540:` block.
@@ -4219,7 +4220,8 @@ class ReturnOrchestrator:
         return {**merged,
                 **form_f540.printed_line_keys(scenario.config.year, merged),
                 **form_sch_ca.part_ii_line_30_keys(merged),
-                **ca_minimum_tax.check(scenario, effective_ca540, merged)}
+                **ca_minimum_tax.check(
+                    scenario, effective_ca540, merged, federal_results)}
 
     def run_amendment_packet(
         self,

@@ -10,7 +10,8 @@ import io
 import unittest
 
 from tenforty import __main__, ca_minimum_tax
-from tenforty.models import FilingStatus, Form1099INT, ItemizedDeductions
+from tenforty.models import (
+    FilingStatus, Form1099INT, ItemizedDeductions, ScheduleCBusiness)
 from tenforty.orchestrator import _ca540_to_yaml_dict
 from tenforty.scenario import _load_ca540
 from tests._ca_emit_helpers import emit_ca, make_ca_scenario
@@ -155,7 +156,8 @@ class ChildExemptionTests(unittest.TestCase):
         self.assertEqual((lines["22"], lines["26"]), (49_750, 0))
 
     def test_the_loader_and_the_saved_copy_keep_the_answers(self):
-        answers = {self.PARENTS: False, self.STUDENT: True, self.SUPPORT: False}
+        answers = {self.PARENTS: False, self.STUDENT: True,
+                   self.SUPPORT: False, "business_receipts_under_limit": True}
         loaded = _load_ca540(answers, 2025)
         self.assertEqual(answers, {k: _ca540_to_yaml_dict(loaded)[k]
                                    for k in answers})
@@ -175,6 +177,92 @@ class ChildExemptionTests(unittest.TestCase):
             form1099_int=[Form1099INT(payer="Bank", interest=110_000.0)]))[0][
                 "sch_p_540"]
         self.assertEqual(lines["22"], 123_667)
+
+
+BONUS = "bonus-depreciation-30-50-100-ca-doesn-t-conform"
+
+
+class BusinessExclusionTests(unittest.TestCase):
+    """2024 single, wages 100,000 and a business with a profit of 70,000.
+
+    Schedule SE: 64,645 x 12.4% = 8,016, plus 64,645 x 2.9% = 1,875, is
+    9,891; half is 4,946. So AGI is 165,054 and the business income after
+    that deduction is 65,054. Deductions are 84,500, all added back, and
+    regular tax on 80,554 is 4,038.
+    With the business: 165,054 - 90,048 = 75,006 x 7% = 5,250.42.
+    Without: 100,000 - 90,048 = 9,952 x 7% = 696.64."""
+
+    UNDER = "business_receipts_under_limit"
+
+    def run_business(self, answer=None, gross=70_000.0, profit=70_000.0,
+                     expenses=83_301.0, entries=()):
+        base = filer(2024, 100_000.0, property_tax=4_500.0)
+        scenario = dataclasses.replace(
+            base, config=dataclasses.replace(
+                base.config, digital_assets=False,
+                acknowledges_unlimited_at_risk=True, acknowledges_sch_c_all_investment_at_risk=True),
+            schedule_c_businesses=[ScheduleCBusiness(
+                description="Synthetic Services", business_code="541990",
+                gross_receipts=gross, supplies=gross - profit,
+                material_participation=True)])
+        return emit_ca(scenario, ca540={
+            self.UNDER: answer, "divergences": [
+                {"id": EMPLOYEE, "amount": expenses}, *entries]})[0]
+
+    def refused(self, *args, **kwargs):
+        with self.assertRaises(NotImplementedError) as caught:
+            self.run_business(*args, **kwargs)
+        return str(caught.exception)
+
+    def test_yes_takes_the_business_out(self):
+        lines = self.run_business(True)["sch_p_540"]
+        self.assertEqual(
+            [lines[n] for n in ("17", "21", "24", "25", "26")],
+            [-65_054, 100_000, 697, 4_038, 0])
+
+    def test_no_refuses(self):
+        message = self.refused(False)
+        self.assertIn("$5,250", message)
+        self.assertNotIn(self.UNDER, message)
+        self.assertNotIn("line 17", message)
+
+    def test_unanswered_asks_when_the_answer_decides_it(self):
+        message = self.refused()
+        for text in (f"`ca540.{self.UNDER}`", "$1,000,000", "gross receipts",
+                     "share", "$5,250"):
+            self.assertIn(text, message)
+
+    def test_unanswered_is_fine_when_nothing_is_owed(self):
+        lines = self.run_business(expenses=30_000.0)["sch_p_540"]
+        self.assertEqual((lines["17"], lines["26"]), (0, 0))
+
+    def test_still_owed_says_line_17_may_be_larger(self):
+        # Profit 10,000 is too little to matter.
+        for answer in (None, True):
+            with self.subTest(answer=answer):
+                message = self.refused(
+                    answer, gross=10_000.0, profit=10_000.0,
+                    expenses=95_000.0)
+                self.assertIn("line 17", message)
+                self.assertNotIn(f"`ca540.{self.UNDER}`", message)
+
+    def test_receipts_at_the_limit(self):
+        with self.assertRaisesRegex(ValueError, self.UNDER):
+            self.run_business(True, gross=1_000_000.0)
+        self.run_business(True, gross=999_999.0)
+        self.assertNotIn(self.UNDER, self.refused(gross=1_000_000.0))
+
+    def test_california_depreciation_comes_off_the_business_income(self):
+        lines = self.run_business(True, entries=[{
+            "id": BONUS, "amount": 1_000.0, "direction": "sub"}])[
+                "sch_p_540"]
+        self.assertEqual(lines["17"], -64_054)
+
+    def test_a_loss_is_not_added_back(self):
+        lines = self.run_business(
+            True, gross=1_000.0, profit=-2_000.0, expenses=30_000.0)[
+                "sch_p_540"]
+        self.assertEqual(lines["17"], 0)
 
 
 HOME_EQUITY = "100k-hel-interest-suspended-federally-unless-used-for"

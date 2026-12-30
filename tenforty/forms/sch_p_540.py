@@ -57,11 +57,14 @@ def part_ii_lines(amti: int, regular_tax: int, params: "StatusView",
 
 
 def compute(ca_results: Mapping, ca540: "CA540Return",
-            params: "StatusView", *, itemized: bool) -> dict[str, int]:
+            params: "StatusView", *, itemized: bool,
+            excluded_business_income: int = 0) -> dict[str, int]:
     """Lines 1 to 26, keyed by line number. Line 26 is the tax owed.
 
     ``ca_results`` holds the finished Schedule CA and Form 540 amounts.
     ``itemized`` is whether Form 540 line 18 is the itemized deduction.
+    ``excluded_business_income`` is what line 17 takes out, as a positive
+    amount.
     """
     def part_ii(line: str) -> int:
         return ca_results.get(f"sch_ca_line_part_ii_{line}") or 0
@@ -90,6 +93,7 @@ def compute(ca_results: Mapping, ca540: "CA540Return",
     lines["16"] = _entered(
         ca540, DivergenceDirection.SUBTRACTION,
         lambda d: d.sch_ca_line.split()[-1] in _OPERATING_LOSS_LINES)
+    lines["17"] = -excluded_business_income
     lines["19"] = sum(lines[str(n)] for n in range(14, 19))
     amti = lines["19"] - lines["20"]
     if params.status is FilingStatus.MARRIED_FILING_SEPARATELY:
