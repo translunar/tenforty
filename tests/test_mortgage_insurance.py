@@ -24,6 +24,7 @@ from tenforty.orchestrator import (
     ReturnOrchestrator, _scenario_with_effective_itemized)
 from tenforty.params.federal import load
 from tenforty.scenario import load_scenario
+from tests.fixtures.spine_battery import battery_for
 from tests.helpers import (
     SPREADSHEETS_DIR, make_simple_scenario, scope_out_attestation_defaults)
 
@@ -272,6 +273,24 @@ class ScheduleATests(unittest.TestCase):
                     mortgage_insurance_premiums=1.0)
                 with self.assertRaisesRegex(ValueError, "premiums"):
                     sch_a.compute(s, {"f1040": {"agi": 50_000}})
+
+
+class BatteryRowTests(unittest.TestCase):
+    """The rows that compare tenforty with the vendor workbook must reach the
+    deduction. These use the real 2021 params."""
+
+    def test_the_rows_deduct_all_and_part_of_the_premiums(self):
+        rows = dict(battery_for(2021))
+        for name, part in (("mortgage_insurance_full__single", False),
+                           ("mortgage_insurance_reduced__single", True)):
+            with self.subTest(name=name):
+                s = rows[name]()
+                result = computed(s)
+                line_8d = result["schedule_a_total"] - 20_000
+                self.assertGreater(line_8d, 0)
+                self.assertEqual(line_8d < 1_500, part)
+                self.assertGreater(result["schedule_a_total"],
+                                   load(2021).standard_deduction["single"])
 
 
 class WorkbookTests(unittest.TestCase):

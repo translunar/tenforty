@@ -46,7 +46,9 @@ _EXPECTED_NAMES = [
 _AGED = ["std_deduction_aged__single"]
 _EXPECTED_NAMES_BY_YEAR = {
     2021: _EXPECTED_NAMES + ["ptc_2021_ui_flat133",
-                             "charitable_nonitemizer_2021"] + _AGED,
+                             "charitable_nonitemizer_2021",
+                             "mortgage_insurance_full__single",
+                             "mortgage_insurance_reduced__single"] + _AGED,
     2022: _EXPECTED_NAMES + _AGED,
     2023: _EXPECTED_NAMES + _AGED,
     2024: _EXPECTED_NAMES + _AGED,

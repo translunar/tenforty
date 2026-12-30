@@ -662,6 +662,33 @@ def build_charitable_nonitemizer_2021(year: int) -> Scenario:
     )
 
 
+def _mortgage_insurance(year: int, steps_over: float) -> Scenario:
+    """A single itemizer with 2021-only line 8d premiums, whose AGI is that
+    many phaseout steps above the start."""
+    assert year == 2021, "the line 8d deduction is 2021-only"
+    view = _status_view(year, FilingStatus.SINGLE)
+    wages = (view.mortgage_insurance_phaseout_start
+             + steps_over * view.mortgage_insurance_phaseout_step)
+    return Scenario(
+        config=_battery_config(year),
+        w2s=[_w2(year, employer="Synthetic Employer M", wages=wages,
+                 federal_tax_withheld=_withholding(view, wages))],
+        form1098s=[Form1098(
+            lender="Synthetic Mortgage Co", mortgage_interest=20_000.0,
+            mortgage_insurance_premiums=1_500.0)],
+        mortgage_insurance_premiums_qualify=True,
+    )
+
+
+def build_mortgage_insurance_full(year: int) -> Scenario:
+    return _mortgage_insurance(year, -5)
+
+
+def build_mortgage_insurance_reduced(year: int) -> Scenario:
+    # Two and a half steps over counts as three.
+    return _mortgage_insurance(year, 2.5)
+
+
 # ---------------------------------------------------------------------------
 # Non-single (MFJ / HoH) battery rows: the six R-battery-n kinds.
 #
@@ -919,6 +946,8 @@ _BUILDERS: list[tuple[str, Callable[[int], Scenario]]] = [
 _YEAR_2021_ONLY_BUILDERS: list[tuple[str, Callable[[int], Scenario]]] = [
     ("ptc_2021_ui_flat133", build_ptc_2021_ui_flat133),
     ("charitable_nonitemizer_2021", build_charitable_nonitemizer_2021),
+    ("mortgage_insurance_full__single", build_mortgage_insurance_full),
+    ("mortgage_insurance_reduced__single", build_mortgage_insurance_reduced),
 ]
 
 
