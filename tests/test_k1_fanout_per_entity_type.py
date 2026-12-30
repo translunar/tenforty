@@ -8,7 +8,7 @@ from tenforty.forms import sch_e_part_ii as form_sch_e_part_ii
 from tenforty.models import ScheduleK1
 from tests.oracles import k1_reference
 
-from tests.helpers import make_k1_scenario
+from tests.helpers import NO_SPECIAL_RATE_K1_GAIN, make_k1_scenario
 
 
 def _supported_k1(entity_type: str, **overrides) -> ScheduleK1:
@@ -25,6 +25,7 @@ def _supported_k1(entity_type: str, **overrides) -> ScheduleK1:
         net_short_term_capital_gain=100.0,
         net_long_term_capital_gain=500.0,
         qbi_amount=40_000.0,
+        **NO_SPECIAL_RATE_K1_GAIN,
     )
     defaults.update(overrides)
     return ScheduleK1(**defaults)

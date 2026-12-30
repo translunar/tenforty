@@ -84,6 +84,7 @@ class TestComputeOnceDiscipline(unittest.TestCase):
                 ordinary_business_income=50000.0, qbi_amount=50000.0,
                 interest_income=100.0,  # triggers Sch B
                 net_long_term_capital_gain=500.0,  # triggers Sch D
+                unrecaptured_section_1250_gain=0.0, collectibles_gain=0.0,
             ),
         ]
         scenario.config.acknowledges_unlimited_at_risk = True

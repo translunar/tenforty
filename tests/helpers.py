@@ -23,6 +23,13 @@ from tenforty.attestations import _ATTESTATIONS
 REPO_ROOT = Path(__file__).parent.parent
 SPREADSHEETS_DIR = REPO_ROOT / "spreadsheets"
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
+
+# "None of this gain is taxed at a special rate", for a 1099-DIV and a K-1.
+NO_SPECIAL_RATE_FUND_GAIN = {
+    "unrecaptured_section_1250_gain": 0.0, "section_1202_gain": 0.0,
+    "collectibles_gain": 0.0}
+NO_SPECIAL_RATE_K1_GAIN = {
+    "unrecaptured_section_1250_gain": 0.0, "collectibles_gain": 0.0}
 F1040_PDF = Path("/tmp/f1040_2025.pdf")
 
 def hoh_facts(year: int) -> HeadOfHouseholdFacts:

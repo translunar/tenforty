@@ -3265,21 +3265,54 @@ _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
-# --- Sales taxed at special rates ------------------------------------------
+# --- Gains taxed at special rates ------------------------------------------
 
-def _special_rate_message(sales: Sequence[tuple[str, bool]]) -> str:
+def _unusable_special_rate_amounts(s: Scenario) -> list[str]:
+    found = []
+    entries = [
+        *((f"form1099_div[{i}] ({f.payer!r})", f, (
+            "unrecaptured_section_1250_gain", "section_1202_gain",
+            "collectibles_gain")) for i, f in enumerate(s.form1099_div)),
+        # Collectibles are a "gain (loss)" on a K-1, so that may be negative.
+        *((f"schedule_k1s[{i}] ({k.entity_name!r})", k, (
+            "unrecaptured_section_1250_gain", "collectibles_gain"))
+          for i, k in enumerate(s.schedule_k1s))]
+    for label, entry, fields in entries:
+        for field in fields:
+            amount = getattr(entry, field)
+            if amount is None:
+                continue
+            if (isinstance(amount, bool)
+                    or not isinstance(amount, (int, float))
+                    or not math.isfinite(amount)):
+                found.append(f"{label} has `{field}` {amount!r}, which is "
+                             f"not a number")
+            elif amount < 0 and not (
+                    label.startswith("schedule_k1s")
+                    and field == "collectibles_gain"):
+                found.append(f"{label} has `{field}` {amount!r}, which is "
+                             f"below zero")
+            elif (field == "section_1202_gain"
+                  and amount > entry.capital_gain_distributions):
+                found.append(f"{label} has `{field}` {amount!r}, more than "
+                             f"its `capital_gain_distributions`; box 2c is "
+                             f"part of box 2a")
+    return found
+
+
+def _special_rate_message(gains: Sequence[tuple[str, bool]]) -> str:
     message = (
-        f"This return has a gain taxed at a special rate: form1099_b "
-        f"{_join([repr(name) for name, _ in sales])}. Its tax comes from the "
+        f"This return has a gain taxed at a special rate: "
+        f"{_join([name for name, _ in gains])}. Its tax comes from the "
         f"Schedule D Tax Worksheet, which tenforty does not calculate, so the "
         f"tax could be too low. ")
-    if any(is_1250 for _, is_1250 in sales):
+    if any(is_1250_sale for _, is_1250_sale in gains):
         message += (
             "Section 1250 gain should also come from Form 4797, which "
             "tenforty does not support. ")
     return message + (
-        "Prepare this return another way. Do not remove a true flag to get "
-        "past this.")
+        "Prepare this return another way. Do not remove a true flag or a "
+        "correct amount to get past this.")
 
 
 # Asked by name from forms/sch_d, before a result exists.
@@ -3287,9 +3320,41 @@ _SPECIAL_RATE_REFUSALS: tuple[ScopedRefusal, ...] = (
     ScopedRefusal(
         name="schedule_d_special_rate_gain",
         stage="schedules",
-        offenders=lambda r: r.get("sch_d", {}).get("special_rate_sales", []),
+        offenders=lambda r: r.get("sch_d", {}).get("special_rate_gains", []),
         message=_special_rate_message,
         exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="fund_section_1202_gain",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_d", {}).get("section_1202_gains", []),
+        message=lambda o: (
+            f"The 1099-DIV from {_join([repr(name) for name in o])} reports "
+            f"section 1202 gain (box 2c, `section_1202_gain`). Part of it may "
+            f"be excluded from income and the rest may be taxed at 28%. "
+            f"tenforty calculates neither, so the tax could be wrong. Prepare "
+            f"this return another way."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="special_rate_gain_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_d", {}).get(
+            "special_rate_unanswered", []),
+        message=lambda o: (
+            f"special_rate_gain_unanswered: part of a capital gain can be "
+            f"taxed at a higher rate, and the return does not say whether any "
+            f"of this one is. Look at {'; '.join(o)}. Enter each amount, or 0 "
+            f"if it is blank."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="special_rate_amount_unusable",
+        stage="load",
+        offenders=_unusable_special_rate_amounts,
+        message=lambda o: f"{'; '.join(o)}. Copy the amount from the form.",
         whole_return=True,
     ),
 )
