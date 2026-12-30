@@ -3,6 +3,7 @@
 These tests judge the engine, so they may name fields. The tables in
 tests/fixtures/printed_lines/ must not.
 """
+import dataclasses
 import tempfile
 import unittest
 from pathlib import Path
@@ -211,6 +212,23 @@ class BoxTests(unittest.TestCase):
             with self.subTest(state=state):
                 self.assertEqual(self._digital("c1_10[0]", state=state).kind,
                                  WRONG_PLACE)
+
+    def test_both_rows_of_a_wrapped_caption_level_with_the_box(self):
+        # Text two points higher, as another poppler version may report it.
+        real = engine._read
+
+        def higher(template, mtime):
+            form = real(template, mtime)
+            return engine.Form(tuple(tuple(
+                dataclasses.replace(w, y0=w.y0 + 2, y1=w.y1 + 2)
+                for w in page) for page in form.words), form.fields)
+
+        lived_apart = BoxRow("Check if your filing status is MFS or", "right")
+        with mock.patch.object(engine, "_read", higher):
+            self.assertIsNone(
+                check(lived_apart, f"{_P1}.c1_34[0]", _F1040, "/1"))
+            self.assertIsNotNone(
+                check(lived_apart, f"{_P1}.c1_8[0]", _F1040, "/1"))
 
     def test_same_last_part_different_field(self):
         # c1_8[0] is HOH on the 2025 form's page and Single on 2026's.

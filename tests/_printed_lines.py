@@ -413,22 +413,19 @@ def _caption(form: Form, field: Field, side: str) -> list[list[Word]]:
         near = rows[-_WRAP_ROWS:]
         return [[w for row in near[-n:] for w in row]
                 for n in range(1, len(near) + 1)]
+    readings = []
     if side == "right":
-        row = sorted((w for w in page if _on_row(w, field.middle)
-                      and w.x0 >= field.x1 - _EDGE), key=lambda w: w.x0)
-        if not row:
-            return []
         others = [o.x0 for o in form.on_page(field.page) if o is not field
                   and o.x0 >= field.x1 and o.y0 < field.middle < o.y1]
         stop = min(others, default=float("inf"))
-        row = [w for w in row if w.x0 < stop]
-        if not row:
-            return []
-        below = _rows(w for w in page if w.y1 <= row[0].y0 + _EDGE
-                      and row[0].x0 - _EDGE <= w.x0 < stop)
-        return [row + [w for r in below[:n] for w in r]
-                for n in range(_WRAP_ROWS)]
-    readings = []
+        # Two rows of a wrapped caption can both be level with the field.
+        for row in _rows(w for w in page if _on_row(w, field.middle)
+                         and field.x1 - _EDGE <= w.x0 < stop):
+            below = _rows(w for w in page if w.y1 <= row[0].y0 + _EDGE
+                          and row[0].x0 - _EDGE <= w.x0 < stop)
+            readings += [row + [w for r in below[:n] for w in r]
+                         for n in range(_WRAP_ROWS)]
+        return readings
     for row in reversed(_rows(_left_of(form, field))):
         run = [row[-1]]
         for word in reversed(row[:-1]):
