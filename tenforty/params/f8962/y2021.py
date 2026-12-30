@@ -46,8 +46,12 @@ PARAMS = F8962Params(
     # Worksheet 2, step 3: "Is the result 400 or more? • Yes. Enter 401
     # here and on line 5 of Form 8962." — inclusive of exactly 400%.
     line5_400_boundary_inclusive=True,
-    credit_income_ceiling_applies=None,
-    repayment_limited=None,
+    # 26 U.S.C. 36B(c)(1)(E): for tax years 2021 through 2025 the 400% income
+    # limit in 36B(c)(1)(A) does not apply.
+    credit_income_ceiling_applies=False,
+    # 2021 Instructions for Form 8962, line 28 and Table 5: below 400% of the
+    # poverty line, the repayment is limited.
+    repayment_limited=True,
     # Source: 2021 Instructions for Form 8962
     # (https://www.irs.gov/pub/irs-prior/i8962--2021.pdf),
     # sha256 e4b4e5fa151c6964ec763c727288efc36672ecec1536a006aa0449f9adb6dd48.
