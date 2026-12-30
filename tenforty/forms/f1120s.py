@@ -114,7 +114,7 @@ def _compute_income(r: SCorpReturn) -> dict:
 def _attach_by_hand(lines: dict) -> tuple[str, ...]:
     """Forms the printed 1120-S tells the filer to attach that tenforty does
     not produce. The wording on lines 2 and 7 is the same on every year's
-    form."""
+    form; line 24d is there from 2023."""
     notes = []
     if lines["f1120s_cost_of_goods_sold"]:
         notes.append(
@@ -126,6 +126,12 @@ def _attach_by_hand(lines: dict) -> tuple[str, ...]:
             "an amount and says \"see instructions--attach Form 1125-E\". "
             "Check that year's instructions for whether this corporation "
             "needs it. tenforty does not produce it.")
+    if lines["f1120s_refundable_credits"]:
+        notes.append(
+            "Form 3800 (General Business Credit): Form 1120-S line 24d has "
+            "an elective payment election amount, which comes from Form "
+            "3800. Attach the completed Form 3800 the amount came from. "
+            "tenforty does not produce it.")
     return tuple(notes)
 
 
@@ -567,14 +573,17 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     deductions = _compute_deductions(r, income)
     total_tax = _compute_total_tax(r)
     schedule_k = _compute_schedule_k(deductions, r)
+    payments = _compute_payments_and_balance(
+        r, total_tax, scenario.config.year)
     return {
         **income,
         **deductions,
         **total_tax,
-        **_compute_payments_and_balance(r, total_tax, scenario.config.year),
+        **payments,
         **_compute_schedule_b(r),
         **schedule_k,
-        "f1120s_attach_by_hand": _attach_by_hand({**income, **deductions}),
+        "f1120s_attach_by_hand": _attach_by_hand(
+            {**income, **deductions, **payments}),
         "f1120s_sch_k1_allocations":
             _compute_schedule_k1_allocations(r, schedule_k),
     }

@@ -236,6 +236,16 @@ class ElectivePaymentTests(_Corporation):
                 self.assertEqual("700", next(
                     f.get("/V") for name, f in fields.items()
                     if name.endswith(f"Page1[0].{box}")))
+                notes = [n for n in results["f1120s_attach_by_hand"]
+                         if "Form 3800" in n]
+                self.assertEqual(1, len(notes))
+                self.assertIn("line 24d", notes[0])
+
+    def test_no_amount_leaves_no_note(self):
+        for year in YEARS:
+            results = self.orch.compute_corporate(self.corporation(year))
+            self.assertNotIn(
+                "Form 3800", " ".join(results["f1120s_attach_by_hand"]))
 
     def test_the_question_names_the_real_input(self):
         entry = next(a for a in _ATTESTATIONS if a.field == self.FIELD)
