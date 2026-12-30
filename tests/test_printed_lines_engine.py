@@ -234,8 +234,10 @@ class NumberAboveTheSpaceTests(unittest.TestCase):
     def test_a_space_under_another_line_fails(self):
         own = ("2", "Your social security number")
         self.assertIsNotNone(self._check(*own, "f1_10[0]"))
+        self.assertIsNotNone(self._check(
+            "3", "Spouse's social security number", "f1_9[0]"))
         # The address and city are lower down, under the name's space.
-        for field in ("f1_5[0]", "f1_6[0]", "f1_9[0]"):
+        for field in ("f1_5[0]", "f1_6[0]", "f1_7[0]", "f1_8[0]", "f1_9[0]"):
             with self.subTest(field=field):
                 self.assertIsNotNone(self._check(
                     "1", "Your name(s) (see instructions)", field))
@@ -257,6 +259,16 @@ class NumberAboveTheSpaceTests(unittest.TestCase):
                     problem = check(CaptionRow(words, "above"),
                                     f"{self._PART_I}.{field}", self._F4868)
                     self.assertEqual(problem is None, field == own)
+
+    def test_a_caption_in_between_fails(self):
+        # The form as printed, with the name's own space taken away.
+        form = engine.read_form(self._F4868)
+        fields = {path: f for path, f in form.fields.items()
+                  if not path.endswith("f1_4[0]")}
+        with mock.patch.object(engine, "_read", lambda *_: engine.Form(
+                form.words, fields)):
+            self.assertIsNotNone(self._check(
+                "1", "Your name(s) (see instructions)", "f1_5[0]"))
 
     def test_the_part_heading_still_counts(self):
         self.assertEqual(
@@ -300,6 +312,13 @@ class CheckboxInAColumnTests(unittest.TestCase):
     def test_the_other_on_state_fails(self):
         self.assertEqual(self._check(self._8, self._NO_8, "/1"),
                          Problem(WRONG_PLACE, "on state /2, not /1"))
+
+    def test_two_boxes_in_the_column_need_the_row(self):
+        row = dataclasses.replace(self._7A, row=None)
+        for field in (self._NO_7A, self._NO_FBAR):
+            with self.subTest(field=field), self.assertRaisesRegex(
+                    TableError, "must state the row"):
+                self._check(row, field)
 
     def test_a_checkbox_needs_the_column(self):
         self.assertEqual(

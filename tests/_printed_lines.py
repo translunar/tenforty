@@ -350,11 +350,11 @@ def _same_line(label: str, line: str) -> bool:
 
 def _number_above(form: Form, field: Field, row: LineRow) -> Word | None:
     """The line's number when it and the line's words are printed over the
-    field (Form 4868 lines 1 to 3)."""
-    for reading in _caption(form, field, "above"):
-        if _starts(reading, f"{row.line} {row.words}"):
-            return reading[0]
-    return None
+    field (Form 4868 lines 1 to 3). Only the row directly over it counts, so
+    nothing can be printed in between."""
+    nearest = next(iter(_caption(form, field, "above")), [])
+    return (nearest[0] if _starts(nearest, f"{row.line} {row.words}")
+            else None)
 
 
 def _check_line(form: Form, field: Field, row: LineRow,
@@ -467,6 +467,13 @@ def _check_column(form: Form, field: Field, start: Word,
                         key=lambda o: -o.y0)
         if len(column) != row.row:
             return Problem(WRONG_PLACE, f"row {len(column)}")
+    elif field.on_states:
+        own = [o for o in form.on_page(field.page)
+               if o.on_states and abs(o.x0 - field.x0) < _SAME_COLUMN
+               and o.middle < start.y1 and not _line_between(form, o, start)]
+        if len(own) > 1:
+            raise TableError(f"line {row.line}: {len(own)} boxes under "
+                             f"{row.column!r}; the table must state the row")
     return None
 
 
