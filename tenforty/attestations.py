@@ -142,6 +142,10 @@ def _always(s: Scenario) -> bool:
     return True
 
 
+def _has_scorp(s: Scenario) -> bool:
+    return s.s_corp_return is not None
+
+
 def _has_scorp_large_balance_sheet(s: Scenario) -> bool:
     if s.s_corp_return is None:
         return False
@@ -525,16 +529,23 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
     ),
     Attestation(
         field="acknowledges_constant_shareholder_ownership",
-        triggered_when=_never,
+        triggered_when=_has_scorp,
         load_error=(
             "Scenario config field `acknowledges_constant_shareholder_ownership` "
             "is required and must be either true or false. tenforty v1 "
             "allocates S-corp pass-through items pro rata using shareholder "
             "ownership percentages that are assumed constant for the full "
             "tax year; mid-year ownership changes (per-day allocation under "
-            "IRC §1377) are not implemented."
+            "IRC §1377) are not implemented. Set false if anyone's share "
+            "changed: compute will then refuse the 1120-S."
         ),
-        compute_error="",
+        compute_error=(
+            "`acknowledges_constant_shareholder_ownership` is false: a "
+            "shareholder's ownership changed during the year. tenforty "
+            "splits the whole year by one set of percentages, so every "
+            "Schedule K-1 could be wrong. Prepare this Form 1120-S outside "
+            "tenforty."
+        ),
     ),
     Attestation(
         field="acknowledges_no_section_1375_tax",

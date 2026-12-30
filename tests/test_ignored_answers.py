@@ -8,7 +8,7 @@ from pathlib import Path
 
 from tenforty.models import EntityType, ScheduleK1
 from tenforty.orchestrator import ReturnOrchestrator
-from tests._scorp_fixtures import _make_v1_scenario
+from tests._scorp_fixtures import _make_v1_scenario, set_tax_year
 from tests.helpers import SPREADSHEETS_DIR, make_k1_scenario
 
 YEARS = (2021, 2022, 2023, 2024, 2025)
@@ -133,6 +133,42 @@ class MoreThanFourK1sTests(_Returns):
     def test_four_compute(self):
         self.orch.compute_federal(self.with_k1s(
             *[k1(name=f"Synthetic {i} LP") for i in range(4)]))
+
+
+class _Corporation(_Returns):
+    def corporation(self, year=2025, **answers):
+        scenario = set_tax_year(_make_v1_scenario(), year)
+        return dataclasses.replace(scenario, config=dataclasses.replace(
+            scenario.config, **answers))
+
+    def refuses_the_corporation(self, scenario, *phrases):
+        for run in (self.orch.compute_corporate,
+                    lambda s: self.orch.run_full_federal_scorp_return(
+                        s, self.tmp / "out")):
+            with self.assertRaises(NotImplementedError) as caught:
+                run(scenario)
+            for phrase in phrases:
+                self.assertIn(phrase, str(caught.exception))
+        self.assertFalse((self.tmp / "out").exists())
+
+
+class ShareholderOwnershipTests(_Corporation):
+    FIELD = "acknowledges_constant_shareholder_ownership"
+
+    def test_no_refuses_the_corporation(self):
+        for year in YEARS:
+            with self.subTest(year=year):
+                self.refuses_the_corporation(
+                    self.corporation(year, **{self.FIELD: False}),
+                    self.FIELD, "changed during the year")
+
+    def test_yes_prints(self):
+        _, printed = self.orch.run_full_federal_scorp_return(
+            self.corporation(), self.tmp / "out")
+        self.assertIn("1120s", printed)
+
+    def test_no_means_nothing_without_a_corporation(self):
+        self.orch.compute_federal(self.with_k1s(k1(), **{self.FIELD: False}))
 
 
 if __name__ == "__main__":
