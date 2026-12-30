@@ -660,10 +660,10 @@ class AmendmentPacketEmitTests(unittest.TestCase):
         manifest = self.orch.run_amendment_packet(
             original, amended, case, filed_path, ca_filed_path, out)
 
-        # Only the 1040-X + manifest mail; no attachments, no CA forms.
+        # The 1040-X and the always-attached 1040 mail; nothing else.
         self.assertEqual(
             sorted(p.name for p in out.iterdir()),
-            ["f1040x_2024.pdf", "packet_manifest.txt"])
+            ["f1040_2024.pdf", "f1040x_2024.pdf", "packet_manifest.txt"])
         # Empty selection: no "changed"/"new" mailed files.
         self.assertEqual(
             [mf for mf in manifest.mailed_files

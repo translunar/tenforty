@@ -19,7 +19,8 @@ from tenforty.forms.depreciation.resolver import (
     resolve as resolve_depreciation,
 )
 from tenforty.oracle.engine import SpreadsheetEngine
-from tenforty.pdf_packet import STANDALONE_KEYS
+from tenforty.pdf_packet import (
+    FEDERAL_INDIVIDUAL, STANDALONE_KEYS, ordered_members)
 from tenforty.rounding import irs_round, irs_round_product
 from tenforty.tax_exempt_interest import tax_exempt_interest_total
 from tenforty.forms import f1040 as form_1040
@@ -948,11 +949,14 @@ _ERRONEOUS_INCLUSION_CAVEAT: str = (
     "here — preparer must confirm."
 )
 
+# Why the corrected Form 1040 is in every packet, changed or not.
+_FORM_1040_REQUIRED: str = "required by the Form 1040-X instructions"
+
 # Federal compute-only year (years.FEDERAL_COMPUTE_ONLY_YEARS): the 1040-X
 # emits, but no year-keyed individual-form PDFs exist to attach.
 _FEDERAL_COMPUTE_ONLY_NOTE: str = (
     "compute-only year: individual-form attachment emit unavailable; "
-    "preparer supplies changed forms."
+    "preparer supplies the corrected Form 1040 and the changed forms."
 )
 
 # CA compute-only year (years.CALIFORNIA_COMPUTE_ONLY_YEARS): Schedule X emits
@@ -981,7 +985,7 @@ _CA_SCORP_100X_NOTE: str = (
 class MailedFile:
     """One file in the amendment mailing packet: its filename, a short
     human description, and WHY it is included ("changed" / "new" /
-    "amendment form" / "complete amended return")."""
+    "amendment form" / "complete amended return" / ``_FORM_1040_REQUIRED``)."""
 
     filename: str
     description: str
@@ -4228,9 +4232,10 @@ class ReturnOrchestrator:
         Emits, into ``output_dir``:
           * ``f1040x_<year>.pdf`` — Form 1040-X (Column A from ``filed_path``,
             Column C from the corrected run; assembler guards propagate).
-          * each SELECTED changed federal individual form (machine-derived by
-            comparing the as-filed run's per-form emit payloads to the corrected
-            run's) — and ONLY those. Full-emit federal years only; a federal
+          * the corrected Form 1040, always, then each SELECTED changed
+            federal individual form (machine-derived by comparing the as-filed
+            run's per-form emit payloads to the corrected run's) — and ONLY
+            those — by Attachment Sequence No. Full-emit federal years only; a federal
             compute-only year (e.g. 2021) emits the 1040-X alone and the
             manifest notes attachments are unavailable.
           * when the amended scenario has a CA side: ``schedule_x_<year>.pdf``
@@ -4329,8 +4334,19 @@ class ReturnOrchestrator:
                 [corrected_specs[cf.form] for cf in changed])
             dropped = tuple(
                 selector.dropped_forms(filed_payloads, corrected_payloads))
-            for cf in changed:
-                spec = corrected_specs[cf.form]
+            # Instructions for Form 1040-X (Rev. December 2025): the corrected
+            # Form 1040 always goes behind the 1040-X (p. 1), then the new or
+            # changed forms by Attachment Sequence No. (p. 11).
+            reasons = {cf.form: cf.reason for cf in changed}
+            reasons["1040"] = _FORM_1040_REQUIRED
+            attached = ordered_members(
+                {name: name for name in reasons}, FEDERAL_INDIVIDUAL)
+            if len(attached) != len(reasons):
+                raise ValueError(
+                    f"No place in the packet order for "
+                    f"{sorted(set(reasons) - set(attached))}.")
+            for name in attached:
+                spec = corrected_specs[name]
                 if spec.refusal is not None:
                     # The 1040-X is already on disk: name the partial
                     # packet (the line 8z guard's precedent).
@@ -4342,11 +4358,12 @@ class ReturnOrchestrator:
                 self._render_federal_spec(filler, spec, output_dir, recorder)
                 mailed.append(MailedFile(
                     spec.output_name,
-                    f"changed federal form ({cf.form})", cf.reason))
+                    "corrected Form 1040" if name == "1040"
+                    else f"changed federal form ({name})", reasons[name]))
             if not changed:
                 caveats.append(
-                    "Changed-forms selection is empty; no federal "
-                    "individual-form attachments mail.")
+                    "Changed-forms selection is empty; only the corrected "
+                    "Form 1040 is attached to the Form 1040-X.")
         else:
             caveats.append(_FEDERAL_COMPUTE_ONLY_NOTE)
 
