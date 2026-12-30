@@ -13,6 +13,7 @@ later parts can populate them, but no packaged row carries any of them yet.
 
 from __future__ import annotations
 
+import dataclasses
 import difflib
 import importlib.resources
 import re
@@ -33,7 +34,7 @@ from tenforty.models import (
 )
 
 if TYPE_CHECKING:  # import only for typing; predicates touch attributes, not the class
-    from tenforty.models import Scenario
+    from tenforty.models import CA540Return, Scenario
 
 _KEBAB_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 _RESOURCE_PACKAGE = "tenforty.params.california.divergences"
@@ -57,6 +58,24 @@ REPEATABLE_LINES: frozenset[str] = frozenset(
 PREMIUMS_PART_I_ID = "se-health-insurance-if-reclassified-as-employee-no"
 PREMIUMS_PART_II_ID = "se-health-insurance-above-line-if-reclassified-as"
 
+# Depreciation and amortization rows, all written for the business line. The
+# Schedule CA (540) instructions for line 5, all years, take the same
+# adjustments for a rental: see `place_depreciation`.
+DEPRECIATION_ROWS: tuple[str, ...] = (
+    "bonus-depreciation-30-50-100-ca-doesn-t-conform",
+    "179-limits-federal-1-16m-2-89m-phaseout-ca-25k-200k-no-ca",
+    "168-n-qualified-production-property-100-depreciation",
+    "280f-luxury-auto-caps-ca-doesn-t-conform-to-tcja-modified",
+    "macrs-nonresidential-39-yr-federal-31-5-yr-ca-for",
+    "ads-30-yr-residential-rental-post-2017-ca-doesn-t-conform",
+    "federal-acrs-pre-1987-limited-ca-acrs-for-residential",
+    "prior-depreciation-method-retained-entering-ca-ca",
+    "indian-reservation-property-1994-2021-macrs-ca-doesn-t",
+    "197-intangibles-15-yr-from-acquisition-ca-uses-basis-as",
+    "income-forecast-depreciation-method-ca-conformed-only",
+    "film-tv-current-expensing-pre-1-1-2026-ca-doesn-t-conform",
+    "federal-expense-for-tertiary-injectants-in-oil-ca-allows",
+)
 CLAIM_OF_RIGHT_ID = "claim-of-right-deduction-or-credit-ca-uses-ca-tax-rate-ss"
 # Schedule CA (540) instructions, all years: a repayment of "$3,000 or less"
 # is a line 21 expense, subject to the 2% floor. Line 16 takes "more than
@@ -566,6 +585,58 @@ def materialize_user_divergence(
         description=entry.description,
         catalog_id=entry.id,
     )
+
+
+_ACTIVITY_LINES = {"business": "Part I §B 3", "rental": "Part I §B 5"}
+
+
+def check_activity(row: str, activity: object) -> None:
+    """Refuse an ``activity`` that is not one of the two words, or on a row
+    that belongs to one line only."""
+    if row not in DEPRECIATION_ROWS:
+        raise ValueError(
+            f"divergence {row!r}: `activity` is only for depreciation rows. "
+            f"Remove it.")
+    if activity not in _ACTIVITY_LINES:
+        raise ValueError(
+            f"divergence {row!r}: `activity` must be business or rental "
+            f"(got {activity!r}).")
+
+
+def place_depreciation(
+        scenario: "Scenario", ca540: "CA540Return") -> "CA540Return":
+    """Put each depreciation entry on the Schedule CA line its income is on:
+    line 3 for a business, line 5 for a rental. A K-1's income is on line 5
+    too, but its own differences have their own row, so it decides only when
+    there is no business. Placing an entry twice changes nothing."""
+    has_rental = bool(scenario.rental_properties)
+    has_k1 = bool(scenario.schedule_k1s) or scenario.s_corp_return is not None
+    has_business = bool(scenario.schedule_c_businesses)
+
+    def place(d: CASchCAAdjustment) -> CASchCAAdjustment:
+        if d.catalog_id not in DEPRECIATION_ROWS:
+            return d
+        activity = d.activity
+        if activity is None:
+            if has_business and has_rental:
+                raise ValueError(
+                    f"divergence {d.catalog_id!r}: this return has both a "
+                    f"business and a rental, which use different lines of "
+                    f"Schedule CA. Say which this is for with `activity: "
+                    f"business` or `activity: rental`. If it is for both, "
+                    f"enter the row once for each.")
+            activity = ("rental" if not has_business and (has_rental or has_k1)
+                        else "business")
+        elif not (has_business if activity == "business"
+                  else has_rental or has_k1):
+            raise ValueError(
+                f"divergence {d.catalog_id!r} says `activity: {activity}`, "
+                f"but this return has no {activity} income. Correct one of "
+                f"them.")
+        return dataclasses.replace(d, sch_ca_line=_ACTIVITY_LINES[activity])
+
+    return dataclasses.replace(
+        ca540, divergences=[place(d) for d in ca540.divergences])
 
 
 # --- Trigger-predicate registry (spec §2.4) -----------------------------------

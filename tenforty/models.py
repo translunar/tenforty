@@ -1471,6 +1471,9 @@ class CASchCAAdjustment:
     federal_source: str | None = None  # legacy; no longer populated — provenance now lives on catalog_id
     pub1001_ref: str | None = None  # legacy; no longer populated — provenance now lives on catalog_id
     catalog_id: str | None = None  # CA divergence catalog row id — CATALOG_AUTO / USER
+    # "business" or "rental": which activity a depreciation entry is for.
+    # Needed only when the return has both.
+    activity: str | None = None
     # User-facing provenance note carried from an id-keyed scenario divergence
     # ({id, amount, note?}). Optional; never consumed by compute.
     note: str | None = None

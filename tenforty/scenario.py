@@ -13,6 +13,7 @@ from tenforty import years as _years
 from tenforty.attestations import validate_load_time
 from tenforty.ca_divergences import (
     is_part_ii_line,
+    check_activity,
     materialize_user_divergence,
     REPEATABLE_LINES,
     is_calculated_part_ii_line,
@@ -940,7 +941,8 @@ def _load_voluntary_contribution(data: dict, year: int) -> VoluntaryContribution
 
 # Keys recognized inside each id-keyed `divergences` entry (spec §2.2). The
 # loader is fail-closed: an unknown key raises rather than silently dropping.
-_KNOWN_DIVERGENCE_KEYS: frozenset[str] = frozenset({"id", "amount", "note", "direction"})
+_KNOWN_DIVERGENCE_KEYS: frozenset[str] = frozenset(
+    {"id", "amount", "note", "direction", "activity"})
 
 
 def _load_ca_divergence(data: dict, year: int) -> "CASchCAAdjustment":
@@ -975,6 +977,9 @@ def _load_ca_divergence(data: dict, year: int) -> "CASchCAAdjustment":
             f"ca540 divergence {data['id']!r} is missing required key `amount`.")
     entry = resolve_divergence_id(year, data["id"])
     adj = materialize_user_divergence(entry, float(data["amount"]), data.get("direction"))
+    if (activity := data.get("activity")) is not None:
+        check_activity(entry.id, activity)
+        adj.activity = activity
     note = data.get("note")
     if note is not None:
         adj.note = note
@@ -988,6 +993,7 @@ def _load_ca540(data: dict | None, year: int) -> CA540Return | None:
     raw_divergences = data.get("divergences", [])
     seen: set[tuple[str, str]] = set()
     seen_ids: set[str] = set()
+    seen_activities: set[tuple[str, str | None]] = set()
     divergences: list["CASchCAAdjustment"] = []
     for d in raw_divergences:
         adj = _load_ca_divergence(d, year)
@@ -1001,11 +1007,15 @@ def _load_ca540(data: dict | None, year: int) -> CA540Return | None:
                     f"once. Give each entry a different `note` saying what it "
                     f"is, or combine the amounts.")
             seen.add((adj.catalog_id, note))
-        elif adj.catalog_id in seen_ids:
+        elif adj.catalog_id in seen_ids and (
+                adj.activity is None
+                or (adj.catalog_id, None) in seen_activities
+                or (adj.catalog_id, adj.activity) in seen_activities):
             raise ValueError(
                 f"Duplicate ca540 divergence id {adj.catalog_id!r} in "
                 f"`divergences` (each catalog id may appear at most once).")
         seen_ids.add(adj.catalog_id)
+        seen_activities.add((adj.catalog_id, adj.activity))
         divergences.append(adj)
 
     # Validate EVERY id in the `reviewed` list against the year's catalog too

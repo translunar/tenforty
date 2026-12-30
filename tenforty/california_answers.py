@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from tenforty.ca_divergences import load_catalog
+from tenforty.ca_divergences import DEPRECIATION_ROWS, load_catalog
 
 if TYPE_CHECKING:
     from tenforty.models import CA540Return, Scenario
@@ -52,19 +52,7 @@ PROBLEM_ANSWERS: dict[str, ProblemAnswer] = {
         "California depreciation differs from the federal figure, and the "
         "return makes no adjustment for it",
         "Work the difference out on form FTB 3885A and enter it.",
-        rows=("bonus-depreciation-30-50-100-ca-doesn-t-conform",
-              "179-limits-federal-1-16m-2-89m-phaseout-ca-25k-200k-no-ca",
-              "168-n-qualified-production-property-100-depreciation",
-              "280f-luxury-auto-caps-ca-doesn-t-conform-to-tcja-modified",
-              "macrs-nonresidential-39-yr-federal-31-5-yr-ca-for",
-              "ads-30-yr-residential-rental-post-2017-ca-doesn-t-conform",
-              "federal-acrs-pre-1987-limited-ca-acrs-for-residential",
-              "prior-depreciation-method-retained-entering-ca-ca",
-              "indian-reservation-property-1994-2021-macrs-ca-doesn-t",
-              "197-intangibles-15-yr-from-acquisition-ca-uses-basis-as",
-              "income-forecast-depreciation-method-ca-conformed-only",
-              "film-tv-current-expensing-pre-1-1-2026-ca-doesn-t-conform",
-              "federal-expense-for-tertiary-injectants-in-oil-ca-allows",
+        rows=(*DEPRECIATION_ROWS,
               "179a-first-year-deduction-on-clean-fuel-vehicles-ca-doesn")),
     "acknowledges_no_ca_ira_basis_divergence": ProblemAnswer(
         "the filer's California basis in an IRA differs from the federal "

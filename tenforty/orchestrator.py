@@ -50,6 +50,7 @@ from tenforty.forms import sch_ca as form_sch_ca
 from tenforty.california_answers import refuse_problem_answers
 from tenforty.ca_divergences import (
     check_unaddressed_divergences,
+    place_depreciation,
     entry_citation,
     check_reclassified_premiums,
     resolve_divergence_id,
@@ -587,6 +588,7 @@ def _ca540_to_yaml_dict(ca540: CA540Return) -> dict:
                 "federal_source": d.federal_source,
                 "pub1001_ref": d.pub1001_ref,
                 "catalog_id": d.catalog_id,
+                "activity": d.activity,
                 "note": d.note,
             }
             for d in ca540.divergences
@@ -4003,6 +4005,8 @@ class ReturnOrchestrator:
         # 3. Build effective CA540Return — ca_yaml is authoritative, but conflict-detect.
         effective_ca540 = self._build_effective_ca540(
             scenario.ca540, ca_yaml, scenario.config.year)
+        # Placed here as well as in the compute, so the saved copy agrees.
+        effective_ca540 = place_depreciation(scenario, effective_ca540)
 
         # 3b. Detect-and-explain guard for the retired `.ca.fods` worksheet.
         #     Divergences now live in the `.ca.yaml` (spec §3); a leftover
@@ -4135,6 +4139,7 @@ class ReturnOrchestrator:
             effective_ca540.divergences,
             scenario.config.acknowledges_no_ic_worker_reclassification)
         refuse_problem_answers(scenario, effective_ca540)
+        effective_ca540 = place_depreciation(scenario, effective_ca540)
         part_i, part_ii = form_sch_ca.split_parts(effective_ca540.divergences)
         sch_ca_results = form_sch_ca.compute(
             dataclasses.replace(effective_ca540, divergences=part_i),
