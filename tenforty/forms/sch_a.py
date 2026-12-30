@@ -165,7 +165,6 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     }
     mortgage_insurance_lines = {
         "sch_a_line_8d_mortgage_insurance": insurance_line_8d,
-        "sch_a_line_8e_mortgage_total": mortgage_line_8e,
     } if insurance_line_8d else {}
 
     return {
@@ -200,6 +199,7 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
         "sch_a_line_7_taxes_total": line_7_taxes_total,
         "sch_a_line_8a_mortgage_interest": mortgage_interest_line_8a,
         **mortgage_insurance_lines,
+        "sch_a_line_8e_mortgage_total": mortgage_line_8e,
         "sch_a_line_10_interest_total": line_10_interest_total,
         "sch_a_line_11_charity_cash": charity_cash_line_11,
         "sch_a_line_12_charity_noncash": charity_noncash_line_12,

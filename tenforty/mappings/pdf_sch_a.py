@@ -36,6 +36,7 @@ _SCALARS_2025: dict[str, str] = {
     "sch_a_line_7_taxes_total": f"{_PAGE1}.f1_14[0]",
     # Interest
     "sch_a_line_8a_mortgage_interest": f"{_PAGE1}.f1_15[0]",
+    "sch_a_line_8e_mortgage_total": f"{_PAGE1}.f1_20[0]",
     "sch_a_line_10_interest_total": f"{_PAGE1}.f1_22[0]",
     # Charity
     "sch_a_line_11_charity_cash": f"{_PAGE1}.f1_23[0]",
@@ -66,6 +67,7 @@ _SCALARS_2024: dict[str, str] = inherit_pdf_fields(
         "sch_a_line_6_other_taxes": f"{_PAGE1_2024}.f1_14[0]",
         "sch_a_line_7_taxes_total": f"{_PAGE1_2024}.f1_15[0]",
         "sch_a_line_8a_mortgage_interest": f"{_PAGE1_2024}.f1_16[0]",
+        "sch_a_line_8e_mortgage_total": f"{_PAGE1_2024}.f1_22[0]",
         "sch_a_line_10_interest_total": f"{_PAGE1_2024}.f1_24[0]",
         "sch_a_line_11_charity_cash": f"{_PAGE1_2024}.f1_25[0]",
         "sch_a_line_12_charity_noncash": f"{_PAGE1_2024}.f1_26[0]",
@@ -103,12 +105,11 @@ PdfSchA._MAPPINGS[2022] = PdfSchA._MAPPINGS[2023]
 # the 8b amount box f1_19 is one row lower), but each stays on its own line, so
 # the 2022 names carry over; the line-identity and amount-column gates check 2021
 # against its own template. Only 2021 deducts mortgage insurance premiums, so
-# only it has lines 8d and 8e. (inherit_pdf_fields cannot add keys.)
+# only it has line 8d. (inherit_pdf_fields cannot add keys.)
 PdfSchA._MAPPINGS[2021] = {
     "scalars": {
         **PdfSchA._MAPPINGS[2022]["scalars"],
         "sch_a_line_8d_mortgage_insurance": f"{_PAGE1_2024}.f1_21[0]",
-        "sch_a_line_8e_mortgage_total": f"{_PAGE1_2024}.f1_22[0]",
     },
     "repeaters": {},
 }
