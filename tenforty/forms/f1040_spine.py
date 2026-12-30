@@ -295,7 +295,6 @@ def compute_income_preamble(
     # never re-summed here, so each component is aggregated exactly once.
     _fanout = k1_fanout if k1_fanout is not None else K1FanoutData.empty()
     qualified_divs_k1 = irs_round(_fanout.qualified_dividends_aggregate)
-    qualified_divs_total = irs_round(qualified_divs + qualified_divs_k1)
     # 1040 lines 2b and 3b are likewise TOTALS across every source. A 1099-INT
     # / 1099-DIV is one component; a K-1's interest / ordinary dividends is
     # another (IRC 1366(b) conduit treatment — S-corp items keep their
@@ -303,24 +302,15 @@ def compute_income_preamble(
     # from the fanout, never re-summed here, so each is aggregated exactly
     # once.
     #
-    # Rounding: each payer's amount is rounded to whole dollars and the
-    # ROUNDED figures are summed, matching how Schedule B totals the very
-    # same fanout additions (see tenforty/forms/sch_b.py — each addition is
-    # appended as irs_round(pa.amount), then total_interest sums those). One
-    # round at the end over the raw amounts is a different function once
-    # cents are involved, and would leave the 1040 and its own Schedule B a
-    # dollar apart on the same return.
+    # The totals add every amount with its cents and round once, as Schedule B
+    # does (forms/sch_b.py). Line 3a must too, or it could exceed 3b. The
+    # rounded components may not add up to the totals.
     taxable_interest_k1 = sum(
         irs_round(pa.amount) for pa in _fanout.sch_b_interest_additions
     )
-    taxable_interest_total = irs_round(taxable_interest + taxable_interest_k1)
     ordinary_divs_k1 = sum(
         irs_round(pa.amount) for pa in _fanout.sch_b_dividend_additions
     )
-    ordinary_divs_total = irs_round(ordinary_divs + ordinary_divs_k1)
-    # Schedule B adds the same amounts the same way (forms/sch_b.py), and
-    # line 3a must too, or it could exceed 3b. The components above may
-    # not add up to these totals.
     qualified_divs_total = irs_round_total([
         *(f.qualified_dividends for f in scenario.form1099_div),
         _fanout.qualified_dividends_aggregate])
