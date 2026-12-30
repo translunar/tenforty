@@ -40,7 +40,7 @@ def _income_could_reduce_the_cap(floor=FLOOR):
                     dataclasses.replace(load(YEAR),
                                         prior_year_salt_cap_floor=floor)), \
             mock.patch.object(years, "PRIOR_YEAR_SALT_CAP_QUESTION_FIRST_YEAR",
-                              YEAR, create=True):
+                              YEAR):
         yield
 
 
