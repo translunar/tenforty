@@ -186,6 +186,23 @@ def _flatten_sch_b_rows(sch_b_values: dict) -> dict:
     return flat
 
 
+def refuse_schedule_b_total_mismatch(sch_b_values: dict, results: dict) -> None:
+    """Refuse a Schedule B whose totals are not the Form 1040 lines they are
+    carried to."""
+    wrong = [
+        f"Schedule B line {line} is {sch_b_values[key]}, but Form 1040 line "
+        f"{f1040_line} is {results.get(f1040_key)}"
+        for line, key, f1040_line, f1040_key in (
+            ("4", "taxable_interest", "2b", "taxable_interest"),
+            ("6", "total_ordinary_dividends", "3b", "ordinary_dividends"))
+        if sch_b_values[key] != results.get(f1040_key)]
+    if wrong:
+        raise NotImplementedError(
+            f"schedule_b_total_mismatch: {'; '.join(wrong)}. The two must "
+            f"agree, so this is an error in tenforty, not in your scenario. "
+            f"Nothing was written.")
+
+
 def _make_k1_from_1120s_allocation(alloc: K1Allocation) -> ScheduleK1:
     """Build a ScheduleK1 instance from a 1120-S computed allocation.
 
@@ -2887,6 +2904,12 @@ class ReturnOrchestrator:
 
         if self._should_emit_sch_b(scenario, results) and _prepare("sch_b"):
             sch_b_values = form_sch_b.compute(scenario, upstream=upstream)
+            if year >= year_manifest.BOTH_NAMES_FIRST_YEAR:
+                sch_b_values["taxpayer_name"] = printed_names(
+                    scenario.config, _fed("f1040sb.pdf"),
+                    PdfSchB.get_mapping(year)["taxpayer_name"], "Schedule B")
+            if year >= year_manifest.ROUND_ONLY_TOTALS_FIRST_YEAR:
+                refuse_schedule_b_total_mismatch(sch_b_values, results)
             specs.append(_FederalFormSpec(
                 name="sch_b", template=_fed("f1040sb.pdf"),
                 output_name=f"f1040sb_{year}.pdf",

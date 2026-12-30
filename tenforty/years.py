@@ -116,6 +116,12 @@ WORK_AUTHORIZATION_QUESTION_FIRST_YEAR: int = 2026
 FOREIGN_TRUST_QUESTION_FIRST_YEAR: int = 2026
 
 
+# First tax year whose interest and dividend totals (Form 1040 lines 2b and 3b,
+# Schedule B lines 4 and 6) add the cents and round once. Earlier years round
+# some amounts first, and the two forms can differ by a dollar or more.
+ROUND_ONLY_TOTALS_FIRST_YEAR: int = 2026
+
+
 # First tax year whose Form 4868 and Schedule B name both spouses of a joint
 # return (tenforty/filing/names.py). Earlier years print the filer alone.
 BOTH_NAMES_FIRST_YEAR: int = 2026
@@ -217,7 +223,6 @@ FEDERAL_FORMS_WAITING: dict[int, dict[str, str]] = {
         "sch_1": NOT_MAPPED,
         "sch_2": NOT_MAPPED,
         "sch_a": IRS_FORM_NOT_FINAL,
-        "sch_b": NOT_MAPPED,
         "sch_c": NOT_MAPPED,
         "sch_d": NOT_MAPPED,
         "sch_e": NOT_MAPPED,

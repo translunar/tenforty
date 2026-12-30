@@ -44,7 +44,8 @@ def _row_keys(year):
 
 class SchBDeclarationValidatesTests(unittest.TestCase):
     def test_each_year_declared(self):
-        self.assertEqual(sorted(sch_b.DECLARATIONS), list(YEARS))
+        # 2026 has its own checks in tests/test_sch_b_2026.py.
+        self.assertEqual(sorted(sch_b.DECLARATIONS), [*YEARS, 2026])
         for year in YEARS:
             decl = sch_b.DECLARATIONS[year]
             with self.subTest(year=year):

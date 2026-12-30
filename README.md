@@ -132,7 +132,7 @@ Every form listed below is Compute-and-Emit for **tax years 2021–2025**; **For
 | Schedule 1 | yes | yes | line 10 or line 26 nonzero |
 | Schedule 2 | yes | yes, native path only | excess-APTC repayment, SE tax, or Additional Medicare Tax nonzero; workbook-path returns print the totals on the 1040 with no Schedule 2 |
 | Schedule A | yes | yes | itemized total beats the standard deduction |
-| Schedule B (Parts I–II) | yes | yes | interest or dividends ≥ $1,500 |
+| Schedule B (Parts I–II; from 2026, "No" on Part III lines 7a and 8) | yes | yes | interest or dividends ≥ $1,500 |
 | Schedule C | yes, native path only (one per business); a married-filing-jointly return refuses | yes (one PDF per business) | any Schedule C business |
 | Schedule D | yes | yes | any 1099-B transactions |
 | Schedule E Part I (rentals) and Part II (K-1s) | yes | yes | any rental property or K-1; Part II holds up to 4 K-1 rows |

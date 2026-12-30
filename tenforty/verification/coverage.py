@@ -15,6 +15,7 @@ both states, never that the output was right (boundary 1).
 import dataclasses
 from collections.abc import Iterable, Mapping
 
+from tenforty import years
 from tenforty.declarations import registry
 from tenforty.declarations.model import FormDeclaration, expand
 from tenforty.verification.record import RecordedForm
@@ -67,16 +68,24 @@ def _required(decl: FormDeclaration, values_seen: Iterable[Mapping]
     return required, workbook
 
 
+def _prints(key: int | str) -> bool:
+    """False for a tax year that is not switched on: no battery can emit it.
+    The day it joins FEDERAL_YEARS, every cell of it is required."""
+    return not isinstance(key, int) or key in years.FEDERAL_YEARS
+
+
 def coverage_cells(records: Iterable[tuple[str, RecordedForm]],
                    declarations: Iterable[FormDeclaration] | None = None
                    ) -> CoverageReport:
     """Coverage over ``(scenario name, RecordedForm)`` pairs from real
-    emits. ``declarations`` defaults to every registered declaration, so a
-    declared form no scenario emits shows every cell uncovered."""
+    emits. ``declarations`` defaults to every registered declaration of a
+    year that prints, so a declared form no scenario emits shows every cell
+    uncovered."""
     records = list(records)
     decls = {(d.form, d.key): d for d in (
         declarations if declarations is not None else
-        (registry.for_form(f, k) for f, k in registry.declared_forms()))}
+        (registry.for_form(f, k) for f, k in registry.declared_forms()
+         if _prints(k)))}
     covered: dict[Cell, set[str]] = {}
     seen: dict[tuple, list[Mapping]] = {}
     for scenario, rec in records:

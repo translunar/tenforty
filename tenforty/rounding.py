@@ -8,6 +8,7 @@ e.g. ``round(20.5) == 20`` while the IRS expects 21.
 """
 
 import math
+from collections.abc import Iterable
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 
@@ -16,6 +17,20 @@ def irs_round(amount: float) -> int:
     if amount >= 0:
         return math.floor(amount + 0.5)
     return -math.floor(-amount + 0.5)
+
+
+def irs_round_total(amounts: Iterable[float]) -> int:
+    """Add amounts with their cents, then round only the total.
+
+    The IRS's instruction, as printed in the 2026 Form 4868's own
+    instructions ("Rounding off to whole dollars"): "If you have to add two or
+    more amounts to figure the amount to enter on a line, include cents when
+    adding the amounts and only round off the total."
+
+    The sum is first set to whole cents, so binary fractions cannot turn an
+    exact half dollar into slightly less.
+    """
+    return irs_round(round(math.fsum(amounts), 2))
 
 
 def round4(amount: float) -> float:

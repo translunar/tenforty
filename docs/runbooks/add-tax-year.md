@@ -115,6 +115,11 @@ For each form, in this order:
    two. If they disagree, neither is presumed right: re-read the form. Never
    edit a row to agree with the mapping.
 
+A form in `tenforty/declarations/forms.py` also needs a declaration for the
+new year, or its emit refuses. Write its line inventory with
+`tenforty.declarations.inventory.write`, derive the year from the last one,
+and run the harness checks on a real print as `tests/test_sch_b_2026.py` does.
+
 The printed-line test covers federal individual forms from 2026. For other
 forms and earlier years, only a rendered-position read is evidence.
 Check: `pytest tests/test_mapping_fields_on_template.py
