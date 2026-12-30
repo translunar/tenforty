@@ -558,7 +558,7 @@ _MAPPING_2021: dict[str, str] = {
     "f540_deduction":                "2010",
     "f540_taxable_income":           "2011",
     "f540_ca_tax":                   "2016",
-    # Line 32 "Exemption credits" (the APPLIED credit). The compute emits the applied exemption credit and REFUSES above the AGI phaseout threshold (phaseout not implemented), so below that threshold line 11 == line 32 by construction. Line 11 "Exemption amount" (box 2003) is intentionally UNMAPPED — no compute key feeds it; populating both boxes from one key is a ledgered cross-year CA follow-up (federal-1z-family form-completeness hygiene), not this pack.
+    # Line 32 "Exemption credits" (the APPLIED credit). It is less than line 11 when federal AGI is over the high-income line. Line 11 "Exemption amount" (box 2003) is intentionally UNMAPPED — no compute key feeds it; populating both boxes from one key is a ledgered cross-year CA follow-up (federal-1z-family form-completeness hygiene), not this pack.
     "f540_exemption_credit":         "2017",
     # Page 3 — Credits + payments + use tax
     "f540_renter_credit":            "2031",
@@ -726,8 +726,8 @@ _MAPPING_2022: dict[str, str] = {
     "f540_taxable_income":           "2025",  # line 19
     "f540_ca_tax":                   "2030",  # line 31
     # Line 32 "Exemption credits" (box 2031, the APPLIED credit): compute emits
-    # the applied exemption credit and refuses above the AGI phaseout threshold,
-    # so below it line 11 == line 32 by construction. Line 11 "Exemption amount"
+    # the applied exemption credit, less than line 11 when federal AGI is over
+    # the high-income line. Line 11 "Exemption amount"
     # (box 2017) is intentionally UNMAPPED — no compute key feeds it; populating
     # both boxes from one key is a ledgered cross-year CA follow-up, not this pack.
     "f540_exemption_credit":         "2031",  # line 32 (applied credit)

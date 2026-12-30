@@ -23,7 +23,8 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 
 from tenforty.ca_divergences import (
     CatalogDirection, is_part_ii_line, load_catalog)
-from tenforty.models import CASchCAAdjustment, DivergenceDirection, DivergenceSource
+from tenforty.models import (
+    CASchCAAdjustment, DivergenceDirection, DivergenceSource, FilingStatus)
 from tenforty.params.california import CaliforniaParams
 from tenforty.rounding import irs_round
 
@@ -389,9 +390,24 @@ def _part_ii_must_equal(line: str, what: str, printed: int, expected: int):
             f"is {printed}, expected {expected}.")
 
 
+def _high_income_reduction(
+        line_28: int, protected: int, agi: int,
+        params: CaliforniaParams, filing_status: FilingStatus) -> int:
+    """Line 9 of the Itemized Deductions Worksheet (line 29 instructions):
+    the smaller of a share of line 28 less the ``protected`` federal amounts,
+    and a share of federal AGI over the filing status's line."""
+    over = agi - params.for_status(filing_status).agi_phaseout_threshold
+    reachable = line_28 - protected
+    if over <= 0 or reachable <= 0:
+        return 0
+    return min(irs_round(reachable * params.itemized_limit_deduction_rate),
+               irs_round(over * params.itemized_limit_agi_rate))
+
+
 def compute_part_ii_itemized(
         sch_a_results: dict, adjustments=(),
-        params: CaliforniaParams | None = None) -> dict:
+        params: CaliforniaParams | None = None,
+        filing_status: FilingStatus | None = None) -> dict:
     """Schedule CA (540) Part II — California itemized deductions.
 
     Start from the federal Schedule A line amounts (``sch_a_results`` — the
@@ -439,15 +455,9 @@ def compute_part_ii_itemized(
     Lines 19–25 (expenses over 2% of federal AGI) are emitted only with an
     entry on lines 19–21.
 
-    Line 29 is emitted equal to line 28. The high-income itemized-deduction
-    limitation worksheet (Schedule CA instructions, line 29) is NOT modeled.
-    That is safe only because ``forms.f540.compute`` refuses every return
-    whose federal AGI exceeds its filing status's
-    ``CaliforniaParams.agi_phaseout_threshold`` column, which is that same
-    status's line-29 amount (see the field comment), so no return the
-    limitation could reduce gets this far. If that gate is ever relaxed, or a
-    status's column ever differs from its line-29 amount, line 29 needs the
-    worksheet first.
+    Line 29 is line 28 less the high-income reduction, and is the deduction
+    Form 540 compares with the standard deduction. The reduction needs
+    ``filing_status``; without one, line 29 equals line 28.
 
     Raises ``NotImplementedError`` for a nonzero federal line with no Part II
     rule here, and ``ValueError`` naming the line when the printed figures do
@@ -533,6 +543,13 @@ def compute_part_ii_itemized(
             f"Schedule CA (540) Part II line 27 removes {-line_27:,}, more "
             f"than the {line_26:,} on line 26.")
     line_28 = line_26 + line_27
+    line_29 = line_28
+    if filing_status is not None:
+        # Protected: federal lines 4, 9 and 15. Gambling losses on line 16 are
+        # too, but a federal line 16 amount is refused above.
+        line_29 -= _high_income_reduction(
+            line_28, medical + line_9["col_a"] + line_15["col_a"],
+            fed("sch_a_line_2_agi"), params, filing_status)
 
     # The same deduction by section, from the federal lines and the entries.
     def adjusted(line):
@@ -580,8 +597,7 @@ def compute_part_ii_itemized(
         _part_ii_key("18"): line_18,
         _part_ii_key("26"): line_26,
         _part_ii_key("28"): line_28,
-        # Limitation worksheet not modeled; see the docstring.
-        _part_ii_key("29"): line_28,
+        _part_ii_key("29"): line_29,
     }
     detail = {
         _part_ii_key("5a", "col_a"): line_5a,
@@ -628,7 +644,7 @@ def compute_part_ii_itemized(
         "sch_ca_part_ii_taxes": ca_taxes,
         "sch_ca_part_ii_mortgage": mortgage,
         "sch_ca_part_ii_charity": charity,
-        "ca_itemized_total": total,
+        "ca_itemized_total": line_29,
         **printed,
     }
 

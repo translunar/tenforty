@@ -65,7 +65,7 @@ CLAIM_OF_RIGHT_LINE_21_MAX = 3_000
 # Schedule CA Part II lines whose adjustment `forms.sch_ca.compute_part_ii`
 # always makes: state income tax out (5a), no federal SALT cap (5e), and 2021
 # mortgage insurance premiums out (8d).
-_AUTOMATIC_PART_II_LINES: frozenset[str] = frozenset({"5a", "5e", "8d"})
+_AUTOMATIC_PART_II_LINES: frozenset[str] = frozenset({"5a", "5e", "8d", "29"})
 
 
 class CatalogDirection(str, Enum):

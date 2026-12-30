@@ -4043,7 +4043,8 @@ class ReturnOrchestrator:
             dataclasses.replace(effective, itemized_deductions=block),
             {"f1040": federal_results})
         result = form_sch_ca.compute_part_ii_itemized(
-            schedule_a, part_ii, params_california.load(config.year))
+            schedule_a, part_ii, params_california.load(config.year),
+            config.filing_status)
         if federal_itemizes:
             return result
         standard = form_f540.compute_standard_deduction(
@@ -4072,8 +4073,8 @@ class ReturnOrchestrator:
         sources it from ``scenario.ca540``. Both feed the SAME compute here so
         the amended 540 can never drift from a normally-filed 540.
 
-        ``f540.compute`` raises NotImplementedError above the CA AGI phaseout
-        threshold; that propagates unwrapped.
+        ``f540.compute`` raises NotImplementedError when the return owes the
+        line 62 tax; that propagates unwrapped.
         """
         refuse_caleitc_not_modeled(scenario)
         # Acknowledgment gate (spec §2.5): a gated + triggered Schedule CA

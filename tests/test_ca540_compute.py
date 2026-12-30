@@ -337,40 +337,30 @@ class ComputePipelineWalkTests(unittest.TestCase):
         self.assertEqual(result["f540_total_liability"], 523)
 
 
-class AgiPhaseoutGateTests(unittest.TestCase):
-    """AGI phaseout gate fires for federal_agi > AGI_PHASEOUT_THRESHOLD."""
+class AgiPhaseoutTests(unittest.TestCase):
+    """The exemption credit shrinks once federal AGI is over the year's line."""
 
-    def test_phaseout_gate_fires_all_5_years(self):
+    def test_one_dollar_over_takes_six_dollars_off(self):
         for year in range(2021, 2026):
             with self.subTest(year=year):
-                params = ca_params.load(year)
-                with self.assertRaises(NotImplementedError) as ctx:
-                    compute(
-                        year=year,
-                        filing_status=FilingStatus.SINGLE,
-                        federal_agi=params.for_status(
-                            FilingStatus.SINGLE).agi_phaseout_threshold + 1,
-                        ca_agi=50_000,
-                        ca540=CA540Return(),
-                    )
-                self.assertIn(str(year), str(ctx.exception))
-                self.assertIn("phaseout", str(ctx.exception).lower())
+                view = ca_params.load(year).for_status(FilingStatus.SINGLE)
+                out = compute(
+                    year=year, filing_status=FilingStatus.SINGLE,
+                    federal_agi=view.agi_phaseout_threshold + 1,
+                    ca_agi=50_000, ca540=CA540Return())
+                self.assertEqual(out["f540_exemption_credit"],
+                                 view.exemption_credit - 6)
 
-    def test_phaseout_gate_strict_at_threshold_does_not_fire(self):
-        # At exactly the threshold, gate uses strict `>`, so does NOT fire.
+    def test_at_the_line_nothing_comes_off(self):
         for year in range(2021, 2026):
             with self.subTest(year=year):
-                params = ca_params.load(year)
-                # Should not raise; produce a valid dict
-                result = compute(
-                    year=year,
-                    filing_status=FilingStatus.SINGLE,
-                    federal_agi=params.for_status(
-                        FilingStatus.SINGLE).agi_phaseout_threshold,
-                    ca_agi=50_000,
-                    ca540=CA540Return(),
-                )
-                self.assertIsInstance(result, dict)
+                view = ca_params.load(year).for_status(FilingStatus.SINGLE)
+                out = compute(
+                    year=year, filing_status=FilingStatus.SINGLE,
+                    federal_agi=view.agi_phaseout_threshold,
+                    ca_agi=50_000, ca540=CA540Return())
+                self.assertEqual(out["f540_exemption_credit"],
+                                 view.exemption_credit)
 
 
 class ChrisPatMFJ125kFinalLiabilityTests(unittest.TestCase):

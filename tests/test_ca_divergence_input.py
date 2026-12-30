@@ -57,7 +57,7 @@ _ONLY_2024_ID = "ca-microbusiness-covid-19-relief-grant-ca-excludes"
 
 
 # Part II lines tenforty adjusts by itself. Line 8d is a row only in 2021.
-AUTOMATIC = ("Part II 5a", "Part II 5e", "Part II 8d")
+AUTOMATIC = ("Part II 5a", "Part II 5e", "Part II 8d", "Part II 29")
 # Part II lines whose entries are calculated; the rest are refused.
 CALCULATED = ("Part II 4", "Part II 6", "Part II 8a", "Part II 9", "Part II 15",
               "Part II 16", "Part II 19", "Part II 20", "Part II 21",

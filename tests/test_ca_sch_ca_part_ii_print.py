@@ -251,20 +251,9 @@ class PartIIBlankOnAStandardDeductionReturnTests(unittest.TestCase):
                      if printed[f] is not None}, {})
 
 
-class Line29LimitationIsRefusedTests(unittest.TestCase):
-    """Line 29 prints line 28 unreduced. That is only right while federal AGI
-    is at or under the line-29 threshold; above it the return must not emit."""
-
-    def test_itemizer_above_the_threshold_is_refused(self):
-        for year in CA_YEARS:
-            wages = float(ca_params.load(year).for_status(
-                FilingStatus.SINGLE).agi_phaseout_threshold + 1_000)
-            scenario = itemizing_scenario(
-                year, wages=wages, ss_wages=wages, medicare_wages=wages,
-                state_wages=wages)
-            with self.subTest(year=year):
-                with self.assertRaises(NotImplementedError):
-                    emit_ca(scenario)
+class Line29ThresholdTests(unittest.TestCase):
+    """The high-income reduction on line 29 starts at the amount the form
+    prints there. The reduction is tested in test_ca_high_income_limits."""
 
     def test_threshold_param_is_the_single_amount_printed_on_line_29(self):
         for year in CA_YEARS:
