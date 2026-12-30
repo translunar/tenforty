@@ -59,7 +59,8 @@ from tenforty.forms import ftb3532 as form_ftb3532
 from tenforty.filing.pdf import PdfFiller
 from tenforty.form_1040_sources import (
     FIRST_YEAR as FORM_1040_SOURCES_FIRST_YEAR)
-from tenforty.form_1040_sources import LineSource, forms_owed_to_lines
+from tenforty.form_1040_sources import (
+    LineSource, forms_owed_to_lines, needs_schedule_d)
 from tenforty.verification.fill import (
     FillSpec, fill as chokepoint_fill, fill_spec_for)
 from tenforty.verification.record import (
@@ -4594,8 +4595,9 @@ class ReturnOrchestrator:
         }
 
     def _should_emit_sch_d(self, scenario: Scenario) -> bool:
-        """Emit Sch D whenever any 1099-B transactions exist in the scenario."""
-        return bool(scenario.form1099_b)
+        """Emit Sch D for any sale or K-1 capital gain or loss, whatever the
+        total. The 1040's "Schedule D not required" box reads this too."""
+        return needs_schedule_d(scenario)
 
     def _should_emit_sch_e(self, scenario: Scenario) -> bool:
         """Emit Sch E whenever any rental property (Part I) OR any K-1 (Part II)."""

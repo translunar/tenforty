@@ -134,7 +134,7 @@ Every form listed below is Compute-and-Emit for **tax years 2021–2025**; **For
 | Schedule A | yes | yes | itemized total beats the standard deduction |
 | Schedule B (Parts I–II) | yes | yes | interest or dividends ≥ $1,500 |
 | Schedule C | yes, native path only (one per business); a married-filing-jointly return refuses | yes (one PDF per business) | any Schedule C business |
-| Schedule D | yes | yes | any 1099-B transactions |
+| Schedule D | yes | yes | any 1099-B transactions, or a capital gain or loss on a K-1 |
 | Schedule E Part I (rentals) and Part II (K-1s) | yes | yes | any rental property or K-1; Part II holds up to 4 K-1 rows |
 | Schedule SE | yes, native path only; a married-filing-jointly return refuses | yes | self-employment tax nonzero |
 | Form 4562 | yes (Part III lines 17, 19 and 22 only) | yes | some property was placed in service in the return year; in an ongoing year depreciation prints on Schedule E line 18 / Schedule C line 13 with no Form 4562 |
