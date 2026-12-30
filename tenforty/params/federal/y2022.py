@@ -127,6 +127,10 @@ PARAMS = FederalParams(
     # CARES/CAA above-the-line non-itemizer charitable deduction (Form 1040
     # line 12b) was a 2021-only provision, not extended to 2022.
     nonitemizer_charitable_cap=None,
+    charitable_agi_floor_pct=None,
+    charitable_cash_agi_limit_pct=None,
+    nonitemizer_gift_cap=None,
+    itemized_limitation_threshold=None,
     # Prior-year SALT cap: a 2022 return looks back to 2021 (also flat $10k/$5k
     # pre-OBBBA, IRC §164(b)(6) unchanged since TCJA for 2018-2025).
     prior_year_salt_cap={

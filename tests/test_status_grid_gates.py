@@ -135,6 +135,27 @@ def prior_salt_floor_gaps(params_by_year) -> list[int]:
     return gaps
 
 
+def itemized_limitation_gaps(params_by_year, statuses_for) -> list[tuple]:
+    """(year, status, problem) where ``itemized_limitation_threshold`` is not
+    the start of the top tax bracket (26 U.S.C. 68(a)(2)), or the SALT refusal
+    in forms.sch_a no longer stops the return at a lower income. If that
+    refusal is ever replaced, drop the second rule on purpose: the limitation
+    refusal is then the one a filer meets."""
+    gaps = []
+    for p in params_by_year:
+        if p.itemized_limitation_threshold is None:
+            continue
+        for status, amount in sorted(p.itemized_limitation_threshold.items()):
+            schedule = p.ordinary_brackets.get(status)
+            if schedule is not None and schedule[-2][0] != amount:
+                gaps.append((p.year, status, "top bracket"))
+            salt = p.salt_phaseout_threshold
+            if status in statuses_for(p.year) and (
+                    salt is None or salt >= amount):
+                gaps.append((p.year, status, "SALT refusal"))
+    return gaps
+
+
 def battery_gaps(
     grid: Mapping[int, tuple[str, ...]],
     *,
@@ -349,6 +370,51 @@ class YearScopedFieldGateTests(unittest.TestCase):
         wrong = dataclasses.replace(
             after, prior_year_salt_cap_floor=prior.salt_cap_starting)
         self.assertEqual(prior_salt_floor_gaps([prior, wrong]), [2026])
+
+
+class ItemizedRuleGateTests(unittest.TestCase):
+    _YEARS = years.FEDERAL_YEARS + years.FEDERAL_COMPUTE_ONLY_YEARS
+
+    @staticmethod
+    def _statuses(year):
+        return years.NATIVE_SPINE_STATUSES[2025]
+
+    def test_no_year_has_both_nonitemizer_caps(self):
+        for year in self._YEARS:
+            p = load_federal(year)
+            with self.subTest(year=year):
+                self.assertIn(None, (p.nonitemizer_charitable_cap,
+                                     p.nonitemizer_gift_cap))
+
+    def test_limitation_threshold_agrees_with_brackets_and_salt(self):
+        self.assertEqual(itemized_limitation_gaps(
+            (load_federal(y) for y in self._YEARS),
+            lambda y: years.NATIVE_SPINE_STATUSES.get(y, ())), [])
+
+    def test_the_limitation_gate_catches_each_disagreement(self):
+        # No declared year has a threshold yet, so invent one that agrees.
+        base = load_federal(2025)
+        tops = {s: int(b[-2][0]) for s, b in base.ordinary_brackets.items()}
+        salt = min(tops.values()) - 1
+        right = dataclasses.replace(
+            base, itemized_limitation_threshold=tops,
+            salt_phaseout_threshold=salt)
+        self.assertEqual(
+            itemized_limitation_gaps([right], self._statuses), [])
+        wrong = dataclasses.replace(
+            right, itemized_limitation_threshold={
+                **tops, "single": tops["single"] + 1})
+        self.assertEqual(itemized_limitation_gaps([wrong], self._statuses),
+                         [(2025, "single", "top bracket")])
+        for threshold in (None, max(tops.values())):
+            with self.subTest(salt=threshold):
+                late = dataclasses.replace(
+                    right, salt_phaseout_threshold=threshold)
+                self.assertEqual(
+                    {s for _, s, problem in itemized_limitation_gaps(
+                        [late], self._statuses)
+                     if problem == "SALT refusal"},
+                    set(self._statuses(2025)))
 
 
 class ParamsCompletenessGateTests(unittest.TestCase):

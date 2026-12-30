@@ -188,6 +188,10 @@ ATTESTED: dict[str, object] = {
     # TY2025 (see NOT_APPLICABLE). The 2020-2021 line-12b provision expired and
     # OBBBA's replacement (IRC §170(p)) does not begin until TY2026.
     "nonitemizer_charitable_cap": None,
+    "charitable_agi_floor_pct": None,
+    "charitable_cash_agi_limit_pct": None,
+    "nonitemizer_gift_cap": None,
+    "itemized_limitation_threshold": None,
 
     # Rev. Proc. 2024-40 TY2025 Tax Rate Tables (via IR-2024-273).
     # Status-keyed. Single column: original SINGLE-filer 2025 transcription.
@@ -455,4 +459,8 @@ ATTESTED: dict[str, object] = {
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "charitable_agi_floor_pct": "awaiting independent transcription",
+    "charitable_cash_agi_limit_pct": "awaiting independent transcription",
+    "nonitemizer_gift_cap": "awaiting independent transcription",
+    "itemized_limitation_threshold": "awaiting independent transcription",
 }

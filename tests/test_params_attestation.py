@@ -39,6 +39,11 @@ NO_OP_SENTINELS: dict[str, object] = {
     # None = the year has no minimum QBI deduction.
     "qbi_minimum_deduction": None,
     "qbi_minimum_active_income": None,
+    # Zero = itemized gifts count from the first dollar.
+    "charitable_agi_floor_pct": 0.0,
+    # None = no non-itemizer gift deduction, and no itemized reduction.
+    "nonitemizer_gift_cap": None,
+    "itemized_limitation_threshold": None,
 }
 
 

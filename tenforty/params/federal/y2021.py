@@ -157,6 +157,10 @@ PARAMS = FederalParams(
     # + verified workbook over-cap semantics. MFJ $600 unmodeled.
     # One-year-only provision, not extended past 2021.
     nonitemizer_charitable_cap=300,
+    charitable_agi_floor_pct=None,
+    charitable_cash_agi_limit_pct=None,
+    nonitemizer_gift_cap=None,
+    itemized_limitation_threshold=None,
     # SALT cap that applied in the prior year (2020) for the state-refund
     # tax-benefit lookback. 2020 was also the pre-OBBBA flat cap
     # ($10,000; $5,000 MFS), IRC §164(b)(6).

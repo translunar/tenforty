@@ -126,6 +126,10 @@ ATTESTED: dict[str, object] = {
     # Non-itemizer charitable cash-contribution deduction: NOT APPLICABLE for
     # TY2024 (see NOT_APPLICABLE). The 2020-2021-only line 12b provision expired.
     "nonitemizer_charitable_cap": None,
+    "charitable_agi_floor_pct": None,
+    "charitable_cash_agi_limit_pct": None,
+    "nonitemizer_gift_cap": None,
+    "itemized_limitation_threshold": None,
 
     # Rev. Proc. 2023-34, Tax Rate Tables (§3.01). Status-keyed; single
     # column transcribed — the SINGLE-filer 2024 schedule.
@@ -340,4 +344,8 @@ ATTESTED: dict[str, object] = {
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "charitable_agi_floor_pct": "awaiting independent transcription",
+    "charitable_cash_agi_limit_pct": "awaiting independent transcription",
+    "nonitemizer_gift_cap": "awaiting independent transcription",
+    "itemized_limitation_threshold": "awaiting independent transcription",
 }

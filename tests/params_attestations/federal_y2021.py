@@ -65,6 +65,10 @@ ATTESTED: dict[str, object] = {
     # itemize may deduct cash charitable contributions, "Don't enter more than
     # $300 ($600 if married filing jointly)." SINGLE-filer cap = $300.
     "nonitemizer_charitable_cap": 300,
+    "charitable_agi_floor_pct": None,
+    "charitable_cash_agi_limit_pct": None,
+    "nonitemizer_gift_cap": None,
+    "itemized_limitation_threshold": None,
     # MFJ (§3.01 Table 1) and HoH (§3.01 Table 2) added 2026-10-15 by dual
     # transcription (A: worktree params fill; B: isolated scratch, pasted here
     # by team-lead; mechanical adjudication: full agreement, brackets 7/7 both
@@ -252,6 +256,10 @@ NOT_APPLICABLE: dict[str, str] = {
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "charitable_agi_floor_pct": "awaiting independent transcription",
+    "charitable_cash_agi_limit_pct": "awaiting independent transcription",
+    "nonitemizer_gift_cap": "awaiting independent transcription",
+    "itemized_limitation_threshold": "awaiting independent transcription",
 }
 
 

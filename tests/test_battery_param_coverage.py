@@ -66,6 +66,19 @@ EXERCISED: dict[str, tuple[str, ...]] = {
 # field -> reason it is consciously NOT exercised. Shrinking this map is
 # progress; growing it is a decision that belongs in review.
 WAIVED: dict[str, str] = {
+    "charitable_agi_floor_pct":
+        "zero in every declared year; driven at its boundary in "
+        "tests/test_itemized_rules_2026.py",
+    "charitable_cash_agi_limit_pct":
+        "read only in a year with a gift floor or a non-itemizer gift cap, "
+        "and no declared year has either; driven at its boundary in "
+        "tests/test_itemized_rules_2026.py",
+    "nonitemizer_gift_cap":
+        "None in every declared year; driven at its boundaries in "
+        "tests/test_itemized_rules_2026.py",
+    "itemized_limitation_threshold":
+        "None in every declared year; a refusal trip-wire, driven at its "
+        "boundary in tests/test_itemized_rules_2026.py",
     "salt_phaseout_rate": "OBBBA >$500k phaseout math is scoped out "
                           "(sch_a raises NotImplementedError above threshold)",
     "medical_agi_floor_pct": "no medical-expense battery scenario yet; "

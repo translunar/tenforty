@@ -24,6 +24,10 @@ ATTESTED: dict[str, object] = {
         "qualifying_widow": 25900,   # QSS shares the MFJ / "Surviving Spouses" row per §3.15(1)
     },
     "nonitemizer_charitable_cap": None,  # Provision expired after 2021 (see NOT_APPLICABLE)
+    "charitable_agi_floor_pct": None,
+    "charitable_cash_agi_limit_pct": None,
+    "nonitemizer_gift_cap": None,
+    "itemized_limitation_threshold": None,
     # MFJ (§3.01 Table 1) and HoH (§3.01 Table 2) added 2026-10-15 by dual
     # transcription (A: worktree params fill; B: isolated scratch, pasted here
     # by team-lead; mechanical adjudication: full agreement, brackets 7/7 both
@@ -250,6 +254,10 @@ SOURCES: tuple[str, ...] = (
 )
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "charitable_agi_floor_pct": "awaiting independent transcription",
+    "charitable_cash_agi_limit_pct": "awaiting independent transcription",
+    "nonitemizer_gift_cap": "awaiting independent transcription",
+    "itemized_limitation_threshold": "awaiting independent transcription",
 }
 
 
