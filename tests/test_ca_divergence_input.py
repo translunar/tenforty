@@ -58,6 +58,8 @@ _ONLY_2024_ID = "ca-microbusiness-covid-19-relief-grant-ca-excludes"
 
 # Part II lines tenforty adjusts by itself. Line 8d is a row only in 2021.
 AUTOMATIC = ("Part II 5a", "Part II 5e", "Part II 8d")
+# California joined the federal rule in 2025, so there is nothing to adjust.
+SEATING_ID = "college-athletic-seating-rights-disallowed-federally-tcja"
 
 
 class ResolveDivergenceIdTests(unittest.TestCase):
@@ -224,9 +226,24 @@ class PartIIRefusalTests(unittest.TestCase):
                     "already makes this adjustment" in message,
                     entry.sch_ca_line in AUTOMATIC)
                 self.assertEqual(
-                    "itemized deductions" in message
+                    "cannot apply yet" in message
                     and "`reviewed:`" in message,
-                    entry.sch_ca_line not in AUTOMATIC)
+                    entry.sch_ca_line not in AUTOMATIC
+                    and entry.not_applicable is None)
+
+    def test_seating_rights_are_refused_with_the_reason_in_2025_only(self):
+        block = {"id": SEATING_ID, "amount": 500.0}
+        message = self._refusal(block, 2025)
+        self.assertIn("does not apply", message)
+        self.assertIn("January 1, 2025", message)
+        self.assertNotIn("outside tenforty", message)
+        for year in range(2021, 2025):
+            with self.subTest(year=year):
+                self.assertIn("cannot apply yet", self._refusal(block, year))
+
+    def test_seating_rights_still_load_as_reviewed_in_2025(self):
+        loaded = _load_ca540({"reviewed": [SEATING_ID]}, 2025)
+        self.assertEqual(loaded.reviewed_divergence_ids, (SEATING_ID,))
 
     def test_a_reviewed_part_ii_id_changes_nothing(self):
         federal = {"agi": 80_000.0}

@@ -1717,10 +1717,10 @@
   pub1001_page: 23
   ircrtc: "IRC §164 (TCJA)"
 
-# ── Part II 8 ─────────────────────────────────────────────────────────────────
+# ── Part II 8a ────────────────────────────────────────────────────────────────
 
 - id: "acquisition-debt-cap-federal-750k-375k-tcja-ca-1m-500k"
-  sch_ca_line: "Part II 8"
+  sch_ca_line: "Part II 8a"
   section_title: "Home Mortgage Interest"
   description: "Acquisition debt cap: federal $750k/$375k (TCJA); CA $1M/$500k"
   direction: "Add"
@@ -1729,7 +1729,7 @@
   ircrtc: "IRC §163(h)(3)(F) (TCJA)"
 
 - id: "100k-hel-interest-suspended-federally-unless-used-for"
-  sch_ca_line: "Part II 8"
+  sch_ca_line: "Part II 8a"
   section_title: "Home Mortgage Interest"
   description: "$100k HEL interest suspended federally unless used for improvement; CA doesn't conform"
   direction: "Add"
@@ -1738,7 +1738,7 @@
   ircrtc: "IRC §163(h)(3)(C) (TCJA)"
 
 - id: "federal-mortgage-interest-credit-reduces-deduction-no-ca"
-  sch_ca_line: "Part II 8"
+  sch_ca_line: "Part II 8a"
   section_title: "Home Mortgage Interest"
   description: "Federal mortgage-interest credit reduces deduction; no CA credit — restore full deduction"
   direction: "Add"
@@ -1908,7 +1908,7 @@
   sch_ca_line: "Part II 19"
   section_title: "Misc Itemized Deductions"
   description: "2% misc itemized deductions suspended federally (TCJA); CA doesn't conform"
-  direction: "Sub"
+  direction: "Add"
   common: true
   pub1001_page: 26
   ircrtc: "IRC §67 (TCJA)"
@@ -1919,7 +1919,7 @@
   sch_ca_line: "Part II 20"
   section_title: "Tax Preparation Fees"
   description: "Tax preparation fees suspended federally (TCJA); CA doesn't conform"
-  direction: "Sub"
+  direction: "Add"
   common: true
   pub1001_page: 26
   ircrtc: "IRC §67 (TCJA)"
@@ -1930,7 +1930,7 @@
   sch_ca_line: "Part II 21"
   section_title: "Other Expenses"
   description: "'Other expenses' 2% floor suspended federally (TCJA); CA doesn't conform"
-  direction: "Sub"
+  direction: "Add"
   common: true
   pub1001_page: 26
   ircrtc: "IRC §67 (TCJA)"

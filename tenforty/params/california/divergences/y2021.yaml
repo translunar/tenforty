@@ -1814,10 +1814,10 @@
   pub1001_page: 22
   ircrtc: "IRC §164 (TCJA)"
 
-# ── Part II 8 ─────────────────────────────────────────────────────────────────
+# ── Part II 8a ────────────────────────────────────────────────────────────────
 
 - id: "acquisition-debt-cap-federal-750k-375k-tcja-ca-1m-500k"
-  sch_ca_line: "Part II 8"
+  sch_ca_line: "Part II 8a"
   section_title: "Home Mortgage Interest"
   description: "Acquisition debt cap: federal $750k/$375k (TCJA); CA $1M/$500k"
   direction: "Add"
@@ -1826,7 +1826,7 @@
   ircrtc: "IRC §163(h)(3)(F) (TCJA)"
 
 - id: "100k-hel-interest-suspended-federally-unless-used-for"
-  sch_ca_line: "Part II 8"
+  sch_ca_line: "Part II 8a"
   section_title: "Home Mortgage Interest"
   description: "$100k HEL interest suspended federally unless used for improvement; CA doesn't conform"
   direction: "Add"
@@ -1835,7 +1835,7 @@
   ircrtc: "IRC §163(h)(3)(C) (TCJA)"
 
 - id: "federal-mortgage-interest-credit-reduces-deduction-no-ca"
-  sch_ca_line: "Part II 8"
+  sch_ca_line: "Part II 8a"
   section_title: "Home Mortgage Interest"
   description: "Federal mortgage-interest credit reduces deduction; no CA credit — restore full deduction"
   direction: "Add"
@@ -1910,7 +1910,7 @@
   direction: "Sub"
   common: false
   pub1001_page: null
-  source_citation: "2022-edition FTB Pub 1001 p.24; absent from 2021 edition (Pub non-exhaustive)"
+  source_citation: "2022-edition FTB Pub 1001 p.24; absent from 2021 edition (Pub non-exhaustive); R&TC 17024.5 (federal code as of January 1, 2015)"
   ircrtc: "IRC §170(b)(1)(E)"
 
 - id: "postsecondary-charitable-deduction-ca-disallows-for-2"
@@ -1940,7 +1940,7 @@
   direction: "Sub"
   common: false
   pub1001_page: null
-  source_citation: "2022-edition FTB Pub 1001 p.24; absent from 2021 edition (Pub non-exhaustive)"
+  source_citation: "2022-edition FTB Pub 1001 p.24; absent from 2021 edition (Pub non-exhaustive); R&TC 17024.5 (federal code as of January 1, 2015)"
   ircrtc: "IRC §170(b)(1)(E)"
 
 - id: "pre-1-1-2002-stock-to-private-foundation-federal-fmv-ca"
@@ -2007,7 +2007,7 @@
   sch_ca_line: "Part II 19"
   section_title: "Misc Itemized Deductions"
   description: "2% misc itemized deductions suspended federally (TCJA); CA doesn't conform (source conflict: Pub Both / instructions Add / prior-catalog Sub)"
-  direction: "Both"
+  direction: "Add"
   common: true
   pub1001_page: 24
   ircrtc: "IRC §67 (TCJA)"
@@ -2018,7 +2018,7 @@
   sch_ca_line: "Part II 20"
   section_title: "Tax Preparation Fees"
   description: "Tax preparation fees suspended federally (TCJA); CA doesn't conform (source conflict: Pub Both / instructions Add / prior-catalog Sub)"
-  direction: "Both"
+  direction: "Add"
   common: true
   pub1001_page: 24
   ircrtc: "IRC §67 (TCJA)"
@@ -2029,7 +2029,7 @@
   sch_ca_line: "Part II 21"
   section_title: "Other Expenses"
   description: "'Other expenses' 2% floor suspended federally (TCJA); CA doesn't conform (source conflict: Pub Both / instructions Add / prior-catalog Sub)"
-  direction: "Both"
+  direction: "Add"
   common: true
   pub1001_page: 24
   ircrtc: "IRC §67 (TCJA)"

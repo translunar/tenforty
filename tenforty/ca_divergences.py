@@ -108,6 +108,9 @@ class CatalogEntry:
     triggers: tuple[str, ...] = ()
     gate: bool = False
     derivable_via: str | None = None
+    # Why the row has no effect this year. Its id still loads as reviewed, so
+    # older files keep working, but an amount for it is refused.
+    not_applicable: str | None = None
 
 
 class CatalogError(Exception):
@@ -130,6 +133,7 @@ _KNOWN_ROW_KEYS = frozenset(
         "triggers",
         "gate",
         "derivable_via",
+        "not_applicable",
     }
 )
 _KNOWN_AUTO_KEYS = frozenset({"federal_key", "ca540_field"})
@@ -291,6 +295,15 @@ def _build_entry(year: int, index: int, raw: object) -> CatalogEntry:
         "`derivable_via` must be a string when present",
     )
 
+    not_applicable = raw.get("not_applicable")
+    _require(
+        not_applicable is None
+        or (isinstance(not_applicable, str) and bool(not_applicable.strip())),
+        year,
+        where,
+        "`not_applicable` must be a non-empty string when present",
+    )
+
     return CatalogEntry(
         id=entry_id,
         sch_ca_line=raw["sch_ca_line"],
@@ -305,6 +318,7 @@ def _build_entry(year: int, index: int, raw: object) -> CatalogEntry:
         triggers=triggers,
         gate=gate,
         derivable_via=derivable_via,
+        not_applicable=not_applicable,
     )
 
 
@@ -375,6 +389,15 @@ def is_part_ii_line(sch_ca_line: object) -> bool:
             and sch_ca_line.startswith("Part II "))
 
 
+def refuse_not_applicable(entry: CatalogEntry) -> None:
+    """Refuse an amount for a row that has no effect this year."""
+    if entry.not_applicable is not None:
+        raise ValueError(
+            f"divergence {entry.id!r} ({entry.sch_ca_line}) does not apply "
+            f"this year: {entry.not_applicable}. Remove it from "
+            f"`divergences:`.")
+
+
 def refuse_part_ii_divergence(
         sch_ca_line: str, catalog_id: str | None = None) -> NoReturn:
     """Refuse a user's Part II row. Part II feeds the itemized deduction
@@ -410,6 +433,7 @@ def materialize_user_divergence(
     ``description`` come from the catalog entry; only ``amount`` (and, for BOTH
     rows, the resolved column) come from the user.
     """
+    refuse_not_applicable(entry)
     if entry.sch_ca_line in SCH_D_ROUTED_LINES:
         raise ValueError(
             f"divergence {entry.id!r} routes to {entry.sch_ca_line} (capital "
