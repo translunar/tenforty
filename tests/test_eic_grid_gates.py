@@ -27,6 +27,10 @@ _EIC_STATUSES = frozenset({FilingStatus.SINGLE.value,
 # The one scalar whose None is a stated value (no upper age bound), not a gap.
 _NULLABLE_SCALARS = frozenset({"eic_max_age"})
 _MISSING = object()
+# A whole return with these K-1 earnings is refused before the credit is
+# figured. The credit's own check stays, tested in test_eic_eligibility.
+_REFUSED_FIRST_BY = {
+    "k1_self_employment_earnings": "self_employment_answers_conflict"}
 
 
 def eic_params_gaps(grid: Mapping[int, tuple[str, ...]], *,
@@ -95,7 +99,7 @@ def _reaches(key: str, path: str) -> bool:
         try:
             orch.compute_federal(load_scenario(REPO_ROOT / path))
         except (NotImplementedError, ValueError) as exc:
-            return key in str(exc)
+            return _REFUSED_FIRST_BY.get(key, key) in str(exc)
     return False
 
 
