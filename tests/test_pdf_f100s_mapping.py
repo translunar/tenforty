@@ -36,6 +36,7 @@ _EXPECTED_MAPPED_KEYS = frozenset({
     "f100s_entity_unclaimed_cents", "f100s_entity_officer_title",
     "f100s_entity_tax_year_begin", "f100s_entity_tax_year_end",
     "f100s_total_additions", "f100s_total_state_deductions",
+    "f100s_other_additions", "f100s_other_deductions",
     "f100s_net_income_after_adjustments",
     "f100s_net_income_for_state_purposes", "f100s_total_amount_due",
     "f100s_sch_f_gross_receipts", "f100s_sch_f_returns_allowances",
@@ -49,7 +50,9 @@ _EXPECTED_MAPPED_KEYS = frozenset({
     "f100s_sch_f_employee_benefits", "f100s_sch_f_other_deductions",
     "f100s_sch_f_total_deductions", "f100s_sch_f_ordinary_income",
     "f100s_sch_k_line1_federal", "f100s_sch_k_line1_ca_adjustment",
-    "f100s_sch_k_line1_ca_total", "f100s_sch_k_line19_federal",
+    "f100s_sch_k_line1_ca_total", "f100s_sch_k_line2_federal",
+    "f100s_sch_k_line2_ca_adjustment", "f100s_sch_k_line2_ca_total",
+    "f100s_sch_k_line19_federal",
     "f100s_sch_k_line19_ca_adjustment", "f100s_sch_k_line19_ca_total",
 })
 

@@ -48,14 +48,45 @@ def compute(scenario, upstream) -> dict:
     fed = upstream["f1120s"]
 
     federal_income = fed["f1120s_ordinary_business_income"]
-    net_income = (federal_income
-                  + ca.state_tax_deducted_federally
-                  + ca.depreciation_adjustment)
+    if r.rental_real_estate is not None:
+        rental_income = irs_round(fed["f1120s_sch_k_net_rental_real_estate"])
+    else:
+        rental_income = irs_round(fed.get("f1120s_sch_k_net_rental_real_estate", 0))
+    has_rental = r.rental_real_estate is not None or rental_income != 0
+    if has_rental:
+        if rental_income < 0:
+            raise NotImplementedError(
+                "California Form 100S with a net rental real estate loss "
+                f"({rental_income}) requires corporate-level passive-loss "
+                "limitation under FTB 3801, which tenforty does not model."
+            )
+        if ca.depreciation_adjustment != 0:
+            raise NotImplementedError(
+                "California Form 100S with both rental_real_estate and "
+                "nonzero ca.depreciation_adjustment cannot separate ordinary "
+                "vs. rental depreciation adjustments across Schedule K lines "
+                "1 and 2."
+            )
+        if (r.rental_real_estate is not None
+                and not r.rental_real_estate.all_properties_in_california):
+            raise NotImplementedError(
+                "California Form 100S / Schedule K-1 (100S) column (e) "
+                "assumes 100% California-source income. Set "
+                "s_corp_return.rental_real_estate.all_properties_in_california: "
+                "true only when every rental property is located in California."
+            )
+    ca_ordinary_income = irs_round(
+        federal_income
+        + ca.state_tax_deducted_federally
+        + ca.depreciation_adjustment
+    )
 
     # Form 100S is a two-stage whole-dollar computation: Side 2 line 20 (net
     # income) is entered in whole dollars FIRST, then line 21 tax = 1.5% x the
-    # whole-dollar line 20, rounded. Round net income before applying the rate.
-    net_income_line = irs_round(net_income)
+    # whole-dollar line 20, rounded. Form 8825 net rental real estate income
+    # (Schedule K line 2) flows into CA net income via Side 1 line 7 (positive)
+    # or Side 2 line 12 (negative).
+    net_income_line = ca_ordinary_income + rental_income
     measured = (irs_round(net_income_line * p.franchise_tax_rate)
                 if net_income_line > 0 else 0)
     floor_applies = not (ca.first_year and p.first_year_minimum_tax_exempt)
@@ -69,6 +100,8 @@ def compute(scenario, upstream) -> dict:
     delta = tax - total_payments
     amount_owed = irs_round(max(delta, 0.0))
     overpayment = irs_round(max(-delta, 0.0))
+    total_additions = ca_ordinary_income + max(rental_income, 0)
+    total_state_deductions = max(-rental_income, 0)
     out = {
         "f100s_federal_ordinary_income": irs_round(federal_income),
         "f100s_state_tax_addback": irs_round(ca.state_tax_deducted_federally),
@@ -90,25 +123,34 @@ def compute(scenario, upstream) -> dict:
         "f100s_payments_balance": total_payments,                # Side 2 L38
         "f100s_amount_owed": amount_owed,
         "f100s_overpayment": overpayment,
-        # Printed totals (v1: no state deductions on Side 2 lines 9-12, no
-        # Schedule R apportionment, no L16-L19 deductions), so Side 1 L8 = Side
-        # 2 L14 = L15 = the whole-dollar net income that L20 and the tax use.
-        "f100s_total_additions": net_income_line,                # Side 1 L8
-        "f100s_total_state_deductions": 0,                       # Side 2 L13
+        # Side 1 L8 (total additions) minus Side 2 L13 (total deductions) =
+        # Side 2 L14 = L15 = L20 (net income for tax).
+        "f100s_total_additions": total_additions,                # Side 1 L8
+        "f100s_total_state_deductions": total_state_deductions,  # Side 2 L13
         "f100s_net_income_after_adjustments": net_income_line,   # Side 2 L14
         "f100s_net_income_for_state_purposes": net_income_line,  # Side 2 L15
     }
-    # Side 6 Schedule K, line 1 and the line 19 reconciliation total (v1: the
-    # only pro-rata item is ordinary business income). (b) federal, (d) CA law
-    # (= the whole-dollar net income the tax uses), (c) the adjustment, defined
-    # as d - b so the row foots on the page ("Combine column (b) and column
-    # (c)"). Line 19 = line 1 here (no other Schedule K items to combine).
+    if rental_income > 0:
+        out["f100s_other_additions"] = rental_income             # Side 1 L7
+    elif rental_income < 0:
+        out["f100s_other_deductions"] = -rental_income           # Side 2 L12
+
+    # Side 6 Schedule K: line 1 (ordinary business income), line 2 (net rental
+    # real estate when present), and line 19 (reconciliation total). Each row's
+    # column (c) adjustment = (d) - (b) so the printed row foots.
     k_federal = irs_round(federal_income)
-    k_adjustment = net_income_line - k_federal
-    for line in ("line1", "line19"):
-        out[f"f100s_sch_k_{line}_federal"] = k_federal
-        out[f"f100s_sch_k_{line}_ca_adjustment"] = k_adjustment
-        out[f"f100s_sch_k_{line}_ca_total"] = net_income_line
+    k_adjustment = ca_ordinary_income - k_federal
+    out["f100s_sch_k_line1_federal"] = k_federal
+    out["f100s_sch_k_line1_ca_adjustment"] = k_adjustment
+    out["f100s_sch_k_line1_ca_total"] = ca_ordinary_income
+    if has_rental:
+        out["f100s_sch_k_line2_federal"] = rental_income
+        out["f100s_sch_k_line2_ca_adjustment"] = 0
+        out["f100s_sch_k_line2_ca_total"] = rental_income
+    k19_federal = k_federal + rental_income
+    out["f100s_sch_k_line19_federal"] = k19_federal
+    out["f100s_sch_k_line19_ca_adjustment"] = net_income_line - k19_federal
+    out["f100s_sch_k_line19_ca_total"] = net_income_line
     # Side 4 Schedule F mirrors federal 1120-S page 1: every line is the federal
     # compute's own figure passed through (never recomputed here), so line 22
     # equals Side 1 line 1 by construction. Schedule F lines 14a/14b and 19a/19b

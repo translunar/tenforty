@@ -7,6 +7,7 @@ from pathlib import Path
 
 import yaml
 
+from tenforty import years
 from tenforty.attestations import (
     enforce_compute_time, enforce_form_3115_refusals,
     enforce_named_refusal, enforce_scoped_refusals, refund_direct_deposit,
@@ -85,6 +86,7 @@ from tenforty.mappings.pdf_f8962 import PdfF8962
 from tenforty.mappings.pdf_f8949 import BoxLetter, PdfF8949
 from tenforty.mappings.pdf_f1120s import PdfF1120S
 from tenforty.mappings.pdf_f1120s_k1 import PdfF1120SK1
+from tenforty.mappings.pdf_f8825 import PdfF8825
 from tenforty.filing.statement_199a import render_199a_statement_a
 from tenforty.filing.statement_sch_1_8z import render_sch_1_8z_statement
 from tenforty.filing.statement_other_deductions import (
@@ -189,11 +191,18 @@ def _make_k1_from_1120s_allocation(alloc: K1Allocation) -> ScheduleK1:
     1040 pipeline's Sch E Part II compute consumes `ScheduleK1` dataclass
     instances. This is the bridge.
 
-    Carries box 1 (ordinary business income) and box 17 code V (QBI). All
-    other ScheduleK1 fields are zero because K1Allocation has no source
-    for them — the v1 Schedule K compute is line-1-only — not because the
-    bridge drops them.
+    Carries box 1 (ordinary business income) and box 17 code V (QBI).
+    Refuses fail-closed if box 2 (net rental real estate) is nonzero because
+    this bridge hardcodes ``material_participation=True`` and cannot model
+    passive-activity / Form 8582 / basis / at-risk treatment for rental K-1s.
     """
+    if alloc.box_2_net_rental_real_estate != 0:
+        raise NotImplementedError(
+            "Combined Form 1120-S + Form 1040 computation does not support "
+            "bridging Schedule K-1 box 2 (net rental real estate). Compute "
+            "the S-corp return via the `scorp` subcommand and supply the "
+            "resulting Schedule K-1 explicitly on the individual return."
+        )
     return ScheduleK1(
         entity_name=alloc.entity.name,
         entity_ein=alloc.entity.ein,
@@ -1561,6 +1570,16 @@ class ReturnOrchestrator:
             _enforce_refusal_ledger(scenario)
             return scenario, {}
 
+        if scenario.s_corp_return.rental_real_estate is not None:
+            raise NotImplementedError(
+                "Combined Form 1120-S + Form 1040 computation is not "
+                "supported when s_corp_return.rental_real_estate (Form 8825) "
+                "is present, because Schedule K-1 box 2 passive/rental "
+                "bridging (Form 8582, at-risk, and basis) is not modeled. "
+                "Run the S-corp return via the `scorp` subcommand and supply "
+                "the K-1 explicitly on the individual 1040 scenario."
+            )
+
         corp_results = self.compute_corporate(scenario)
         extra_k1s = [
             _make_k1_from_1120s_allocation(alloc)
@@ -2401,7 +2420,10 @@ class ReturnOrchestrator:
         f100s_results = form_f100s.compute(scenario, {"f1120s": federal})
         k1_results = form_f100s_k1.compute(
             scenario, {"f1120s": federal, "f100s": f100s_results})
-        return {**f100s_results, **k1_results}
+        f8825_keys = {
+            k: v for k, v in federal.items() if k.startswith("f8825_")
+        }
+        return {**f8825_keys, **f100s_results, **k1_results}
 
     def emit_pdfs(
         self,
@@ -3164,6 +3186,29 @@ class ReturnOrchestrator:
                         filler=filler)
         emitted["1120s"] = main_output
 
+        # Form 8825 (Rental Real Estate Income and Expenses), revision-keyed
+        # (Rev. December 2025, TY2025+): emitted whenever
+        # s_corp_return.rental_real_estate is populated.
+        if r_.rental_real_estate is not None:
+            if year < years.FORM_8825_MIN_YEAR:
+                raise NotImplementedError(
+                    f"Form 8825 (Rev. December 2025) cannot be emitted for "
+                    f"tax year {year}; earlier years require Rev. November 2018."
+                )
+            f8825_rev = years.REVISION_KEYED_FORM_REVISIONS["f8825"]
+            f8825_template = _PDFS_ROOT / "federal" / "revision_keyed" / "f8825.pdf"
+            f8825_output = output_dir / f"f8825_{year}.pdf"
+            f8825_values = {
+                **results,
+                "f8825_entity_name": r_.name,
+                "f8825_entity_ein": r_.ein,
+            }
+            chokepoint_fill(("federal", "f8825"), f8825_rev,
+                            fill_spec_for(PdfF8825, f8825_rev),
+                            f8825_template, f8825_output, f8825_values,
+                            recorder, filler=filler)
+            emitted["f8825"] = f8825_output
+
         # Per-shareholder Sch K-1.
         #
         # The compute output's allocation is a typed `K1Allocation`
@@ -3217,6 +3262,9 @@ class ReturnOrchestrator:
                 "ownership_percentage": alloc.ownership_percentage,
                 "box_1_ordinary_business_income":
                     alloc.box_1_ordinary_business_income,
+                **({"box_2_net_rental_real_estate":
+                        alloc.box_2_net_rental_real_estate}
+                   if r_.rental_real_estate is not None else {}),
                 "box_17_code_v": "V",
                 "box_17_code_v_amount": "STMT",
                 # Box 16 code D (distributions): only when there is one.
@@ -3550,6 +3598,10 @@ class ReturnOrchestrator:
                 "k1_federal_ordinary_income": alloc["federal_ordinary_income"],
                 "k1_ca_ordinary_income_total": alloc["ca_ordinary_income"],
                 "k1_ca_ordinary_income_source": alloc["ca_ordinary_income"],
+                **({"k1_federal_net_rental": alloc["federal_net_rental_real_estate"],
+                    "k1_ca_net_rental_total": alloc["ca_net_rental_real_estate"],
+                    "k1_ca_net_rental_source": alloc["ca_net_rental_real_estate"]}
+                   if r.rental_real_estate is not None else {}),
                 "k1_corp_ca_number": r.ca.corporation_number,
                 **k1_amended_values,
             }
@@ -3565,6 +3617,27 @@ class ReturnOrchestrator:
             render_ca_100s_other_deductions_statement(
                 r.name, r.ein, year, comps, od_output)
             emitted["f100s_other_deductions_stmt"] = od_output
+        # FTB Form 100S instructions require attaching a copy of federal
+        # Form 8825 whenever the S corporation has rental real estate activity.
+        if r.rental_real_estate is not None:
+            if year < years.FORM_8825_MIN_YEAR:
+                raise NotImplementedError(
+                    f"Form 8825 (Rev. December 2025) cannot be emitted for "
+                    f"tax year {year}; earlier years require Rev. November 2018."
+                )
+            f8825_rev = years.REVISION_KEYED_FORM_REVISIONS["f8825"]
+            f8825_template = _PDFS_ROOT / "federal" / "revision_keyed" / "f8825.pdf"
+            f8825_output = output_dir / f"f100s_f8825_{year}.pdf"
+            f8825_values = {
+                **ca_corporate_results,
+                "f8825_entity_name": r.name,
+                "f8825_entity_ein": r.ein,
+            }
+            chokepoint_fill(("federal", "f8825"), f8825_rev,
+                            fill_spec_for(PdfF8825, f8825_rev),
+                            f8825_template, f8825_output, f8825_values,
+                            recorder, filler=filler)
+            emitted["f100s_f8825"] = f8825_output
         return EmitResult(emitted, recorder.record())
 
     def _refuse_missing_source_documents(self, scenario: Scenario) -> None:

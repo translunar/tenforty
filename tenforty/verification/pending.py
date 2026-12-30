@@ -19,6 +19,7 @@ _FILLABLE_FORMS = (
     ("federal", "f1040x"),
     ("california", "schedule_x"),
     ("federal", "f3115"),
+    ("federal", "f8825"),
 )
 
 # Graduated forms: declared, registered in tenforty.declarations.forms, and

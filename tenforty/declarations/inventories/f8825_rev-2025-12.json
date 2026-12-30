@@ -1,0 +1,585 @@
+{
+ "form": "f8825",
+ "key": "rev-2025-12",
+ "jurisdiction": "federal",
+ "source": "pdfs/federal/revision_keyed/f8825.pdf",
+ "source_sha256": "cfe6a4afa0d52bd6ba695299c4f63992443ac2117e68d7409bab171f934f5be8",
+ "lines": [
+  {
+   "page": 1,
+   "section": "",
+   "label": "1",
+   "text": "Enter the address and type of each rental real estate",
+   "bbox": [
+    46.6,
+    107.85,
+    51.6,
+    118.59
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "2a",
+   "text": "Gross rents",
+   "bbox": [
+    45.43,
+    300.65,
+    55.6,
+    311.38
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "2b",
+   "text": "Other income related to rental real estate activity",
+   "bbox": [
+    50.1,
+    312.65,
+    55.6,
+    323.38
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "2c",
+   "text": "Total rental real estate income for each property.",
+   "bbox": [
+    50.43,
+    323.85,
+    55.6,
+    334.59
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "3",
+   "text": "Advertising",
+   "bbox": [
+    45.4,
+    360.65,
+    50.4,
+    371.38
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "4",
+   "text": "Auto and travel",
+   "bbox": [
+    45.4,
+    372.65,
+    50.4,
+    383.38
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "5",
+   "text": "Cleaning and maintenance",
+   "bbox": [
+    45.4,
+    384.64,
+    50.4,
+    395.38
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "6",
+   "text": "Commissions",
+   "bbox": [
+    45.4,
+    396.64,
+    50.4,
+    407.38
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "7",
+   "text": "Insurance",
+   "bbox": [
+    45.4,
+    408.64,
+    50.4,
+    419.38
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "8",
+   "text": "Interest (see instructions)",
+   "bbox": [
+    45.4,
+    420.64,
+    50.4,
+    431.38
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "9",
+   "text": "Legal and other professional fees",
+   "bbox": [
+    45.4,
+    432.64,
+    50.4,
+    443.38
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "10",
+   "text": "Real estate taxes",
+   "bbox": [
+    40.39,
+    444.64,
+    50.4,
+    455.38
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "11",
+   "text": "Repairs",
+   "bbox": [
+    40.39,
+    456.64,
+    50.4,
+    467.38
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "12",
+   "text": "Utilities",
+   "bbox": [
+    40.39,
+    468.64,
+    50.4,
+    479.38
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "13",
+   "text": "Wages and salaries",
+   "bbox": [
+    40.39,
+    480.64,
+    50.4,
+    491.37
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "14",
+   "text": "Depreciation (see instructions)",
+   "bbox": [
+    40.39,
+    492.64,
+    50.4,
+    503.37
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "15",
+   "text": "Reserved for future use",
+   "bbox": [
+    40.39,
+    504.63,
+    50.4,
+    515.37
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "16",
+   "text": "Reserved for future use",
+   "bbox": [
+    40.39,
+    516.63,
+    50.4,
+    527.37
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "17",
+   "text": "Other deductions (attach Schedule A (Form 8825))",
+   "bbox": [
+    40.39,
+    528.63,
+    50.4,
+    539.37
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "18",
+   "text": "Total rental real estate expenses for each",
+   "bbox": [
+    40.39,
+    539.83,
+    50.4,
+    550.57
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "19",
+   "text": "Income or (loss) from each rental real estate",
+   "bbox": [
+    40.39,
+    563.84,
+    50.4,
+    574.57
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "20a",
+   "text": "Total rental real estate income. Add total rental real estate",
+   "bbox": [
+    40.39,
+    588.65,
+    50.4,
+    599.39
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "20b",
+   "text": "Total rental real estate expenses. Add total rental real",
+   "bbox": [
+    50.4,
+    600.65,
+    55.9,
+    611.39
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "21",
+   "text": "Net gain (loss) from Form 4797, Part II, line 17, from",
+   "bbox": [
+    40.39,
+    611.85,
+    50.4,
+    622.59
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "22a",
+   "text": "Net income (loss) from rental real estate activities from",
+   "bbox": [
+    40.39,
+    635.85,
+    50.4,
+    646.59
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "22b",
+   "text": "Identify below the partnerships, estates, or trusts from",
+   "bbox": [
+    50.4,
+    659.85,
+    55.9,
+    670.59
+   ]
+  },
+  {
+   "page": 1,
+   "section": "",
+   "label": "23",
+   "text": "Net rental real estate income (loss). Combine lines",
+   "bbox": [
+    40.39,
+    732.65,
+    50.4,
+    743.39
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "1",
+   "text": "Enter the address and type of each rental real estate",
+   "bbox": [
+    46.6,
+    47.85,
+    51.6,
+    58.59
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "2a",
+   "text": "Gross rents",
+   "bbox": [
+    45.22,
+    240.65,
+    55.38,
+    251.38
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "2b",
+   "text": "Other income related to rental real estate activity",
+   "bbox": [
+    50.05,
+    252.65,
+    55.55,
+    263.38
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "2c",
+   "text": "Total rental real estate income for each property.",
+   "bbox": [
+    50.22,
+    263.85,
+    55.38,
+    274.58
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "3",
+   "text": "Advertising",
+   "bbox": [
+    45.4,
+    300.65,
+    50.4,
+    311.38
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "4",
+   "text": "Auto and travel",
+   "bbox": [
+    45.4,
+    312.64,
+    50.4,
+    323.38
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "5",
+   "text": "Cleaning and maintenance",
+   "bbox": [
+    45.4,
+    324.64,
+    50.4,
+    335.38
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "6",
+   "text": "Commissions",
+   "bbox": [
+    45.4,
+    336.64,
+    50.4,
+    347.38
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "7",
+   "text": "Insurance",
+   "bbox": [
+    45.4,
+    348.64,
+    50.4,
+    359.38
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "8",
+   "text": "Interest (see instructions)",
+   "bbox": [
+    45.4,
+    360.64,
+    50.4,
+    371.38
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "9",
+   "text": "Legal and other professional fees",
+   "bbox": [
+    45.4,
+    372.64,
+    50.4,
+    383.38
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "10",
+   "text": "Real estate taxes",
+   "bbox": [
+    40.39,
+    384.64,
+    50.4,
+    395.38
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "11",
+   "text": "Repairs",
+   "bbox": [
+    40.39,
+    396.64,
+    50.4,
+    407.38
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "12",
+   "text": "Utilities",
+   "bbox": [
+    40.39,
+    408.64,
+    50.4,
+    419.37
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "13",
+   "text": "Wages and salaries",
+   "bbox": [
+    40.39,
+    420.64,
+    50.4,
+    431.37
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "14",
+   "text": "Depreciation (see instructions)",
+   "bbox": [
+    40.39,
+    432.63,
+    50.4,
+    443.37
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "15",
+   "text": "Reserved for future use",
+   "bbox": [
+    40.39,
+    444.63,
+    50.4,
+    455.37
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "16",
+   "text": "Reserved for future use",
+   "bbox": [
+    40.39,
+    456.63,
+    50.4,
+    467.37
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "17",
+   "text": "Other deductions (attach Schedule A (Form 8825))",
+   "bbox": [
+    40.39,
+    468.63,
+    50.4,
+    479.37
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "18",
+   "text": "Total rental real estate expenses for each",
+   "bbox": [
+    40.39,
+    479.83,
+    50.4,
+    490.57
+   ]
+  },
+  {
+   "page": 2,
+   "section": "",
+   "label": "19",
+   "text": "Income or (loss) from each rental real estate",
+   "bbox": [
+    40.39,
+    503.83,
+    50.4,
+    514.57
+   ]
+  }
+ ]
+}

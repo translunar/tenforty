@@ -47,6 +47,11 @@ _FIELDS: dict[str, str] = {
     "box_1_ordinary_business_income": (
         "topmostSubform[0].Page1[0].RightCol[0].Lines1-12[0].f1_21[0]"
     ),
+    # Line 2: Net rental real estate income (loss) — directly below Box 1
+    # (y=672.0 vs Box 1 y=696.0 on 2024-2025 templates).
+    "box_2_net_rental_real_estate": (
+        "topmostSubform[0].Page1[0].RightCol[0].Lines1-12[0].f1_22[0]"
+    ),
     # Part III — Line 17 (Other information), code V (§199A): the code cell
     # holds the literal "V"; the amount cell holds "STMT" because §199A info
     # is furnished on the attached Statement A, not inline (IRS Sch K-1
@@ -119,6 +124,11 @@ _FIELDS_2023: dict[str, str] = {
     # Part III — Line 1: Ordinary business income (loss) (2023: f1_18)
     "box_1_ordinary_business_income": (
         "topmostSubform[0].Page1[0].RightCol[0].Lines1-12[0].f1_18[0]"
+    ),
+    # Part III — Line 2: Net rental real estate income (loss) (2021-2023: f1_19,
+    # directly below Box 1 at y=672.0 vs Box 1 y=696.0).
+    "box_2_net_rental_real_estate": (
+        "topmostSubform[0].Page1[0].RightCol[0].Lines1-12[0].f1_19[0]"
     ),
     # Part III — Line 17 code V. Confirmed by marker-probe renders of BOTH the
     # 2023 and 2021 templates: box 17's first row is f1_87 (code) / f1_88

@@ -122,7 +122,7 @@ Round-trip PDF verification confirms the chain end-to-end: scenario → compute 
 
 Two columns matter and they are not the same thing. **Compute** means a forms-layer module (`tenforty/forms/`) produces the form's lines in the results. **Emit** means a registered PDF mapping (`tenforty/mappings/pdf_*.py`) plus a blank template actually prints the form. Gates ("when ...") decide whether a computed form attaches to a given return.
 
-Every form listed below is Compute-and-Emit for **tax years 2021–2025**; **Form 1120-S and Schedule K-1 (1120-S)** additionally support **tax year 2026** (federal S-corp only; 2026 Form 1040 and 2026 California returns remain refused). No form has a year floor above 2021. (Policy: new features floor at TY2022 unless a later decision says otherwise; the only registered exception is the Schedule C family — Schedule C, Schedule SE, Schedule 2 — floored at TY2021. The sources of truth are `tenforty/years.py` and the mapping catalog; the completeness gate fails if a declared year lacks a template or mapping.) Unsupported years are refused.
+Every form listed below is Compute-and-Emit for **tax years 2021–2025** except **Form 8825**, which is Compute-and-Emit for **tax years 2025–2026** (Rev. December 2025; earlier years require Rev. November 2018 and are refused). **Form 1120-S and Schedule K-1 (1120-S)** additionally support **tax year 2026** (federal S-corp only; 2026 Form 1040 and 2026 California returns remain refused). All other forms support back to 2021. (Policy: new features floor at TY2022 unless a later decision says otherwise; registered exceptions are the Schedule C family — Schedule C, Schedule SE, Schedule 2 — floored at TY2021, and Form 8825, floored at TY2025. The sources of truth are `tenforty/years.py` and the mapping catalog; the completeness gate fails if a declared year lacks a template or mapping.) Unsupported years are refused.
 
 ### Federal individual
 
@@ -152,6 +152,7 @@ Every form listed below is Compute-and-Emit for **tax years 2021–2025**; **For
 | Form | Compute | Emit | Prints when |
 |------|---------|------|-------------|
 | Form 1120-S | yes (2021–2026) | yes (2021–2026) | scenario has an `s_corp_return` |
+| Form 8825 | yes (2025–2026, up to 8 properties; Rev. Dec 2025) | yes (2025–2026) | scenario has `s_corp_return.rental_real_estate` (refuses years < 2025, combined 1040 flow-through, CA rental losses/depreciation adjustments/out-of-state sourcing, ungrouped multi-property activities, undetermined §199A QBI, §280A excess personal use, nonzero line 21 Form 4797 or line 22a pass-through rental) |
 | Schedule K-1 (1120-S) | yes (2021–2026, per-shareholder fan-out) | yes (2021–2026) | one per shareholder |
 
 ### California

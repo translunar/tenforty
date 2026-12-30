@@ -174,6 +174,7 @@ class Form4797UnreachablePremiseTests(unittest.TestCase):
         # (nonzero gain + False refuses; True affirms zero gain).
         self.assertEqual(set(pinned), {
             "SCorpIncome.net_gain_loss_4797",
+            "Form8825Data.net_gain_loss_4797",
             "ScheduleK1.section_1231_gain",
             "TaxReturnConfig.acknowledges_no_section_1231_gain"})
 

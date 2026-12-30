@@ -1220,6 +1220,60 @@ class SCorp199AInfo:
     ubia: float = 0.0
 
 
+@dataclass
+class Form8825Property:
+    """One rental real estate property on IRS Form 8825 (Rev. December 2025).
+
+    Line 1(b) ``property_type`` is an IRS code 1-8 (1=Single-family,
+    2=Multi-family, 3=Vacation/short-term, 4=Commercial, 5=Land,
+    6=Royalties, 7=Self-rental, 8=Other). Line 1(c) ``other_info_code`` is an
+    optional IRS code A-I for acquisitions/dispositions/exchanges.
+    """
+    address: str
+    property_type: int
+    fair_rental_days: int = 0
+    personal_use_days: int = 0
+    other_info_code: str | None = None
+    gross_rents: float = 0.0
+    other_income: float = 0.0
+    advertising: float = 0.0
+    auto_and_travel: float = 0.0
+    cleaning_and_maintenance: float = 0.0
+    commissions: float = 0.0
+    insurance: float = 0.0
+    interest: float = 0.0
+    legal_and_professional: float = 0.0
+    taxes: float = 0.0
+    repairs: float = 0.0
+    utilities: float = 0.0
+    wages_and_salaries: float = 0.0
+    depreciation: float = 0.0
+    other_expenses: float = 0.0
+
+
+@dataclass
+class Form8825Data:
+    """Entity-level Form 8825 rental real estate inputs for an S corporation.
+
+    Supports 1-8 properties (Form 8825 columns A-H) for tax years 2025+
+    (Rev. December 2025). ``net_gain_loss_4797`` (line 21) and
+    ``passthrough_net_rental`` (line 22a) are fail-closed scope-outs:
+    nonzero raises NotImplementedError because supporting Form 4797 /
+    line 22b entity schedules are not modeled.
+
+    ``single_rental_activity`` must be True when more than one property is
+    present (confirming the properties are grouped as a single rental
+    activity, since per-activity passive statements are not modeled).
+    ``all_properties_in_california`` must be True when a California Form 100S
+    return is also prepared (confirming 100% California-source rental income).
+    """
+    properties: list[Form8825Property] = field(default_factory=list)
+    net_gain_loss_4797: float = 0.0
+    passthrough_net_rental: float = 0.0
+    single_rental_activity: bool = False
+    all_properties_in_california: bool = False
+
+
 @dataclass(frozen=True)
 class SCorpCAInputs:
     """CA-side inputs for Form 100S, hung off ``SCorpReturn.ca`` when a CA
@@ -1364,6 +1418,9 @@ class SCorpReturn:
     # the shareholders' figures. None leaves the cell blank.
     total_shares_beginning: float | None = None
     total_shares_end: float | None = None
+    # Form 8825 rental real estate inputs (appended to preserve positional
+    # constructor compatibility on SCorpReturn).
+    rental_real_estate: Form8825Data | None = None
 
 
 class DivergenceSource(str, Enum):
@@ -1515,6 +1572,9 @@ class K1Allocation:
     # Box 16 code D (distributions), the shareholder's pro-rata share of Sch K
     # line 16d. Printed only; basis is tracked externally.
     box_16d_distributions: int = 0
+    # Box 2 (net rental real estate from Form 8825 / Sch K line 2), appended
+    # to preserve positional constructor compatibility on K1Allocation.
+    box_2_net_rental_real_estate: float = 0.0
 
 
 @dataclass(frozen=True)

@@ -375,7 +375,8 @@ class PendingRegistryTests(unittest.TestCase):
 
     FILL_UNIVERSE = (set(CATALOG) | {("federal", "f1040x"),
                                      ("california", "schedule_x"),
-                                     ("federal", "f3115")})
+                                     ("federal", "f3115"),
+                                     ("federal", "f8825")})
 
     def test_fill_universe_is_exactly_pending_or_declared(self):
         declared = {form for form, _key in registry.declared_forms()}
