@@ -222,6 +222,25 @@ class DeductiblePremiumTests(unittest.TestCase):
                     1_000, agi, params.for_status(status)), expected)
 
 
+    def test_the_2021_worksheet_at_both_ends(self):
+        # The official limits, not the invented ones: a partial step counts as
+        # a whole one, and nothing is left above $109,000 ($54,500).
+        for status, agi, expected in (
+                ("single", 100_000, 1_000), ("single", 100_001, 900),
+                ("single", 101_000, 900), ("single", 101_001, 800),
+                ("single", 109_000, 100), ("single", 109_001, 0),
+                ("single", 150_000, 0),
+                ("married_filing_separately", 50_000, 1_000),
+                ("married_filing_separately", 50_001, 900),
+                ("married_filing_separately", 50_501, 800),
+                ("married_filing_separately", 54_500, 100),
+                ("married_filing_separately", 54_501, 0),
+                ("married_filing_separately", 80_000, 0)):
+            with self.subTest(status=status, agi=agi):
+                self.assertEqual(mortgage_insurance.deductible_premium(
+                    1_000, agi, load(2021).for_status(status)), expected)
+
+
 class ScheduleATests(unittest.TestCase):
     LINES = ("sch_a_line_8d_mortgage_insurance",
              "sch_a_line_8e_mortgage_total")

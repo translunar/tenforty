@@ -59,6 +59,16 @@ SOURCES: tuple[str, ...] = (
     '26 U.S.C. 68(f) before its 2025 amendment, quoted in the Amendments '
     'note, and P.L. 119-21 sec. 70111(c); '
     'https://www.law.cornell.edu/uscode/text/26/68',
+    '2021 Instructions for Schedule A, p. A-10 (PDF p.10), line 8d '
+    'limit text and worksheet line 3, https://www.irs.gov/pub/irs-'
+    'prior/i1040sca--2021.pdf',
+    '2021 Instructions for Schedule A, p. A-10 (PDF p.10), Mortgage '
+    'Insurance Premiums Deduction Worksheet line 4, '
+    'https://www.irs.gov/pub/irs-prior/i1040sca--2021.pdf',
+    '2021 Instructions for Schedule A, p. A-10 (PDF p.10), worksheet '
+    'line 5, https://www.irs.gov/pub/irs-prior/i1040sca--2021.pdf. The '
+    'rate is derived, not printed: line 5 divides by $10,000 ($5,000 if'
+    ' married filing separately), in steps of $1,000 ($500)',
 )
 
 ATTESTED: dict[str, object] = {
@@ -79,9 +89,24 @@ ATTESTED: dict[str, object] = {
     "charitable_cash_agi_limit_pct": 0.6,
     "nonitemizer_gift_cap": None,
     "itemized_limitation_threshold": None,
-    "mortgage_insurance_phaseout_start": None,
-    "mortgage_insurance_phaseout_step": None,
-    "mortgage_insurance_phaseout_rate_per_step": None,
+    # "more than $100,000 ($50,000 if married filing separately)"
+    "mortgage_insurance_phaseout_start": {
+        "single": 100000,
+        "married_filing_jointly": 100000,
+        "married_filing_separately": 50000,
+        "head_of_household": 100000,
+        "qualifying_widow": 100000,
+    },
+    # "multiple of $1,000 ($500 if married filing separately)"
+    "mortgage_insurance_phaseout_step": {
+        "single": 1000,
+        "married_filing_jointly": 1000,
+        "married_filing_separately": 500,
+        "head_of_household": 1000,
+        "qualifying_widow": 1000,
+    },
+    # "Divide line 4 by $10,000 ($5,000 if married filing separately)"
+    "mortgage_insurance_phaseout_rate_per_step": 0.1,
     # MFJ (§3.01 Table 1) and HoH (§3.01 Table 2) added 2026-10-15 by dual
     # transcription (A: worktree params fill; B: isolated scratch, pasted here
     # by team-lead; mechanical adjudication: full agreement, brackets 7/7 both
@@ -278,14 +303,7 @@ NOT_APPLICABLE: dict[str, str] = {
     ),
 }
 
-PENDING_TRANSCRIPTION: dict[str, str] = {
-    "mortgage_insurance_phaseout_start":
-        "2021 Schedule A instructions, line 8d",
-    "mortgage_insurance_phaseout_step":
-        "2021 Schedule A instructions, line 8d",
-    "mortgage_insurance_phaseout_rate_per_step":
-        "2021 Schedule A instructions, line 8d",
-}
+PENDING_TRANSCRIPTION: dict[str, str] = {}
 
 
 # Childless earned income credit fields (zero qualifying children): not yet
