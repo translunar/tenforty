@@ -116,7 +116,7 @@ SCH_CA_BLANK_BY_DESIGN = [
      "filer enters a California adjustment (tests/test_ca_part_ii_adjustments.py)"),
     (r"^\[Part II\] (?:[^.]*\. )?Line\s+(?:4|8 ?a|8 ?e|10|11|14)\s*\.\s*Column [BC]\.",
      "Part Two Col B / Col C on the medical, interest and charity lines: blank unless the filer "
-     "enters an adjustment (lines 8a, 8e and 10; lines 4, 11 and 14 are not calculated yet)"),
+     "enters an adjustment (lines 4, 8a, 8e and 10; lines 11 and 14 are not calculated yet)"),
     (r"Column A\. Federal Amounts|Column A\.? *$|Federal Amounts\.",
      "Col A for a line with no federal source in the compute (federal 1b-1i, 2a alimony, 8a-8v, "
      "12/14/16/18/19a/23/24x, 25): blank, as the federal 1040 is blank there"),

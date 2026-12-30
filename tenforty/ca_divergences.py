@@ -45,12 +45,17 @@ SCH_D_ROUTED_LINES: frozenset[str] = frozenset({"Sch D 540", "Schedule D-1"})
 # Schedule CA Part II lines whose entries `forms.sch_ca` calculates. An entry
 # on any other Part II line is refused.
 _CALCULATED_PART_II_LINES: frozenset[str] = frozenset(
-    {"6", "8a", "9", "15", "16", "27"})
+    {"4", "6", "8a", "9", "15", "16", "27"})
 
 # Part II lines that can hold several unrelated items, so one row may be
 # entered more than once if the notes tell the entries apart.
 REPEATABLE_LINES: frozenset[str] = frozenset(
     {"Part II 16", "Part II 21", "Part II 27"})
+
+# Health premiums of a worker California treats as an employee: out of the
+# Part I self-employed deduction, into Part II medical expenses.
+PREMIUMS_PART_I_ID = "se-health-insurance-if-reclassified-as-employee-no"
+PREMIUMS_PART_II_ID = "se-health-insurance-above-line-if-reclassified-as"
 
 CLAIM_OF_RIGHT_ID = "claim-of-right-deduction-or-credit-ca-uses-ca-tax-rate-ss"
 # Schedule CA (540) instructions, all years: a repayment of "$3,000 or less"
@@ -429,6 +434,31 @@ def _check_claim_of_right(amount: float, direction: str | None) -> None:
             f"${CLAIM_OF_RIGHT_LINE_21_MAX:,} or less goes on line 21, where "
             f"the 2% floor applies. Enter it as "
             f"'other-expenses-2-floor-suspended-federally-tcja-ca-doesn'.")
+
+
+def check_reclassified_premiums(
+        divergences: "list[CASchCAAdjustment]", says_none: bool | None) -> None:
+    """Refuse Part II premiums that Part I does not give up, or that the filer
+    says cannot exist (``acknowledges_no_ic_worker_reclassification``)."""
+    amount = {row: sum(d.amount for d in divergences if d.catalog_id == row)
+              for row in (PREMIUMS_PART_I_ID, PREMIUMS_PART_II_ID)}
+    premiums, given_up = amount[PREMIUMS_PART_II_ID], amount[PREMIUMS_PART_I_ID]
+    if not premiums:
+        return
+    if says_none:
+        raise ValueError(
+            f"divergence {PREMIUMS_PART_II_ID!r} is for a worker California "
+            f"treats as an employee, but the scenario sets "
+            f"`acknowledges_no_ic_worker_reclassification: true`, which says "
+            f"there is none. Correct one of them.")
+    if premiums > given_up:
+        raise ValueError(
+            f"divergence {PREMIUMS_PART_II_ID!r} counts {premiums:,.0f} of "
+            f"premiums as medical expenses, but only {given_up:,.0f} is taken "
+            f"out of the self-employed deduction by {PREMIUMS_PART_I_ID!r} "
+            f"(Schedule CA Part I line 17, column B). The same premiums "
+            f"cannot be deducted twice. Premiums the federal return never "
+            f"deducted there belong in its medical expenses.")
 
 
 def refuse_blocked_entry(entry: CatalogEntry) -> None:

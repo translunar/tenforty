@@ -381,9 +381,9 @@ def compute_part_ii_itemized(sch_a_results: dict, adjustments=()) -> dict:
     Start from the federal Schedule A line amounts (``sch_a_results`` — the
     dict returned by ``forms.sch_a.compute``), make the adjustments every
     return needs, and add the filer's own Part II entries (``adjustments``)
-    on lines 6, 8a, 9, 15, 16 and 27:
+    on lines 4, 6, 8a, 9, 15, 16 and 27:
 
-    - **Medical (Part II lines 1–4).** CA conforms to the federal
+    - **Medical (Part II lines 1–4).** Without an entry, CA conforms to the federal
       7.5%-of-AGI floor AND — per the 2024 Schedule CA (540) form — Part II
       line 2's printed instruction is "Enter amount from federal Form 1040 or
       1040-SR, line 11" (FEDERAL AGI). So lines 1–4 replicate federal
@@ -471,7 +471,12 @@ def compute_part_ii_itemized(sch_a_results: dict, adjustments=()) -> dict:
 
     # --- The printed lines, built from the federal lines by the form's rules.
     medical = fed("sch_a_line_4_medical_deductible")
-    line_4 = {"col_a": medical, "subtractions": 0, "additions": 0}
+    # Added expenses share the federal line's floor, 7.5% of federal AGI.
+    ca_medical = max(0, fed("sch_a_line_1_medical_gross")
+                     + entered("4", DivergenceDirection.ADDITION)
+                     - fed("sch_a_line_3_medical_floor"))
+    line_4 = {"col_a": medical, "subtractions": 0,
+              "additions": ca_medical - medical if entries["4"] else 0}
     line_5a = fed("sch_a_line_5a_state_income_tax")
     line_5b = fed("sch_a_line_5b_property_tax")
     line_5c = fed("sch_a_line_5c_personal_property_tax")
@@ -512,7 +517,7 @@ def compute_part_ii_itemized(sch_a_results: dict, adjustments=()) -> dict:
     mortgage = (fed("sch_a_line_8a_mortgage_interest")
                 + adjusted("8a") + adjusted("9"))
     charity = fed("sch_a_line_14_charity_total")
-    total = (medical + ca_taxes + mortgage + charity
+    total = (net(line_4) + ca_taxes + mortgage + charity
              + adjusted("15") + adjusted("16") + adjusted("27"))
 
     # Col A must be the federal Schedule A, line for line.
@@ -528,6 +533,7 @@ def compute_part_ii_itemized(sch_a_results: dict, adjustments=()) -> dict:
     # Each section's printed net (A − B + C) must be the section sum, and
     # line 28 the total Form 540 line 18 takes.
     for line, printed, expected in (
+            ("4", net(line_4), ca_medical if entries["4"] else medical),
             ("7", net(line_7), ca_taxes), ("10", net(line_10), mortgage),
             ("14", net(line_14), charity)):
         _part_ii_must_equal(
@@ -558,6 +564,7 @@ def compute_part_ii_itemized(sch_a_results: dict, adjustments=()) -> dict:
         _part_ii_key("5a", "subtractions"): line_5a,
         _part_ii_key("5b", "col_a"): line_5b,
         _part_ii_key("5c", "col_a"): line_5c,
+        _part_ii_key("4", "additions"): line_4["additions"],
         **columns("6", line_6),
         **columns("8a", line_8a),
         **columns("8d", line_8d),
@@ -583,7 +590,7 @@ def compute_part_ii_itemized(sch_a_results: dict, adjustments=()) -> dict:
         printed.update(_type_keys(line, entries[line]))
 
     return {
-        "sch_ca_part_ii_medical": medical,
+        "sch_ca_part_ii_medical": net(line_4),
         "sch_ca_part_ii_taxes": ca_taxes,
         "sch_ca_part_ii_mortgage": mortgage,
         "sch_ca_part_ii_charity": charity,

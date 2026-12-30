@@ -49,6 +49,7 @@ from tenforty.forms import sch_ca as form_sch_ca
 from tenforty.ca_divergences import (
     check_unaddressed_divergences,
     entry_citation,
+    check_reclassified_premiums,
     resolve_divergence_id,
 )
 from tenforty.models import (
@@ -4010,6 +4011,9 @@ class ReturnOrchestrator:
         # no gate.)
         check_unaddressed_divergences(
             scenario, effective_ca540, scenario.config.year)
+        check_reclassified_premiums(
+            effective_ca540.divergences,
+            scenario.config.acknowledges_no_ic_worker_reclassification)
         part_i, part_ii = form_sch_ca.split_parts(effective_ca540.divergences)
         sch_ca_results = form_sch_ca.compute(
             dataclasses.replace(effective_ca540, divergences=part_i),

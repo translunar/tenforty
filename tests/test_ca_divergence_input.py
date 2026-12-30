@@ -59,7 +59,7 @@ _ONLY_2024_ID = "ca-microbusiness-covid-19-relief-grant-ca-excludes"
 # Part II lines tenforty adjusts by itself. Line 8d is a row only in 2021.
 AUTOMATIC = ("Part II 5a", "Part II 5e", "Part II 8d")
 # Part II lines whose entries are calculated; the rest are refused.
-CALCULATED = ("Part II 6", "Part II 8a", "Part II 9", "Part II 15",
+CALCULATED = ("Part II 4", "Part II 6", "Part II 8a", "Part II 9", "Part II 15",
               "Part II 16", "Part II 27")
 # California joined the federal rule in 2025, so there is nothing to adjust.
 SEATING_ID = "college-athletic-seating-rights-disallowed-federally-tcja"
@@ -225,7 +225,7 @@ class PartIIRefusalTests(unittest.TestCase):
     def test_part_ii_user_divergence_rejected(self):
         self.assertEqual(len(_part_ii_rows()), 173)
         rows = _refused_rows()
-        self.assertEqual(len(rows), 103)
+        self.assertEqual(len(rows), 93)
         for year, entry in rows:
             with self.subTest(year=year, id=entry.id):
                 message = self._refusal(_block(entry), year)
@@ -266,7 +266,7 @@ class PartIIRefusalTests(unittest.TestCase):
                         year).divergences
                     self.assertEqual(loaded.sch_ca_line, entry.sch_ca_line)
                     self.assertEqual(loaded.amount, 5_000.0)
-        self.assertEqual(seen, 70)
+        self.assertEqual(seen, 80)
 
     def test_a_reviewed_part_ii_id_changes_nothing(self):
         federal = {"agi": 80_000.0}

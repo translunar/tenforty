@@ -157,7 +157,7 @@ class PartIIMappingCellsTests(unittest.TestCase):
     def test_part_ii_keys_map_to_the_cells_their_tooltips_name(self):
         for year in CA_YEARS:
             cells = part_ii_cells(_template(year))
-            tokens = {*_expected(year), "5cA", "12A", "8aC", "8eB", "8eC",
+            tokens = {*_expected(year), "4C", "5cA", "12A", "8aC", "8eB", "8eC",
                       *(line + col for line in ("6", "9", "10", "15", "16")
                         for col in "ABC")}
             if year == 2021:

@@ -39,6 +39,9 @@ CA_ONLY = "expenses-of-income-taxed-only-by-ca"
 LEGISLATOR = "state-legislator-travel-ca-overnight-only"
 ADOPTION = "adoption-expenses-claimed-as-ca-credit"
 OLD_LINE_27 = "ca-itemized-adjustments-adoption-nontaxable-income"
+HSA = "medical-expenses-for-hsa-paid-items-federal-disallows-ca"
+PREMIUMS = "se-health-insurance-above-line-if-reclassified-as"
+PREMIUMS_PART_I = "se-health-insurance-if-reclassified-as-employee-no"
 TYPE_CELLS = {  # the write-in boxes: line 6, 21, 27
     2021: ("4031", "5025", "5032"), 2022: ("5014", "6025", "6032"),
     2023: ("5014", "6025", "6032"),
@@ -151,6 +154,82 @@ class WorkedReturnTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertFalse([k for k in self.done[name][1]
                                   if k.endswith("_stmt")])
+
+
+def medical_scenario(year, expenses):
+    base = itemizing_scenario(year)
+    return dataclasses.replace(base, itemized_deductions=dataclasses.replace(
+        base.itemized_deductions, medical_expenses=expenses))
+
+
+def reclassified(scenario):
+    """The filer says California treats them as an employee."""
+    return dataclasses.replace(scenario, config=dataclasses.replace(
+        scenario.config, acknowledges_no_ic_worker_reclassification=False))
+
+
+class MedicalTests(unittest.TestCase):
+    """Line 4 instructions: count these expenses with the other medical
+    expenses, take off 7.5% of federal AGI, and enter the difference from the
+    federal deduction in column C. AGI is 80,000, so the floor is 6,000."""
+
+    def _check(self, year, scenario, entries, changed):
+        results, pdfs = emit_ca(scenario, ca540={"divergences": entries})
+        expected = {t: str(v) for t, v in
+                    {**_expected(year), **changed}.items() if v is not None}
+        self.assertEqual(page(year, pdfs["sch_ca"]), expected)
+        self.assertEqual(results["f540_deduction"], changed["30"])
+        return results
+
+    def test_hsa_expenses_when_other_medical_already_passes_the_floor(self):
+        self._check(2025, itemizing_scenario(2025), [entry(HSA, 1_200)], {
+            "4C": 1_200, "17C": 1_200,
+            **dict.fromkeys(("18", "26", "28", "29", "30"), 27_700)})
+
+    def test_hsa_expenses_fill_the_rest_of_the_floor_first(self):
+        # 5,000 + 2,500 - 6,000 = 1,500. 17A = 10,000 + 4,000 + 2,500.
+        self._check(2023, medical_scenario(2023, 5_000.0),
+                    [entry(HSA, 2_500)], {
+            "1": 5_000, "4A": 0, "4C": 1_500, "17A": 16_500, "17C": 2_500,
+            **dict.fromkeys(("18", "26", "28", "29", "30"), 14_000)})
+
+    def test_hsa_expenses_that_stay_under_the_floor_add_nothing(self):
+        self._check(2022, medical_scenario(2022, 1_000.0),
+                    [entry(HSA, 2_000)], {
+            "1": 1_000, "4A": 0, "17A": 16_500,
+            **dict.fromkeys(("18", "26", "28", "29", "30"), 12_500)})
+
+    def test_premiums_of_a_worker_california_treats_as_an_employee(self):
+        # Part I line 17 column B raises California AGI by 3,000; line 2 of
+        # Part II is still the federal AGI.
+        results = self._check(
+            2024, reclassified(itemizing_scenario(2024)),
+            [entry(PREMIUMS_PART_I, 3_000), entry(PREMIUMS, 2_400)], {
+                "4C": 2_400, "17C": 3_400,
+                **dict.fromkeys(("18", "26", "28", "29", "30"), 28_900)})
+        self.assertEqual(results["sch_ca_ca_agi"], 83_000)
+        self.assertEqual(results["f540_taxable_income"], 54_100)
+
+    def test_both_kinds_share_one_floor(self):
+        # 3,000 + 2,000 + 2,400 - 6,000 = 1,400.
+        self._check(2021, reclassified(medical_scenario(2021, 3_000.0)),
+                    [entry(HSA, 2_000), entry(PREMIUMS_PART_I, 2_400),
+                     entry(PREMIUMS, 2_400)], {
+            "1": 3_000, "4A": 0, "4C": 1_400, "17A": 16_500, "17C": 2_400,
+            **dict.fromkeys(("18", "26", "28", "29", "30"), 13_900)})
+
+    def test_premiums_need_the_part_i_entry_behind_them(self):
+        worker = reclassified(itemizing_scenario(2024))
+        for scenario, entries, words in (
+                (worker, [entry(PREMIUMS, 2_400)], PREMIUMS_PART_I),
+                (worker, [entry(PREMIUMS_PART_I, 2_399),
+                          entry(PREMIUMS, 2_400)], "2,399"),
+                (itemizing_scenario(2024),
+                 [entry(PREMIUMS_PART_I, 3_000), entry(PREMIUMS, 2_400)],
+                 "acknowledges_no_ic_worker_reclassification")):
+            with self.subTest(words):
+                with self.assertRaisesRegex(ValueError, words):
+                    emit_ca(scenario, ca540={"divergences": entries})
 
 
 class EveryYearTests(unittest.TestCase):
