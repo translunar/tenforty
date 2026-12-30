@@ -243,6 +243,7 @@ class NoEffectTests(Case):
                     message = self._asks(
                         lambda: schedule_d(funds=[fund()], lots=lots))
                     self.assertIn(BOX_2C, message)
+                    self.assertNotIn(BOX_2B, message)
                     self.assertNotIn(BOX_2D, message)
 
     def test_zeros_print(self):
@@ -311,7 +312,10 @@ class OtherRouteTests(Case):
                 ({"funds": [fund()]}, self._asks),
                 ({"k1s": [k1()]}, self._asks),
                 ({"funds": [fund(**{**ZEROS, BOX_2D: 1.0})]}, self._refuses),
-                ({"k1s": [k1(**{**K1_ZEROS, BOX_2B: 1.0})]}, self._refuses)):
+                ({"k1s": [k1(**{**K1_ZEROS, BOX_2B: 1.0})]}, self._refuses),
+                # A net gain of zero can still hold a collectibles gain.
+                ({"k1s": [k1(0.0, **{**K1_ZEROS, BOX_2D: 1.0})],
+                  "lots": [sale("Stock", 9_000.0)]}, self._refuses)):
             with self.subTest(parts=str(parts)[:60]), mock.patch.object(
                     self.orch.engine, "compute", side_effect=reached):
                 stops(lambda: self.orch._compute_1040_via_workbook(

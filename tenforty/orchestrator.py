@@ -2507,10 +2507,13 @@ class ReturnOrchestrator:
 
         # FAIL-CLOSED: the workbook is never handed the special-rate part of a
         # fund's or a K-1's gain. Schedule D asks about it, or refuses.
-        if (any(f.capital_gain_distributions
-                for f in effective_scenario.form1099_div)
-                or any(k.net_long_term_capital_gain
-                       for k in effective_scenario.schedule_k1s)):
+        if any(getattr(entry, field, None)
+               for entry in (*effective_scenario.form1099_div,
+                             *effective_scenario.schedule_k1s)
+               for field in (
+                   "capital_gain_distributions", "net_long_term_capital_gain",
+                   "section_1231_gain", "unrecaptured_section_1250_gain",
+                   "section_1202_gain", "collectibles_gain")):
             upstream: UpstreamState = {}
             if self._should_emit_sch_e_part_ii(effective_scenario):
                 _, upstream["k1_fanout"] = form_sch_e_part_ii.compute(
