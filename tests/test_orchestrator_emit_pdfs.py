@@ -151,13 +151,22 @@ class EmitPdfsSchBTests(unittest.TestCase):
             work_dir=self.output_dir / "work",
         )
 
+    def _emit(self, scenario):
+        """Schedule B prints only with both foreign answers, and only when
+        Form 1040 carries its totals."""
+        scenario.config.has_foreign_trust = False
+        return self.orchestrator.emit_pdfs(scenario, {
+            **SAMPLE_RESULTS,
+            "taxable_interest": sum(f.interest for f in scenario.form1099_int),
+            "ordinary_dividends": sum(
+                f.ordinary_dividends for f in scenario.form1099_div),
+        }, self.output_dir)
+
     @unittest.skipUnless(SCH_B_TEMPLATE.exists(), "f1040sb.pdf template not found")
     def test_emits_sch_b_when_interest_over_threshold(self):
         scenario = make_scenario_with_identity()
         scenario.form1099_int = [Form1099INT(payer="Bank", interest=2000.0)]
-        emitted = self.orchestrator.emit_pdfs(
-            scenario, SAMPLE_RESULTS, self.output_dir,
-        )
+        emitted = self._emit(scenario)
         self.assertIn("sch_b", emitted)
         self.assertEqual(emitted["sch_b"].name, "f1040sb_2025.pdf")
         self.assertTrue(emitted["sch_b"].exists())
@@ -169,17 +178,13 @@ class EmitPdfsSchBTests(unittest.TestCase):
         scenario.form1099_div = [
             Form1099DIV(payer="Broker", ordinary_dividends=1600.0),
         ]
-        emitted = self.orchestrator.emit_pdfs(
-            scenario, SAMPLE_RESULTS, self.output_dir,
-        )
+        emitted = self._emit(scenario)
         self.assertIn("sch_b", emitted)
 
     def test_omits_sch_b_when_under_threshold(self):
         scenario = make_scenario_with_identity()
         scenario.form1099_int = [Form1099INT(payer="Bank", interest=100.0)]
-        emitted = self.orchestrator.emit_pdfs(
-            scenario, SAMPLE_RESULTS, self.output_dir,
-        )
+        emitted = self._emit(scenario)
         self.assertNotIn("sch_b", emitted)
 
     @unittest.skipUnless(SCH_B_TEMPLATE.exists(), "f1040sb.pdf template not found")
@@ -189,9 +194,7 @@ class EmitPdfsSchBTests(unittest.TestCase):
             Form1099INT(payer="Bank A", interest=900.0),
             Form1099INT(payer="Bank B", interest=800.0),
         ]
-        emitted = self.orchestrator.emit_pdfs(
-            scenario, SAMPLE_RESULTS, self.output_dir,
-        )
+        emitted = self._emit(scenario)
         reader = pypdf.PdfReader(str(emitted["sch_b"]))
         field_values = {
             name: (f.get("/V") or "")

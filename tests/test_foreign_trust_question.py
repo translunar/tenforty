@@ -1,7 +1,8 @@
 """Schedule B line 8 (from 2026): was there a foreign trust?
 
 Every 2026 individual return must answer before it is computed, because the
-form requires Part III for a foreign trust at any amount. An S corporation file
+form requires Part III for a foreign trust at any amount. Earlier years are in
+test_sch_b_all_years.py. An S corporation file
 is not asked. "Yes" refuses at load. The year is synthetic.
 """
 import tempfile
@@ -73,15 +74,6 @@ class LoadTests(_Case):
                 with self.assertRaisesRegex(ValueError, "true or false"):
                     self._load(answer)
 
-    def test_an_answer_before_2026_refuses(self):
-        self.assertEqual(years.FOREIGN_TRUST_QUESTION_FIRST_YEAR, 2026)
-        for year in years.FEDERAL_YEARS:
-            for answer in (True, False):
-                with self.subTest(year=year, answer=answer):
-                    with self.assertRaisesRegex(ValueError, "remove it"):
-                        self._load(answer, year)
-            self.assertIsNone(self._load(year=year).config.has_foreign_trust)
-
 
 class SCorporationTests(_Case):
     def test_an_s_corporation_file_is_not_asked(self):
@@ -116,7 +108,7 @@ class PrintTests(_Case):
                         orch.run_full_return(scenario, self.tmp / "out")
                     self.assertFalse((self.tmp / "out").exists())
 
-    def test_earlier_years_are_not_asked(self):
+    def test_earlier_years_are_asked_only_by_schedule_b(self):
         for year in years.FEDERAL_YEARS:
             with self.subTest(year=year):
                 refuse_unless_foreign_answers_are_no(

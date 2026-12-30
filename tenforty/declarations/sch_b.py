@@ -72,6 +72,18 @@ def _unserved(section, line, description, meaning, kind):
                         single_state_reason=f"unmodeled: {meaning}")
 
 
+_NO_BOX = ("forms/sch_b._part_iii sets this key on every Schedule B, and no "
+           "Schedule B prints without both answers, so its nothing state is "
+           "unreachable")
+
+
+def _no_box(line, description, key, phrase):
+    return DeclaredLine(
+        line=line, description=description, key=key, kind="checkbox",
+        section=P3, anchor=NearLabel(phrase, LabelRelation.RIGHT_OF),
+        single_state="value", single_state_reason=_NO_BOX)
+
+
 _ROW = ("payer-row ruling 2026-10-19 (S2): positional locator {loc} for "
         "unlabeled payer row {i} of inventory line {line}; the bracketed "
         "index is a locator, not printed text")
@@ -158,22 +170,22 @@ _LINES_2021 = (
            mef="TotalOrdinaryDividendsAmt",
            anchor=NearLabel("Add the amounts on line 5.",
                             LabelRelation.AFTER_WRAPPED)),
-    # --- Part III: Foreign Accounts and Trusts (no keys) --------------------
-    # Unserved, so no anchors: the Yes/No boxes sit under the Part III
-    # "Yes"/"No" column captions (629.9 in 2021), not beside per-line ones.
-    _unserved(P3, "7a", "At any time during 2021, did you have a financial "
-              "interest in or signature authority over",
-              "Yes/No: financial interest in or signature authority over a "
-              "foreign financial account; and Yes/No: required to file "
-              "FinCEN Form 114", "checkbox"),
+    # --- Part III: Foreign Accounts and Trusts --------------------------------
+    # tenforty ticks "No" on line 7a's own question and on line 8. The
+    # follow-up question under 7a stays blank: it applies only to a "Yes". Each
+    # box is on the last row of its question, under the "Yes" or "No" column
+    # caption, which no anchor can express, so the anchor proves the row and
+    # tests/test_sch_b_all_years.py the column.
+    _no_box("7a", "At any time during 2021, did you have a financial "
+            "interest in or signature authority over", "foreign_accounts_no",
+            "country? See instructions"),
     _unserved(P3, "7b", "If you are required to file FinCEN Form 114, enter "
               "the name of the foreign country",
               "name of the foreign country where the account is located",
               "text"),
-    _unserved(P3, "8", "During 2021, did you receive a distribution from, or "
-              "were you the grantor of, or transferor",
-              "Yes/No: distribution from, grantor of, or transferor to a "
-              "foreign trust", "checkbox"),
+    _no_box("8", "During 2021, did you receive a distribution from, or were "
+            "you the grantor of, or transferor", "foreign_trust_no",
+            "to file Form 3520. See instructions"),
 )
 
 _NOT_PRINTED = {
@@ -246,33 +258,10 @@ _D2024 = _redescribe(_D2023, 2024, _year_text(2024))
 _D2025 = _redescribe(_D2024, 2025, _year_text(2025))
 
 
-# 2026: tenforty ticks "No" on line 7a's own question and on line 8 (every
-# 2026 return must answer both no). The follow-up question under 7a stays
-# blank: it applies only to a "Yes". Each box is on the last row of its
-# question, under the "Yes" or "No" column caption, which no anchor can
-# express, so the anchor proves the row; the printed-line gate
-# (tests/fixtures/printed_lines/f1040sb_2026.yaml) proves the column.
-_NO_BOX = ("forms/sch_b._part_iii sets this key on every 2026 Schedule B, "
-           "and no return prints without both answers, so its nothing state "
-           "is unreachable")
-
-
-def _no_box(line, description, key, phrase):
-    return DeclaredLine(
-        line=line, description=description, key=key, kind="checkbox",
-        section=P3, anchor=NearLabel(phrase, LabelRelation.RIGHT_OF),
-        single_state="value", single_state_reason=_NO_BOX)
-
-
-_TEXT_2026 = _year_text(2026)
-_D2026 = _redescribe(
-    derive(_D2025, 2026, drop=((P3, "7a"), (P3, "8")), add=(
-        _no_box("7a", _TEXT_2026[P3, "7a"], "foreign_accounts_no",
-                "country? See instructions"),
-        _no_box("8", _TEXT_2026[P3, "8"], "foreign_trust_no",
-                "to file Form 3520. See instructions"))),
-    2026, {(P3, "7b"): ("If you are required to file FinCEN Form 114, list "
-                        "the name(s) of the foreign country(ies)")})
+_D2026 = _redescribe(_D2025, 2026, {
+    **_year_text(2026),
+    (P3, "7b"): ("If you are required to file FinCEN Form 114, list the "
+                 "name(s) of the foreign country(ies)")})
 
 DECLARATIONS = {decl.key: decl for decl in
                 (_D2021, _D2022, _D2023, _D2024, _D2025, _D2026)}

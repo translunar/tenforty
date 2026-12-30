@@ -1,11 +1,9 @@
 """PDF field mapping for IRS Schedule B (Interest and Ordinary Dividends).
 
-Parts I and II, and from 2026 the "No" boxes on Part III lines 7a and 8. The
-rest of Part III (Foreign Accounts and Trusts) is not
-implemented in tenforty v1; the scope-out is enforced at scenario load
-via ``TaxReturnConfig.has_foreign_accounts``, so any
-scenario reaching this mapping has already attested ``False``. Part III
-/ FinCEN 114 (FBAR) support is tracked as a follow-up.
+Parts I and II, and the "No" boxes on Part III lines 7a and 8. The rest of Part
+III (Foreign Accounts and Trusts) is not implemented: a "yes" to either
+question refuses at scenario load. FinCEN 114 (FBAR) support is tracked as a
+follow-up.
 
 The 2025 Sch B PDF uses flat, sequential field names (``f1_01`` through
 ``f1_66``) rather than row-grouped names (e.g. ``Row1.f1_X``), so the
@@ -86,6 +84,9 @@ def _build_fields() -> dict[str, str]:
         "excludable_savings_bond": f"{_PAGE1}.f1_32[0]",
         "taxable_interest": f"{_PAGE1}.f1_33[0]",
         "total_ordinary_dividends": f"{_PAGE1}.f1_64[0]",
+        # Line 7a's own question; its follow-up question is c1_2.
+        "foreign_accounts_no": f"{_PAGE1}.c1_1[1]",
+        "foreign_trust_no": f"{_PAGE1}.c1_3[1]",
     }
     for i, (payer, amount) in enumerate(_INTEREST_ROW_FIELDS, start=1):
         m[f"interest_payer_{i}"] = payer
@@ -96,11 +97,14 @@ def _build_fields() -> dict[str, str]:
     return m
 
 
-# 2024 and 2025 Schedule B PDFs share identical topmostSubform/Page1
-# structure with the same Line1_ReadOrder and ReadOrderControl subform
-# containers (pinned by tests/test_mapping_year_identity.py); one payload
-# serves both years.
+# The 2023, 2024 and 2025 PDFs name every mapped field alike except line 7a's
+# boxes, which 2025 nests in a subform (pinned by
+# tests/test_mapping_year_identity.py).
 _FIELDS: dict[str, str] = _build_fields()
+_FIELDS_2025: dict[str, str] = {
+    **_FIELDS,
+    "foreign_accounts_no": f"{_PAGE1}.TagcorrectingSubform[0].c1_1[1]",
+}
 
 
 class PdfSchB(PdfFormMapping[dict[str, str]]):
@@ -108,19 +112,18 @@ class PdfSchB(PdfFormMapping[dict[str, str]]):
 
     _FORM_NAME = "Schedule B"
     # 2023's field tree is byte-identical to 2024's (verified: identical
-    # AcroForm field-path sets), so one payload serves all three years.
+    # AcroForm field-path sets).
     _MAPPINGS: dict[int, dict[str, str]] = {
-        2023: _FIELDS, 2024: _FIELDS, 2025: _FIELDS,
+        2023: _FIELDS, 2024: _FIELDS, 2025: _FIELDS_2025,
     }
-    _CHECKBOX_STATES: dict[int, dict[str, str]] = {
-        2026: {"foreign_accounts_no": "/2", "foreign_trust_no": "/2"},
-    }
+    # The same in every year's PDF.
+    _CHECKBOX_STATES = {"foreign_accounts_no": "/2", "foreign_trust_no": "/2"}
 
     @classmethod
     def get_checkbox_states(cls, year: int) -> dict[str, str]:
-        """Key -> the box's "on" state; empty before 2026."""
+        """Key -> the box's "on" state."""
         cls.get_mapping(year)       # refuses a year with no mapping
-        return cls._CHECKBOX_STATES.get(year, {})
+        return cls._CHECKBOX_STATES
 
 # 2022's Schedule B keeps 2023's identical field-NAME inventory and mapped paths.
 # Its geometry differs only in one Part III field (f1_65, the first line 7b
@@ -202,15 +205,13 @@ PdfSchB._MAPPINGS[2021] = {
     "dividend_amount_16": "topmostSubform[0].Page1[0].f1_65[0]",
 
     "total_ordinary_dividends": "topmostSubform[0].Page1[0].f1_66[0]", # line 6
+
+    "foreign_accounts_no": "topmostSubform[0].Page1[0].c1_1[1]",      # line 7a
+    "foreign_trust_no": "topmostSubform[0].Page1[0].c1_3[1]",         # line 8
 }
 
-# 2026, read from pdfs/federal/2026/f1040sb.probe.pdf: Parts I and II kept
-# 2025's fields and lines. New here are the "No" boxes of lines 7a and 8.
-PdfSchB._MAPPINGS[2026] = {
-    **_FIELDS,
-    "foreign_accounts_no": f"{_PAGE1}.TagcorrectingSubform[0].c1_1[1]",
-    "foreign_trust_no": f"{_PAGE1}.c1_3[1]",
-}
+# 2026, read from pdfs/federal/2026/f1040sb.probe.pdf: 2025's fields and lines.
+PdfSchB._MAPPINGS[2026] = PdfSchB._MAPPINGS[2025]
 
 
 def _row_count(year: int, prefix: str) -> int:

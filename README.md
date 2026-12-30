@@ -132,7 +132,7 @@ Every form listed below is Compute-and-Emit for **tax years 2021–2025**; **For
 | Schedule 1 | yes | yes | line 10 or line 26 nonzero |
 | Schedule 2 | yes | yes, native path only | excess-APTC repayment, SE tax, or Additional Medicare Tax nonzero; workbook-path returns print the totals on the 1040 with no Schedule 2 |
 | Schedule A | yes | yes | itemized total beats the standard deduction |
-| Schedule B (Parts I–II; from 2026, "No" on Part III lines 7a and 8) | yes | yes | interest or dividends ≥ $1,500 |
+| Schedule B (Parts I–II, and "No" on Part III lines 7a and 8) | yes | yes | interest or dividends ≥ $1,500 |
 | Schedule C | yes, native path only (one per business); a married-filing-jointly return refuses | yes (one PDF per business) | any Schedule C business |
 | Schedule D | yes | yes | any 1099-B transactions, or a capital gain or loss on a K-1 |
 | Schedule E Part I (rentals) and Part II (K-1s) | yes | yes | any rental property or K-1; Part II holds up to 4 K-1 rows |
@@ -187,7 +187,7 @@ tenforty does not model the forms below. A scenario that would need one is refus
 
 - **Federal credits and taxes:** Form 6251 (AMT; a scenario that could owe it needs `acknowledges_no_federal_amt`), Schedule 3 (not emitted), Form 8812 / child tax credit (not modeled; returns with dependents refuse), EIC beyond the native childless 2022–2025 single/MFJ support (2021 EIC-possible returns refuse), Form 8863 (education credits), Form 2441, Form 8880, Form 5695, Form 1116, Form 8960 (NIIT), Form 5329, Form 2210, Schedule H.
 - **Income and basis forms:** Form 1099-R / retirement distributions, Form 8606, Form 8889 (HSA), SSA-1099, W-2G, Form 4797, Schedule F, Form 6252, Form 8615, Form 8283, Form 8839.
-- **Business forms:** Form 8995-A (over-threshold QBI; refused), Form 8829 (home office; refused), Form 6198 (at-risk; attestation), Form 7203 (S-corp basis; attestation, hand-attach), Form 461 (excess business loss; refused over threshold), 1120-S Schedules L, M-1, M-2, M-3 and Form 1125-A/E (attested out), Schedule E Part II continuation sheets (more than 4 K-1s; refused unless attested, and rows beyond D are dropped), Schedule B Part III / FBAR (a true `has_foreign_accounts` or, from 2026, `has_foreign_trust` is refused).
+- **Business forms:** Form 8995-A (over-threshold QBI; refused), Form 8829 (home office; refused), Form 6198 (at-risk; attestation), Form 7203 (S-corp basis; attestation, hand-attach), Form 461 (excess business loss; refused over threshold), 1120-S Schedules L, M-1, M-2, M-3 and Form 1125-A/E (attested out), Schedule E Part II continuation sheets (more than 4 K-1s; refused unless attested, and rows beyond D are dropped), Schedule B Part III / FBAR (a true `has_foreign_accounts` or `has_foreign_trust` is refused; `has_foreign_trust` must be answered for a return that prints Schedule B, and for every return from 2026).
 - **California:** Schedule P (540) AMT, FTB 3853 (health-care coverage penalty; a stated coverage gap is refused), Form 540NR, Form 100X (CA S-corp amendment; the amended 100S and K-1 are emitted with a READ-FIRST note), and the other CA scope-outs enforced as attestations (NOL carryover, depreciation and IRA-basis divergences, RDP status, excess business loss carryover, §1031 personal property, worker reclassification, other-state tax credit, RRB, paid family leave; see `_CA_ATTESTATIONS` in `tenforty/attestations.py`).
 - **Other states:** none.
 

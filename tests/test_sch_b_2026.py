@@ -28,10 +28,10 @@ _NO_7A, _NO_8 = "TagcorrectingSubform[0].c1_1[1]", "c1_3[1]"
 
 
 def full_return(interest=(1_200.25, 900.25), dividends=(400.50, 350.50),
-                k1s=(), **config):
+                k1s=(), year=2026, **config):
     """Wages, interest over $1,500 and dividends."""
     scenario = _scenario(
-        wages=62_000.0,
+        year=year, wages=62_000.0,
         form1099_int=[Form1099INT(payer=f"Synthetic Bank {n}", interest=a)
                       for n, a in enumerate(interest, 1)],
         form1099_div=[Form1099DIV(payer=f"Synthetic Fund {n}",
@@ -210,12 +210,6 @@ class PartIIITests(_Case):
                         {b: values[b] for b in boxes.values()},
                         {b: b != box or answer is False
                          for b in boxes.values()})
-
-    def test_earlier_years_have_no_part_iii_values(self):
-        for year in years.FEDERAL_YEARS:
-            with self.subTest(year=year):
-                self.assertFalse({"foreign_accounts_no", "foreign_trust_no"}
-                                 & set(sch_b.compute(_scenario(year=year), {})))
 
 
 class RoundingTests(_Case):

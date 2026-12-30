@@ -689,9 +689,9 @@ class TaxReturnConfig:
     # Sch B Part III (FBAR) scope-out attestation. None → scenario omitted it
     # and load_scenario raises; True → raises NotImplementedError; False → OK.
     has_foreign_accounts: bool | None = None
-    # Schedule B line 8 (TY2026 on): a distribution from, or being grantor of
-    # or transferor to, a foreign trust. Handled like has_foreign_accounts: a
-    # 2026 return must answer to load, and True refuses. False prints "No".
+    # Schedule B line 8: a distribution from, or being grantor of or transferor
+    # to, a foreign trust. True refuses; False prints "No". Unanswered refuses
+    # every return from 2026, and in earlier years only a printed Schedule B.
     has_foreign_trust: bool | None = None
     # Sch A line 5a scope-out attestation. None → load_scenario raises. True →
     # scenario accepts the state-income-tax-only 5a path (sch_a.compute logs

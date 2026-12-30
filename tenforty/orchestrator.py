@@ -56,7 +56,7 @@ from tenforty.models import (
 from tenforty.forms import sch_d_540 as form_sch_d_540
 from tenforty.forms import f540 as form_f540
 from tenforty.forms import ftb3532 as form_ftb3532
-from tenforty.filing.names import printed_names
+from tenforty.filing.names import names_on_return, printed_names
 from tenforty.filing.pdf import PdfFiller
 from tenforty.form_1040_sources import (
     FIRST_YEAR as FORM_1040_SOURCES_FIRST_YEAR)
@@ -187,9 +187,10 @@ def _flatten_sch_b_rows(sch_b_values: dict) -> dict:
     return flat
 
 
-def refuse_schedule_b_total_mismatch(sch_b_values: dict, results: dict) -> None:
-    """Refuse a Schedule B whose totals are not the Form 1040 lines they are
-    carried to."""
+def _schedule_b_total_mismatch(
+        sch_b_values: dict, results: dict) -> str | None:
+    """The refusal for a Schedule B whose totals are not the Form 1040 lines
+    they are carried to, or None."""
     wrong = [
         f"Schedule B line {line} is {sch_b_values[key]}, but Form 1040 line "
         f"{f1040_line} is {results.get(f1040_key)}"
@@ -197,11 +198,19 @@ def refuse_schedule_b_total_mismatch(sch_b_values: dict, results: dict) -> None:
             ("4", "taxable_interest", "2b", "taxable_interest"),
             ("6", "total_ordinary_dividends", "3b", "ordinary_dividends"))
         if sch_b_values[key] != results.get(f1040_key)]
-    if wrong:
-        raise NotImplementedError(
-            f"schedule_b_total_mismatch: {'; '.join(wrong)}. The two must "
-            f"agree, so this is an error in tenforty, not in your scenario. "
-            f"Nothing was written.")
+    if not wrong:
+        return None
+    return (f"schedule_b_total_mismatch: {'; '.join(wrong)}. The two must "
+            f"agree, so this is an error in tenforty, not in your scenario.")
+
+
+def _names_or_refusal(config: TaxReturnConfig, template: Path,
+                      field_path: str, form: str) -> tuple[str, str | None]:
+    """The name line, and the refusal when the names do not fit its box."""
+    try:
+        return printed_names(config, template, field_path, form), None
+    except NotImplementedError as refusal:
+        return " & ".join(names_on_return(config)), str(refusal)
 
 
 def _make_k1_from_1120s_allocation(alloc: K1Allocation) -> ScheduleK1:
@@ -341,21 +350,29 @@ def refuse_unanswered_work_authorization(config: TaxReturnConfig) -> None:
             "Either answer prints; tenforty never answers it for you.")
 
 
-def refuse_unless_foreign_answers_are_no(config: TaxReturnConfig) -> None:
-    """Refuse to print a return whose foreign account or foreign trust
-    question is not answered "no", from the year Schedule B prints both. The
-    loader asks first; this covers a return built in code."""
-    from tenforty import years
-    if config.year < years.FOREIGN_TRUST_QUESTION_FIRST_YEAR:
-        return
-    if not_no := [key for key in ("has_foreign_accounts", "has_foreign_trust")
-                  if getattr(config, key) is not False]:
-        raise NotImplementedError(
-            "foreign_questions_not_no: Schedule B lines 7a and 8 ask about "
+def _foreign_answers_not_no(config: TaxReturnConfig) -> str | None:
+    """The refusal for a return whose foreign account or foreign trust
+    question is not answered "no", or None. The loader asks first; this covers
+    a return built in code, and a 2021-2025 file with no trust answer."""
+    not_no = [key for key in ("has_foreign_accounts", "has_foreign_trust")
+              if getattr(config, key) is not False]
+    if not not_no:
+        return None
+    return ("foreign_questions_not_no: Schedule B lines 7a and 8 ask about "
             "foreign accounts and foreign trusts, and tenforty supports only "
             "a return that answers no to both. Not answered false in the "
             "scenario config: " + ", ".join(f"`{key}`" for key in not_no)
-            + ". Nothing was written.")
+            + ".")
+
+
+def refuse_unless_foreign_answers_are_no(config: TaxReturnConfig) -> None:
+    """From the year every return must answer, refuse to print any form
+    without both. Earlier years refuse only Schedule B itself."""
+    from tenforty import years
+    if config.year < years.FOREIGN_TRUST_QUESTION_FIRST_YEAR:
+        return
+    if refusal := _foreign_answers_not_no(config):
+        raise NotImplementedError(refusal)
 
 
 # First tax year with the Schedule 1-A seniors deduction, which tenforty
@@ -2911,32 +2928,32 @@ class ReturnOrchestrator:
 
         if _prepare("4868"):
             f4868_values = form_4868.compute(scenario, upstream=upstream)
-            if year >= year_manifest.BOTH_NAMES_FIRST_YEAR:
-                f4868_values["full_name"] = printed_names(
-                    scenario.config, _fed("f4868.pdf"),
-                    Pdf4868.get_mapping(year)["full_name"], "Form 4868")
+            f4868_values["full_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f4868.pdf"),
+                Pdf4868.get_mapping(year)["full_name"], "Form 4868")
             specs.append(_FederalFormSpec(
                 name="4868", template=_fed("f4868.pdf"),
                 output_name=f"f4868_{year}.pdf",
                 form=("federal", "4868"), key=year,
                 fill_spec=fill_spec_for(Pdf4868, year),
                 values=f4868_values,
+                refusal=names_refusal,
             ))
 
         if self._should_emit_sch_b(scenario, results) and _prepare("sch_b"):
             sch_b_values = form_sch_b.compute(scenario, upstream=upstream)
-            if year >= year_manifest.BOTH_NAMES_FIRST_YEAR:
-                sch_b_values["taxpayer_name"] = printed_names(
-                    scenario.config, _fed("f1040sb.pdf"),
-                    PdfSchB.get_mapping(year)["taxpayer_name"], "Schedule B")
-            if year >= year_manifest.ROUND_ONLY_TOTALS_FIRST_YEAR:
-                refuse_schedule_b_total_mismatch(sch_b_values, results)
+            sch_b_values["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f1040sb.pdf"),
+                PdfSchB.get_mapping(year)["taxpayer_name"], "Schedule B")
             specs.append(_FederalFormSpec(
                 name="sch_b", template=_fed("f1040sb.pdf"),
                 output_name=f"f1040sb_{year}.pdf",
                 form=("federal", "sch_b"), key=year,
                 fill_spec=fill_spec_for(PdfSchB, year),
                 values=_flatten_sch_b_rows(sch_b_values),
+                refusal=(_foreign_answers_not_no(scenario.config)
+                         or _schedule_b_total_mismatch(sch_b_values, results)
+                         or names_refusal),
             ))
 
         if self._should_emit_sch_d(scenario) and _prepare("sch_d"):
@@ -4450,43 +4467,9 @@ class ReturnOrchestrator:
         sch_e_part_ii's per-entity-type classification of which K-1s
         contribute -- a copy that rots the moment that classification changes.
 
-        "The lines it gates" is the whole of the claim, and it is deliberately
-        NOT "the figure Schedule B prints". Those CAN be different numbers,
-        because the two are rounded by different conventions: Schedule B
-        rounds each payer and sums the rounded figures, while the 1099 leg of
-        compute_income_preamble rounds once over the raw sum.
-
-        This docstring deliberately states NO rule for when the two agree.
-        That condition carries caveats, and it lives in exactly ONE place --
-        ``K1ScheduleBEmitPathAgreesWith1040Tests`` in
-        tests/test_k1_ordinary_income_totals.py. Read it there; do not
-        reconstruct it here from the two rows below. (Every earlier attempt to
-        state the rule in two places produced two texts that disagreed.)
-
-        Two measured examples, native path, single filer, two 1099-INTs,
-        no K-1:
-
-            2 x 749.60   line 2b = 1499   Sch B line 4 = 1500   gate declines
-            2 x 750.25   line 2b = 1501   Sch B line 4 = 1500   gate fires
-
-        The gate follows line 2b, so in the first row it declines while the
-        Schedule B that would have printed totals 1,500. Judged against the
-        predicate this method actually implements -- ``>= 1500.0`` applied to
-        line 2b -- that is the predicate answering correctly: line 2b is
-        1,499, which is below 1,500. Note the basis matters here, because
-        ``>=`` is inclusive: measured, a return whose line 2b is exactly 1,500
-        (two 1099-INTs at 750.00) makes this gate FIRE. So "1,499.20 is not
-        over $1,500" would be the wrong justification -- it reasons from the
-        IRS's "over $1,500" wording, which is not the predicate below.
-        Whether ``>=`` or "over" is correct is a PRE-EXISTING question this
-        method's change neither created nor settles; it is chartered as
-        follow-up unit (p), which owns it.
-
-        The 1040-vs-Schedule-B rounding split is likewise real and
-        pre-existing, chartered as follow-up unit (n) -- the 1099 leg's
-        round-once-over-the-raw-sum convention. Whichever convention
-        (n) settles on, this gate keeps tracking lines 2b/3b by reference and
-        needs no edit -- which is the actual value of reading by reference.
+        Schedule B's own totals are the same figures: both forms add the
+        cents and round once, and a printed Schedule B that disagrees with
+        the 1040 refuses (``_schedule_b_total_mismatch``).
 
         ⚠️ SCOPE -- the no-drift guarantee above is NATIVE-PATH ONLY. It does
         NOT hold on the XLSX workbook path, which _compute_1040_pipeline uses
@@ -4496,9 +4479,9 @@ class ReturnOrchestrator:
         and ..._ordinary_dividends, but F1040.INPUTS carries no such keys, and
         oracle.engine drops unmapped input keys silently. So for that filer
         class this gate reads a value NAMED like a total that is in fact the
-        1099 slice, while the Schedule B emitted in the same packet DOES carry
-        the K-1 payers (form_sch_b.compute receives the fanout regardless of
-        which 1040 path ran). The $1,400-on-a-1099 + $1,400-on-a-K-1 case is
+        1099 slice, while Schedule B itself DOES carry the K-1 payers
+        (form_sch_b.compute receives the fanout regardless of which 1040 path
+        ran), so when the gate fires the mismatch check refuses the return. The $1,400-on-a-1099 + $1,400-on-a-K-1 case is
         therefore still unfixed for a filer outside that grid, and their
         K-1 interest/dividends are still outside AGI.
 

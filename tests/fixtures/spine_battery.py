@@ -32,7 +32,6 @@ from tenforty.models import (
 from tenforty.params.federal import load as load_params
 from tenforty.orchestrator import _SCHEDULE_1A_FIRST_YEAR
 from tenforty.params import f8962 as f8962_params
-from tenforty.years import FOREIGN_TRUST_QUESTION_FIRST_YEAR
 from tests.helpers import hoh_facts, scope_out_attestation_defaults
 
 
@@ -57,8 +56,7 @@ def _battery_config(year: int, status: FilingStatus = FilingStatus.SINGLE,
     # Answered so emit-path battery tests clear the 1040 digital-assets
     # refusal (compute never reads it).
     defaults["digital_assets"] = False
-    if year >= FOREIGN_TRUST_QUESTION_FIRST_YEAR:
-        defaults["has_foreign_trust"] = False
+    defaults["has_foreign_trust"] = False
     if status is FilingStatus.MARRIED_FILING_JOINTLY:
         defaults.update(
             spouse_first_name="Example",

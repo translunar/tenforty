@@ -110,21 +110,10 @@ EIC_DECLINABLE_YEARS: tuple[int, ...] = (2026,)
 WORK_AUTHORIZATION_QUESTION_FIRST_YEAR: int = 2026
 
 
-# First tax year whose returns must say whether there was a foreign trust
-# (Schedule B line 8). Earlier forms ask too, but tenforty prints their Part
-# III blank.
+# First tax year whose every return must say whether there was a foreign trust
+# (Schedule B line 8). In earlier years only a return that prints Schedule B
+# must, so that scenario files written before the question still work.
 FOREIGN_TRUST_QUESTION_FIRST_YEAR: int = 2026
-
-
-# First tax year whose interest and dividend totals (Form 1040 lines 2b, 3a and
-# 3b, Schedule B lines 4 and 6) add the cents and round once. Earlier years round
-# some amounts first, and the two forms can differ by a dollar or more.
-ROUND_ONLY_TOTALS_FIRST_YEAR: int = 2026
-
-
-# First tax year whose Form 4868 and Schedule B name both spouses of a joint
-# return (tenforty/filing/names.py). Earlier years print the filer alone.
-BOTH_NAMES_FIRST_YEAR: int = 2026
 
 
 # First tax year whose Form 1040 has a line for Form 1062 (line 24b), and so

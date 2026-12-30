@@ -2817,16 +2817,11 @@ def _foreign_trust_question(year: int) -> str:
 
 
 def _unusable_foreign_trust_answer(s: Scenario) -> list[str]:
-    answer, year = s.config.has_foreign_trust, s.config.year
-    if year < _years.FOREIGN_TRUST_QUESTION_FIRST_YEAR:
-        return [] if answer is None else [
-            f"config.has_foreign_trust is stated on a tax year {year} return, "
-            f"but tenforty asks it from "
-            f"{_years.FOREIGN_TRUST_QUESTION_FIRST_YEAR}; remove it"]
+    answer = s.config.has_foreign_trust
     if answer is None or isinstance(answer, bool):
         return []
     return [f"config.has_foreign_trust must be true or false; got {answer!r}. "
-            f"{_foreign_trust_question(year)}"]
+            f"{_foreign_trust_question(s.config.year)}"]
 
 
 def _unanswered_foreign_trust(s: Scenario) -> list[str]:
@@ -2840,8 +2835,7 @@ def _unanswered_foreign_trust(s: Scenario) -> list[str]:
 
 
 def _foreign_trust(s: Scenario) -> list[str]:
-    if (s.config.year < _years.FOREIGN_TRUST_QUESTION_FIRST_YEAR
-            or s.config.has_foreign_trust is not True):
+    if s.config.has_foreign_trust is not True:
         return []
     return [_foreign_trust_question(s.config.year)]
 

@@ -1,8 +1,7 @@
 """The names a form prints in its "name(s)" box.
 
-A joint return names both spouses, in the order Form 1040 prints them. Forms
-from ``years.BOTH_NAMES_FIRST_YEAR`` on should take their name line from
-``printed_names``; earlier years print the filer's name alone.
+A joint return names both spouses, in the order Form 1040 prints them. Form
+4868 and Schedule B take their name line from ``printed_names``.
 """
 from pathlib import Path
 
@@ -55,4 +54,4 @@ def printed_names(config: TaxReturnConfig, template: Path,
         f"name box, and {' & '.join(names)!r} is longer. tenforty will not "
         f"print a name that is cut off. Shorten the names in the scenario "
         f"config (for example, drop a middle initial), or prepare this "
-        f"form outside tenforty. Nothing was written.")
+        f"form outside tenforty.")

@@ -25,6 +25,7 @@ from tenforty.verification.pending import PENDING_DECLARATIONS
 REPO_ROOT = Path(__file__).resolve().parents[1]
 YEARS = (2021, 2022, 2023, 2024, 2025)
 FORM = ("federal", "sch_b")
+NO_BOXES = {"foreign_accounts_no", "foreign_trust_no"}
 TOTALS = {"total_interest", "excludable_savings_bond", "taxable_interest",
           "total_ordinary_dividends"}
 
@@ -83,13 +84,13 @@ class SchBDeclarationValidatesTests(unittest.TestCase):
             decl = sch_b.DECLARATIONS[year]
             with self.subTest(year=year):
                 self.assertEqual({ln.key for ln in decl.lines if ln.key},
-                                 TOTALS | _row_keys(year))
+                                 TOTALS | NO_BOXES | _row_keys(year))
                 self.assertEqual(set(decl.not_printed),
                                  {"taxpayer_name", "taxpayer_ssn"})
 
     def test_postures(self):
         # Totals value-only; every payer-row cell two-state (absent when the
-        # return has fewer payers); Part III unserved.
+        # return has fewer payers); Part III's two "No" boxes value-only.
         for year in YEARS:
             lines = sch_b.DECLARATIONS[year].lines
             with self.subTest(year=year):
@@ -98,11 +99,11 @@ class SchBDeclarationValidatesTests(unittest.TestCase):
                      is None}, _row_keys(year))
                 self.assertEqual(
                     {ln.key for ln in lines if ln.single_state == "value"},
-                    TOTALS)
+                    TOTALS | NO_BOXES)
                 self.assertEqual(
                     sorted(ln.line for ln in lines
                            if ln.single_state == "nothing"),
-                    ["7a", "7b", "8"])
+                    ["7b"])
 
     def test_the_documented_witness_discrepancies_are_the_raw_findings(self):
         for year in YEARS:
