@@ -24,6 +24,7 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from tenforty.ca_divergences import (
     CatalogDirection, is_part_ii_line, load_catalog)
 from tenforty.models import CASchCAAdjustment, DivergenceDirection, DivergenceSource
+from tenforty.params.california import CaliforniaParams
 from tenforty.rounding import irs_round
 
 
@@ -344,6 +345,12 @@ def _type_keys(line: str, entries: list) -> dict:
     statement lists them."""
     if not entries:
         return {}
+    for adj in entries:
+        if not (adj.note or "").strip() and adj.catalog_id not in PRINTED_TYPES:
+            raise ValueError(
+                f"divergence {adj.catalog_id!r}: Schedule CA (540) Part II "
+                f"line {line} asks for the type of each expense. Say what it "
+                f"is in the entry's `note`.")
     rows = tuple(((adj.note or "").strip() or PRINTED_TYPES[adj.catalog_id],
                   irs_round(_signed(adj))) for adj in entries)
     key = f"{_part_ii_key(line)}_type"
@@ -375,13 +382,15 @@ def _part_ii_must_equal(line: str, what: str, printed: int, expected: int):
             f"is {printed}, expected {expected}.")
 
 
-def compute_part_ii_itemized(sch_a_results: dict, adjustments=()) -> dict:
+def compute_part_ii_itemized(
+        sch_a_results: dict, adjustments=(),
+        params: CaliforniaParams | None = None) -> dict:
     """Schedule CA (540) Part II — California itemized deductions.
 
     Start from the federal Schedule A line amounts (``sch_a_results`` — the
     dict returned by ``forms.sch_a.compute``), make the adjustments every
     return needs, and add the filer's own Part II entries (``adjustments``)
-    on lines 4, 6, 8a, 9, 15, 16 and 27:
+    on lines 4, 6, 8a, 9, 15, 16, 19-21 and 27:
 
     - **Medical (Part II lines 1–4).** Without an entry, CA conforms to the federal
       7.5%-of-AGI floor AND — per the 2024 Schedule CA (540) form — Part II
@@ -420,8 +429,8 @@ def compute_part_ii_itemized(sch_a_results: dict, adjustments=()) -> dict:
 
     Input-driven detail lines (1–3, 5a–5c, 6, 8a, 8d, 9, 11, 12, 15, 16, 27,
     and Col B and Col C of 8e and 10) are emitted only when nonzero, so an unused line stays blank; computed lines are always emitted.
-    Lines 19–25 (2% miscellaneous deductions) are not calculated and never
-    emitted.
+    Lines 19–25 (expenses over 2% of federal AGI) are emitted only with an
+    entry on lines 19–21.
 
     Line 29 is emitted equal to line 28. The high-income itemized-deduction
     limitation worksheet (Schedule CA instructions, line 29) is NOT modeled.
@@ -501,7 +510,16 @@ def compute_part_ii_itemized(sch_a_results: dict, adjustments=()) -> dict:
     line_16 = own("16", fed("sch_a_line_16_other"))
     line_17 = add_up(line_4, line_7, line_10, line_14, line_15, line_16)
     line_18 = net(line_17)
-    line_26 = line_18
+    line_19, line_20, line_21 = (
+        entered(line, DivergenceDirection.ADDITION)
+        for line in ("19", "20", "21"))
+    line_22 = line_19 + line_20 + line_21
+    line_24 = line_25 = 0
+    if line_22:
+        line_24 = irs_round(max(0, fed("sch_a_line_2_agi"))
+                            * params.misc_deduction_agi_floor_rate)
+        line_25 = max(0, line_22 - line_24)
+    line_26 = line_18 + line_25
     line_27 = irs_round(sum(_signed(adj) for adj in entries["27"]))
     if -line_27 > line_26:
         raise ValueError(
@@ -518,7 +536,7 @@ def compute_part_ii_itemized(sch_a_results: dict, adjustments=()) -> dict:
                 + adjusted("8a") + adjusted("9"))
     charity = fed("sch_a_line_14_charity_total")
     total = (net(line_4) + ca_taxes + mortgage + charity
-             + adjusted("15") + adjusted("16") + adjusted("27"))
+             + adjusted("15") + adjusted("16") + adjusted("27") + line_25)
 
     # Col A must be the federal Schedule A, line for line.
     for line, printed, key in (
@@ -553,7 +571,6 @@ def compute_part_ii_itemized(sch_a_results: dict, adjustments=()) -> dict:
         _part_ii_key("14", "col_a"): line_14["col_a"],
         **columns("17", line_17),
         _part_ii_key("18"): line_18,
-        # Line 25 (2% miscellaneous) is not modeled.
         _part_ii_key("26"): line_26,
         _part_ii_key("28"): line_28,
         # Limitation worksheet not modeled; see the docstring.
@@ -575,6 +592,9 @@ def compute_part_ii_itemized(sch_a_results: dict, adjustments=()) -> dict:
         _part_ii_key("12", "col_a"): line_12,
         **columns("15", line_15),
         **columns("16", line_16),
+        _part_ii_key("19"): line_19,
+        _part_ii_key("20"): line_20,
+        _part_ii_key("21"): line_21,
         _part_ii_key("27"): line_27,
     }
     if fed("sch_a_line_1_medical_gross"):
@@ -586,7 +606,14 @@ def compute_part_ii_itemized(sch_a_results: dict, adjustments=()) -> dict:
     printed.update({key: amount for key, amount in detail.items() if amount})
     if entries["27"]:
         printed[_part_ii_key("27")] = line_27  # two items can net to 0
-    for line in ("6", "27"):
+    if line_22:
+        printed.update({
+            _part_ii_key("22"): line_22,
+            _part_ii_key("23"): fed("sch_a_line_2_agi"),
+            _part_ii_key("24"): line_24,
+            _part_ii_key("25"): line_25,
+        })
+    for line in ("6", "21", "27"):
         printed.update(_type_keys(line, entries[line]))
 
     return {

@@ -4030,7 +4030,8 @@ class ReturnOrchestrator:
                 {"f1040": federal_results},
             )
             ca_part_ii = form_sch_ca.compute_part_ii_itemized(
-                sch_a_full, part_ii)
+                sch_a_full, part_ii,
+                params_california.load(scenario.config.year))
         elif part_ii:
             raise ValueError(
                 f"Schedule CA (540) Part II entries "

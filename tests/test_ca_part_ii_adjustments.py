@@ -19,9 +19,11 @@ from tenforty.forms import sch_ca
 from tenforty.mappings.pdf_sch_ca import PdfSchCa
 from tenforty.models import AmendmentCase
 from tenforty.scenario import _load_ca540
+from tenforty.params import california as ca_params
 from tests import test_amendment_packet_emit as packet_tests
 from tests._ca_emit_helpers import CA_YEARS, emit_ca, make_ca_scenario
 from tests._schca_tooltips import part_ii_cells
+from tests.test_sch_ca_part_ii import _fed as schedule_a
 from tests.test_ca_sch_ca_part_ii_print import (
     _expected, _printed, _template, itemizing_scenario)
 
@@ -42,11 +44,16 @@ OLD_LINE_27 = "ca-itemized-adjustments-adoption-nontaxable-income"
 HSA = "medical-expenses-for-hsa-paid-items-federal-disallows-ca"
 PREMIUMS = "se-health-insurance-above-line-if-reclassified-as"
 PREMIUMS_PART_I = "se-health-insurance-if-reclassified-as-employee-no"
+EMPLOYEE = "2-misc-itemized-deductions-suspended-federally-tcja-ca"
+TAX_PREP = "tax-preparation-fees-suspended-federally-tcja-ca-doesn-t"
+OTHER = "other-expenses-2-floor-suspended-federally-tcja-ca-doesn"
 TYPE_CELLS = {  # the write-in boxes: line 6, 21, 27
     2021: ("4031", "5025", "5032"), 2022: ("5014", "6025", "6032"),
     2023: ("5014", "6025", "6032"),
     2024: tuple(f"540ca_form - {n}" for n in ("5014", "6025", "6032")),
     2025: tuple(f"540ca_form - {n}" for n in ("5014", "6025", "6032"))}
+LINE_21_CELL = {2021: "5026", 2022: "6026", 2023: "6026",
+                2024: "540ca_form - 6026", 2025: "540ca_form - 6026"}
 LINE_27_CELL = {2021: "5033", 2022: "6033", 2023: "6033",
                 2024: "540ca_form - 6033", 2025: "540ca_form - 6033"}
 
@@ -101,6 +108,7 @@ WORKED = (
 def page(year, pdf_path):
     """{token: printed text} for every filled Part II box."""
     cells = {**part_ii_cells(_template(year)), "27": LINE_27_CELL[year],
+             "21": LINE_21_CELL[year],
              "27 type": TYPE_CELLS[year][2], "21 type": TYPE_CELLS[year][1]}
     printed = _printed(pdf_path)
     return {token: printed[field] for token, field in cells.items()
@@ -230,6 +238,65 @@ class MedicalTests(unittest.TestCase):
             with self.subTest(words):
                 with self.assertRaisesRegex(ValueError, words):
                     emit_ca(scenario, ca540={"divergences": entries})
+
+
+class TwoPercentTests(unittest.TestCase):
+    """Lines 19-25: add up the expenses and take off 2% of federal AGI
+    (2% of 80,000 is 1,600). Lines 26 and on then carry the result."""
+
+    def _check(self, year, entries, changed):
+        results, pdfs = emit_ca(itemizing_scenario(year),
+                                ca540={"divergences": entries})
+        self.assertEqual(page(year, pdfs["sch_ca"]), {
+            t: str(v) for t, v in {**_expected(year), **changed}.items()})
+        self.assertEqual(results["f540_deduction"], changed["30"])
+        self.assertEqual(results["sch_ca_ca_agi"], 80_000)
+        return pdfs
+
+    def test_above_the_floor_every_year(self):
+        for year in CA_YEARS:
+            with self.subTest(year=year):
+                self._check(year, [
+                    entry(EMPLOYEE, 1_000), entry(TAX_PREP, 400),
+                    entry(OTHER, 900, note="Safe deposit box")], {
+                    "19": 1_000, "20": 400, "21": 900,
+                    "21 type": "Safe deposit box", "22": 2_300,
+                    "23": 80_000, "24": 1_600, "25": 700,
+                    **dict.fromkeys(("26", "28", "29", "30"), 27_200)})
+
+    def test_below_the_floor_nothing_is_allowed(self):
+        self._check(2023, [entry(TAX_PREP, 500)], {
+            "20": 500, "22": 500, "23": 80_000, "24": 1_600, "25": 0,
+            **dict.fromkeys(("26", "28", "29", "30"), 26_500)})
+
+    def test_several_kinds_on_line_21_come_with_a_statement(self):
+        pdfs = self._check(2021, [
+            entry(OTHER, 2_000, note="Claim of right repayment"),
+            entry(OTHER, 100, note="Custodial fees")], {
+            "21": 2_100, "21 type": "See statement", "22": 2_100,
+            "23": 80_000, "24": 1_600, "25": 500,
+            **dict.fromkeys(("26", "28", "29", "30"), 27_000)})
+        text = PdfReader(str(pdfs["sch_ca_line_21_stmt"])).pages[0].extract_text()
+        for part in ("Line 21", "Claim of right repayment", "2,000",
+                     "Custodial fees", "2,100"):
+            self.assertIn(part, text)
+
+    def test_line_21_needs_the_type_of_expense(self):
+        with self.assertRaisesRegex(ValueError, "line 21.*`note`"):
+            emit_ca(itemizing_scenario(2024),
+                    ca540={"divergences": [entry(OTHER, 900)]})
+
+    def test_the_floor_rounds_and_is_never_negative(self):
+        for agi, floor in ((80_025, 1_601), (80_024, 1_600), (-500, 0)):
+            with self.subTest(agi=agi):
+                part_ii = sch_ca.compute_part_ii_itemized(
+                    schedule_a(sch_a_line_2_agi=agi),
+                    _load_ca540({"divergences": [entry(TAX_PREP, 2_000)]},
+                                2024).divergences, ca_params.load(2024))
+                self.assertEqual(part_ii["sch_ca_line_part_ii_24"], floor)
+                self.assertEqual(part_ii["sch_ca_line_part_ii_25"],
+                                 2_000 - floor)
+                self.assertEqual(part_ii["ca_itemized_total"], 2_000 - floor)
 
 
 class EveryYearTests(unittest.TestCase):

@@ -108,8 +108,8 @@ SCH_CA_BLANK_BY_DESIGN = [
     # Part Two prints on an itemizing return (see tests/test_ca_sch_ca_part_ii_print.py,
     # which asserts every placed cell by value). What stays blank even then:
     (r"^\[Part II\] (?:[^.]*\. )?Line\s+(?:19|20|21|22|23|24|25|27)\s*\.",
-     "Part Two lines 19-25 (job expenses / 2% miscellaneous deductions): not calculated yet; "
-     "line 27: blank unless the filer enters an adjustment"),
+     "Part Two lines 19-25 (job expenses / 2% miscellaneous deductions) and 27: blank unless "
+     "the filer enters an adjustment"),
     (r"^\[Part II\] (?:[^.]*\. )?Line\s+(?:5 ?c|6|8 ?[bcd]|9|12|13|15|16)\s*\.",
      "Part Two lines whose federal Schedule A line is zero on every return forms.sch_a.compute "
      "produces (5c, 6, 8b-8d, 9, 12, 13, 15, 16): blank, as on the federal Schedule A, unless the "

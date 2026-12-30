@@ -45,7 +45,7 @@ SCH_D_ROUTED_LINES: frozenset[str] = frozenset({"Sch D 540", "Schedule D-1"})
 # Schedule CA Part II lines whose entries `forms.sch_ca` calculates. An entry
 # on any other Part II line is refused.
 _CALCULATED_PART_II_LINES: frozenset[str] = frozenset(
-    {"4", "6", "8a", "9", "15", "16", "27"})
+    {"4", "6", "8a", "9", "15", "16", "19", "20", "21", "27"})
 
 # Part II lines that can hold several unrelated items, so one row may be
 # entered more than once if the notes tell the entries apart.
