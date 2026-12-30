@@ -108,6 +108,50 @@ class ScheduleCTests(_TestCase):
             self._load_schedule_c(material_participation="no")
 
 
+class HandEnteredK1Tests(_TestCase):
+    """A K-1's own answer decides its Schedule E column in every year, so a
+    quoted "false", which Python reads as true, must not pass."""
+
+    def _load_k1(self, *, year=2025, **answer):
+        return load_scenario(self._write({
+            "config": {
+                "year": year, "filing_status": "single",
+                "birthdate": "1985-03-01", "state": "TX",
+                **scope_out_attestation_defaults(),
+                "prior_year_itemized": False},
+            "schedule_k1s": [{
+                "entity_name": "Example Partners",
+                "entity_ein": "00-0000000", "entity_type": "partnership",
+                "ordinary_business_income": 1_000.0, **answer}]}))
+
+    def test_anything_but_true_or_false_refuses_in_every_year(self):
+        cases = [{"material_participation": value}
+                 for value in ("false", "no", "true", 0, 1, None)] + [{}]
+        for year in years.FEDERAL_YEARS:
+            for answer in cases:
+                with self.subTest(year=year, answer=answer):
+                    with self.assertRaisesRegex(
+                            ValueError, "Example Partners.*"
+                            "`material_participation` must be true or false"):
+                        self._load_k1(year=year, **answer)
+
+    def test_true_and_false_load(self):
+        for answer in (True, False):
+            with self.subTest(answer=answer):
+                k1, = self._load_k1(
+                    material_participation=answer).schedule_k1s
+                self.assertIs(k1.material_participation, answer)
+                self.assertIs(k1.material_participation_stated, True)
+
+    def test_a_file_cannot_set_the_internal_field(self):
+        for value in (True, False):
+            with self.subTest(value=value), self.assertRaisesRegex(
+                    ValueError, "Example Partners.*"
+                    "material_participation_stated.*Remove"):
+                self._load_k1(material_participation=True,
+                              material_participation_stated=value)
+
+
 class ShareholderTests(_TestCase):
 
     def _k1(self, **shareholder):

@@ -2017,6 +2017,7 @@ def load_scenario(path: Path) -> Scenario:
     _validate_scenario_config(
         config, has_scorp_return=data.get("s_corp_return") is not None)
 
+    _check_k1_participation(data.get("schedule_k1s") or [])
     form_data: dict[str, list] = {}
     for yaml_key, (model_cls, field_name) in _FORM_REGISTRY.items():
         items = data.get(yaml_key, [])
@@ -2085,6 +2086,24 @@ def _validate_charitable_itemizer(scenario) -> None:
             "`itemized_deductions` block. Refusing: 12b cannot be combined with "
             "itemized deductions (drop the itemized_deductions block to claim 12b)."
         )
+
+
+def _check_k1_participation(items: list[dict]) -> None:
+    """Refuse a K-1 entry whose `material_participation` is not a plain true
+    or false (a quoted "false" is truthy), or that sets the internal
+    `material_participation_stated`. Reads the raw entries: once built, a K-1
+    no longer shows that a file set the internal field."""
+    for idx, item in enumerate(items):
+        label = f"schedule_k1s[{idx}] ({item.get('entity_name')!r})"
+        if "material_participation_stated" in item:
+            raise ValueError(
+                f"{label}: `material_participation_stated` is internal to "
+                f"tenforty. Remove it.")
+        answer = item.get("material_participation")
+        if not isinstance(answer, bool):
+            raise ValueError(
+                f"{label}: `material_participation` must be true or false, "
+                f"without quotes; got {answer!r}")
 
 
 def _validate_schedule_k1s(scenario: Scenario) -> None:
