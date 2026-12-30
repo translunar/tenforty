@@ -139,13 +139,37 @@ PARAMS = CaliforniaParams(
     charitable_agi_limit_rate=0.50,
     # 2022 booklet, Form 540 line 62: "more than $1,000,000".
     line_62_income_threshold=1_000_000,
-    # Schedule P (540): pending transcription.
-    amt_medical_agi_rate=None,
-    amt_business_receipts_limit=None,
-    amt_exemption=None,
-    amt_exemption_reduction_start=None,
-    amt_exemption_reduction_rate=None,
-    amt_exemption_gone_at=None,
-    amt_child_exemption_base=None,
-    amt_rate=None,
+    # 2022 Schedule P (540) and its instructions, both in
+    # pdfs/california/2022: sch_p_540.pdf and sch_p_540-instructions.txt.
+    # Form line 2: "2½% (.025) of federal Form 1040 or 1040-SR, line 11".
+    amt_medical_agi_rate=0.025,
+    # Instructions G: "aggregate gross receipts (less returns and allowances)
+    # during the taxable year of less than $1,000,000".
+    amt_business_receipts_limit=1_000_000,
+    # Exemption Worksheet line 1, and form line 22 last column.
+    amt_exemption={
+        _S: 84_550, _HOH: 84_550,
+        _MFJ: 112_734, _QW: 112_734,
+        _MFS: 56_364,
+    },
+    # Exemption Worksheet line 3, and form line 22 middle column.
+    amt_exemption_reduction_start={
+        _S: 317_062, _HOH: 317_062,
+        _MFJ: 422_750, _QW: 422_750,
+        _MFS: 211_371,
+    },
+    # Exemption Worksheet line 5: "Multiply line 4 by 25 percent (.25)".
+    amt_exemption_reduction_rate=0.25,
+    # Above the Exemption Worksheet: "If line 21 (AMTI) is equal to or more
+    # than" this, "your exemption amount is zero".
+    amt_exemption_gone_at={
+        _S: 655_262, _HOH: 655_262,
+        _MFJ: 873_686, _QW: 873_686,
+        _MFS: 436_827,
+    },
+    # Exemption Worksheet line 7: "Minimum exemption amount for certain
+    # children under age 24".
+    amt_child_exemption_base=8_300,
+    # Form line 24: "Multiply line 23 by 7.0% (.07)".
+    amt_rate=0.07,
 )
