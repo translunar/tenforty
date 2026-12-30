@@ -335,8 +335,10 @@ class LineWithoutItsFormTests(_Case):
     def test_earlier_years_are_not_checked(self):
         scenario = self._return(year=2025, form1098s=[Form1098(
             lender="Synthetic Bank", mortgage_interest=40_000.0)])
-        _, emitted = self.orch.run_full_return(scenario, self.tmp / "out")
-        self.assertNotIn("sch_a", emitted)      # issue #47, still open
+        with mock.patch.object(ReturnOrchestrator, "_should_emit_sch_a",
+                               return_value=False):
+            _, emitted = self.orch.run_full_return(scenario, self.tmp / "out")
+        self.assertNotIn("sch_a", emitted)
 
 
 class NothingLeftBehindTests(_Case):

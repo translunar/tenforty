@@ -2978,7 +2978,9 @@ class ReturnOrchestrator:
                 output_name=f"f1040sa_{year}.pdf",
                 form=("federal", "sch_a"), key=year,
                 fill_spec=fill_spec_for(PdfSchA, year),
-                values=form_sch_a.compute(scenario, upstream=upstream),
+                values=form_sch_a.compute(
+                    _scenario_with_effective_itemized(scenario),
+                    upstream=upstream),
             ))
 
         if (self._should_emit_sch_1(scenario, {"f1040": results})
@@ -4331,13 +4333,19 @@ class ReturnOrchestrator:
         standard deduction for the filing status. ``results`` must carry
         ``{"f1040": {...}}`` with ``agi`` (and ideally ``magi``) set, so
         the sales-tax gate and phaseout scope-out fire correctly.
+
+        Schedule A's own figures come from the effective scenario, as on the
+        compute path. ``resolve_deductions`` gets the scenario as stated: it
+        judges what the filer entered, and a block made from Form 1098s would
+        look like one that left out a stated gift.
         """
-        if scenario.itemized_deductions is None:
+        sch_a_scenario = _scenario_with_effective_itemized(scenario)
+        if sch_a_scenario.itemized_deductions is None:
             return False
         f1040 = results.get("f1040") or {}
         if "agi" not in f1040:
             return False
-        sch_a = form_sch_a.compute(scenario, upstream={"f1040": f1040})
+        sch_a = form_sch_a.compute(sch_a_scenario, upstream={"f1040": f1040})
         total = sch_a["schedule_a_total"]
         from tenforty.forms import f1040_spine
         from tenforty.params.federal import load as _load_federal_params
