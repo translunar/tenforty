@@ -179,6 +179,17 @@ def _print_packets(combined: dict, retained: list[Path],
                       f"-> {dests}")
 
 
+def _print_attach_by_hand(results: dict) -> None:
+    """Forms the 1120-S calls for that tenforty does not produce."""
+    notes = results.get("f1120s_attach_by_hand")
+    if not notes:
+        return
+    print()
+    print("=== To prepare by hand and attach to the 1120-S ===")
+    for note in notes:
+        print(f"  {note}")
+
+
 def _route_argv(argv: list[str]) -> list[str]:
     """Backward-compat router: insert ``federal`` when bare YAML is given.
 
@@ -306,6 +317,7 @@ def _run_federal(args: argparse.Namespace) -> int:
             scenario.source_documents)
         _print_packets(combined, retained, scenario.source_documents)
         _print_form_3115(args.output_dir)
+    _print_attach_by_hand(results)
 
     return 0
 
@@ -380,7 +392,7 @@ def _run_scorp(args: argparse.Namespace) -> int:
             "emitting federal files."
         )
     print(f"Computing {year} federal 1120-S return...")
-    _corp_results, emitted = orchestrator.run_full_federal_scorp_return(
+    corp_results, emitted = orchestrator.run_full_federal_scorp_return(
         scenario, args.output_dir)
     emitted = dict(emitted)
 
@@ -393,6 +405,7 @@ def _run_scorp(args: argparse.Namespace) -> int:
     combined, retained = _assemble_packets_and_prune(
         emitted, args.output_dir, year, scenario.source_documents)
     _print_packets(combined, retained, scenario.source_documents)
+    _print_attach_by_hand(corp_results)
     return 0
 
 

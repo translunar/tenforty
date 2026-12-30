@@ -1,13 +1,18 @@
 """An answer that contradicts the return, or signals something tenforty does
 not do, has to stop the return rather than be ignored."""
 
+import contextlib
 import dataclasses
+import io
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pypdf import PdfReader
 
+from tenforty import __main__ as cli
 from tenforty.attestations import _ATTESTATIONS
 from tenforty.models import EntityType, ScheduleK1
 from tenforty.orchestrator import ReturnOrchestrator
@@ -213,6 +218,69 @@ class ElectivePaymentTests(_Corporation):
         entry = next(a for a in _ATTESTATIONS if a.field == self.FIELD)
         self.assertIn("s_corp_return.payments.refundable_credits",
                       entry.load_error)
+
+
+class Form1125Tests(_Corporation):
+    """The form: line 2 "attach Form 1125-A"; line 7 "see instructions--attach
+    Form 1125-E"."""
+
+    COST = "acknowledges_cogs_aggregate_only"
+    PAY = "acknowledges_officer_comp_aggregate_only"
+
+    def with_amounts(self, year=2025, cost=0.0, pay=0.0, answer=True):
+        scenario = self.corporation(year, **{self.COST: answer,
+                                             self.PAY: answer})
+        scenario.s_corp_return.income.cogs_aggregate = cost
+        scenario.s_corp_return.deductions.compensation_of_officers = pay
+        return scenario
+
+    def test_the_form_says_so_every_year(self):
+        for year in YEARS:
+            with self.subTest(year=year):
+                text = PdfReader(
+                    f"pdfs/federal/{year}/f1120s.pdf").pages[0].extract_text()
+                self.assertIn("Cost of goods sold (attach Form 1125-A)", text)
+                self.assertRegex(
+                    text, r"Compensation of officers \(see instructions.{1,3}"
+                          r"attach Form 1125-E\)")
+
+    def test_each_amount_is_named_whatever_the_answer(self):
+        for year in YEARS:
+            for answer in (True, False):
+                for amounts, forms in (
+                        ({}, []),
+                        ({"cost": 5_000.0}, ["1125-A"]),
+                        ({"pay": 5_000.0}, ["1125-E"]),
+                        ({"cost": 1.0, "pay": 1.0}, ["1125-A", "1125-E"])):
+                    with self.subTest(year=year, answer=answer, **amounts):
+                        results, _ = self.orch.run_full_federal_scorp_return(
+                            self.with_amounts(year, answer=answer, **amounts),
+                            self.tmp / "out")
+                        notes = results["f1120s_attach_by_hand"]
+                        self.assertEqual(len(forms), len(notes))
+                        for form, note in zip(forms, notes):
+                            self.assertIn(f"Form {form}", note)
+
+    def test_both_commands_print_the_notes(self):
+        scenario = self.with_amounts(cost=5_000.0, pay=5_000.0)
+        scenario.config.acknowledges_unlimited_at_risk = True
+        scenario.config.basis_tracked_externally = True
+        scenario.config.acknowledges_no_k1_credits = True
+        scenario.config.acknowledges_no_source_documents = True
+        scenario.config.acknowledges_no_capital_loss_carryforward = True
+        scenario.config.acknowledges_no_federal_amt = True
+        for command in ("scorp", "federal"):
+            with self.subTest(command), \
+                    mock.patch.object(cli, "load_scenario",
+                                      return_value=scenario), \
+                    mock.patch.object(sys, "argv", [
+                        "tenforty", command, "s.yaml",
+                        "--output-dir", str(self.tmp / command)]), \
+                    contextlib.redirect_stdout(io.StringIO()) as printed:
+                self.assertEqual(0, cli.main())
+                self.assertIn("prepare by hand", printed.getvalue())
+                self.assertIn("Form 1125-A", printed.getvalue())
+                self.assertIn("Form 1125-E", printed.getvalue())
 
 
 if __name__ == "__main__":
