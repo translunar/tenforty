@@ -4247,6 +4247,9 @@ class ReturnOrchestrator:
         # Nor direct deposit: there is none on a paper-filed amended return.
         enforce_named_refusal("direct_deposit_in_amendment_packet", {
             "original": original_scenario, "amended": amended_scenario})
+        # Nor changed voluntary contributions (Form 540, side 4).
+        enforce_named_refusal("contributions_changed_in_amendment_packet", {
+            "original": original_scenario, "amended": amended_scenario})
 
         output_dir.mkdir(parents=True, exist_ok=True)
         year = amended_scenario.config.year

@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from typing import Callable, Sequence
 
 from tenforty import mortgage_insurance
+from tenforty import voluntary_contributions
 from tenforty import years as _years
 from tenforty.models import (
     FORM_3115_ASSET_ACCOUNTS, PERSONAL_PROPERTY_CLASSES,
@@ -2557,6 +2558,17 @@ def _amendment_scenarios_with_direct_deposit(subject) -> list[str]:
             if any(v is not None for v in _direct_deposit_fields(s).values())]
 
 
+def _amended_contributions_changed(subject) -> list[tuple[str, int, int]]:
+    """Same subject. An amended scenario with no California side has no
+    amended Form 540; an original with none gave nothing."""
+    if not isinstance(subject, dict) or subject["amended"].ca540 is None:
+        return []
+    original, amended = subject["original"].ca540, subject["amended"].ca540
+    return voluntary_contributions.changed_lines(
+        original.voluntary_contributions if original else (),
+        amended.voluntary_contributions, subject["amended"].config.year)
+
+
 _DIRECT_DEPOSIT_REFUSALS: tuple[ScopedRefusal, ...] = (
     ScopedRefusal(
         name="direct_deposit_incomplete",
@@ -2613,6 +2625,19 @@ _DIRECT_DEPOSIT_REFUSALS: tuple[ScopedRefusal, ...] = (
             "nothing silently would leave the impression a deposit was "
             "requested. Remove the three fields from the scenario."),
         exception=NotImplementedError,
+    ),
+    ScopedRefusal(
+        name="contributions_changed_in_amendment_packet",
+        stage="emit",
+        offenders=_amended_contributions_changed,
+        message=lambda o: (
+            "The amended California return changes voluntary contributions: "
+            + "; ".join(f"fund {fund}, from ${before:,} to ${after:,}"
+                        for fund, before, after in o)
+            + ". The Form 540 booklet says: \"You cannot amend voluntary "
+            "contributions. Enter the amount from your original return.\" "
+            "Give the amended scenario the same "
+            "`voluntary_contributions` as the original."),
     ),
 )
 

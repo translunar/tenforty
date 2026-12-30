@@ -68,15 +68,13 @@ def fund_code(given: object, year: int) -> str:
     return code
 
 
-def fund_lines(
-        contributions: Iterable[VoluntaryContribution], year: int,
-        num_seniors: int, senior_limit: int | None) -> dict[str, int]:
+def printed_lines(
+        contributions: Iterable[VoluntaryContribution],
+        year: int) -> dict[str, int]:
     """code -> the whole dollars printed on that fund's line.
 
     The booklet asks for "$1 or more in whole dollar amounts". Gifts to one
-    fund share its line. The seniors fund takes at most ``senior_limit`` from
-    each spouse who is 65 or older and claims the senior exemption credit;
-    the booklet's limit is that credit's amount in every year."""
+    fund share its line."""
     given: dict[str, float] = defaultdict(float)
     for gift in contributions:
         code = fund_code(gift.fund_code, year)
@@ -85,8 +83,29 @@ def fund_lines(
                 f"Voluntary contribution to fund {code}: the amount must be "
                 f"$1 or more, got {gift.amount}.")
         given[code] += gift.amount
-    lines = {code: irs_round(given[code]) for code in sorted(given)}
+    return {code: irs_round(given[code]) for code in sorted(given)}
 
+
+def changed_lines(
+        original: Iterable[VoluntaryContribution],
+        amended: Iterable[VoluntaryContribution],
+        year: int) -> list[tuple[str, int, int]]:
+    """(fund, original dollars, amended dollars) for each line that differs."""
+    before, after = printed_lines(original, year), printed_lines(amended, year)
+    names = for_year(year)
+    return [(f"{code} ({names[code]})", before.get(code, 0), after.get(code, 0))
+            for code in sorted(before | after)
+            if before.get(code) != after.get(code)]
+
+
+def fund_lines(
+        contributions: Iterable[VoluntaryContribution], year: int,
+        num_seniors: int, senior_limit: int | None) -> dict[str, int]:
+    """``printed_lines``, with the seniors fund's limit checked: at most
+    ``senior_limit`` from each spouse who is 65 or older and claims the senior
+    exemption credit. The booklet's limit is that credit's amount in every
+    year."""
+    lines = printed_lines(contributions, year)
     most = num_seniors * (senior_limit or 0)
     if lines.get(SENIORS_FUND, 0) > most:
         raise ValueError(

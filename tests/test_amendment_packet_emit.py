@@ -25,6 +25,7 @@ from tenforty.amendment import OutOfScopeAmendmentError
 from tenforty.forms import f1040x as form_f1040x
 from tenforty.forms import schedule_x as form_schedule_x
 from tenforty.mappings.pdf_f1040x import PdfF1040X
+from tenforty.mappings.pdf_f540 import PdfF540
 from tenforty.mappings.pdf_sch_2 import PdfSch2
 from tenforty.mappings.pdf_sch_c import PdfSchC
 from tenforty.mappings.pdf_sch_se import PdfSchSe
@@ -41,6 +42,7 @@ from tenforty.models import (
     ScheduleCBusiness,
     ScheduleK1,
     TaxReturnConfig,
+    VoluntaryContribution,
     W2,
 )
 from tenforty.orchestrator import (
@@ -1322,6 +1324,87 @@ def _checked(pdf_path, suffix=""):
         if f.get("/FT") == "/Btn" and name.endswith(suffix)
         and str(f.get("/V") or "/Off") != "/Off"
     }
+
+
+class AmendedContributionTests(unittest.TestCase):
+    """Booklets 2021-2025, amended return instructions: "You cannot amend
+    voluntary contributions. Enter the amount from your original return." """
+
+    def _packet(self, original, amended, year=2024, original_ca=True):
+        def with_gifts(scenario, gifts):
+            return dataclasses.replace(scenario, ca540=CA540Return(
+                interest_and_penalties=0.0, voluntary_contributions=[
+                    VoluntaryContribution(code, amount)
+                    for code, amount in gifts]))
+
+        base = _with_ca(build_canonical_wage_investment_rental(year))
+        filed = with_gifts(base, original)
+        corrected = with_gifts(_bump_interest(base, 3_000.0), amended)
+        tmp = Path(tempfile.mkdtemp())
+        orch = ReturnOrchestrator(
+            spreadsheets_dir=REPO_ROOT / "spreadsheets", work_dir=tmp / "work")
+        federal = orch.compute_federal(filed)
+        california = orch._compute_ca_results(filed, filed.ca540, federal)
+        paths = []
+        for name, results, keys in (
+                ("fed", federal, form_f1040x.REQUIRED_FILED_KEYS),
+                ("ca", california, form_schedule_x.REQUIRED_CA_FILED_KEYS)):
+            paths.append(tmp / f"{name}.yaml")
+            paths[-1].write_text(yaml.safe_dump(
+                {key: float(results[key]) for key in keys}))
+        if not original_ca:
+            filed = dataclasses.replace(filed, ca540=None)
+        self.out = tmp / "packet"
+        orch.run_amendment_packet(filed, corrected, AmendmentCase(
+            year=year, explanation="Corrected taxable interest income.",
+            original_refund_received=0.0, original_refund_applied=0.0,
+            original_tax_paid=0.0,
+            ca_original_refund_received=max(
+                0.0, -california["f540_total_liability"]),
+            ca_original_refund_applied=0.0), *paths, self.out)
+        return PdfReader(
+            str(self.out / f"f540_amended_{year}.pdf")).get_fields()
+
+    def test_a_changed_gift_is_refused_before_anything_is_written(self):
+        for year in (2021, 2022, 2023, 2024, 2025):
+            with self.subTest(year=year):
+                with self.assertRaises(ValueError) as ctx:
+                    self._packet([("401", 20.0), ("405", 5.0)],
+                                 [("401", 25.0), ("405", 5.0)], year)
+                message = str(ctx.exception)
+                for part in ("401 (Alzheimer", "from $20 to $25",
+                             "You cannot amend voluntary contributions. Enter "
+                             "the amount from your original return."):
+                    self.assertIn(part, message)
+                self.assertNotIn("405", message)
+                self.assertFalse(self.out.exists())
+
+    def test_added_dropped_and_moved_gifts_are_refused(self):
+        for original, amended, named in (
+                ([], [("403", 9.0)], ("403 (",)),
+                ([("403", 9.0)], [], ("403 (",)),
+                # The same total on line 110, given to another fund.
+                ([("403", 9.0)], [("407", 9.0)], ("403 (", "407 ("))):
+            with self.subTest(original=original, amended=amended):
+                with self.assertRaises(ValueError) as ctx:
+                    self._packet(original, amended)
+                for fund in named:
+                    self.assertIn(fund, str(ctx.exception))
+
+    def test_an_original_with_no_california_block_gave_nothing(self):
+        with self.assertRaisesRegex(ValueError, r"401 \("):
+            self._packet([], [("401", 5.0)], original_ca=False)
+
+    def test_the_same_printed_lines_are_allowed(self):
+        # Another order, other cents, and one gift split in two.
+        fields = self._packet(
+            [("401", 20.0), ("405", 5.0)],
+            [("405", 5.4), ("401", 10.2), ("401", 9.9)])
+        mapping = PdfF540.get_mapping(2024)
+        self.assertEqual(
+            [fields[mapping[key]]["/V"] for key in (
+                "f540_contribution_401", "f540_contribution_405",
+                "f540_voluntary_contributions")], ["20", "5", "25"])
 
 
 class AmendmentPacketHeaderTests(unittest.TestCase):
