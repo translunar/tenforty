@@ -173,10 +173,18 @@ PARAMS = FederalParams(
     # Former 26 U.S.C. 68 was suspended for 2018-2025 (section 68(f)); its
     # replacement begins in 2026 (P.L. 119-21 section 70111).
     itemized_limitation_threshold=None,
-    # 2021 allows the deduction; its values are being transcribed.
-    mortgage_insurance_phaseout_start=None,
-    mortgage_insurance_phaseout_step=None,
-    mortgage_insurance_phaseout_rate_per_step=None,
+    # 2021 Instructions for Schedule A, line 8d, Mortgage Insurance Premiums
+    # Deduction Worksheet, lines 3-6 (and 26 U.S.C. 163(h)(3)(E)(ii)). Line 5
+    # divides by ten steps, so each step costs a tenth.
+    # https://www.irs.gov/pub/irs-prior/i1040sca--2021.pdf
+    # sha256 dabdcc727779b89caa2969cc5274b716ce7588855e1d8605bd81e195a6ef333d
+    mortgage_insurance_phaseout_start={
+        _S: 100_000, _MFJ: 100_000, _MFS: 50_000, _HOH: 100_000, _QSS: 100_000,
+    },
+    mortgage_insurance_phaseout_step={
+        _S: 1_000, _MFJ: 1_000, _MFS: 500, _HOH: 1_000, _QSS: 1_000,
+    },
+    mortgage_insurance_phaseout_rate_per_step=0.10,
     # SALT cap that applied in the prior year (2020) for the state-refund
     # tax-benefit lookback. 2020 was also the pre-OBBBA flat cap
     # ($10,000; $5,000 MFS), IRC §164(b)(6).
