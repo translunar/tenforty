@@ -641,6 +641,13 @@ class TaxReturnConfig:
     # money they are owed, so nothing may default or infer it. California's own
     # earned income credit is separate and never reads it.
     declines_eic: bool | None = None
+    # Form 1040 (TY2026 on): "At the time you file your return, are you, and
+    # your spouse if filing jointly, a U.S. citizen, U.S. national, or an alien
+    # lawfully authorized to work in the U.S.?" True/False check Yes/No. None =
+    # unanswered: a return still computes but does not print. Only the filer
+    # can answer; nothing may default or infer it, or use it in a computation.
+    us_work_authorized: bool | None = None
+    spouse_us_work_authorized: bool | None = None
     # Schedule E page 1 lines A and B (federal TY2022+): "Did you make any
     # payments that would require you to file Form(s) 1099?" and "If 'Yes,' did
     # you or will you file required Form(s) 1099?". None = UNSTATED (boxes left

@@ -32,6 +32,8 @@ from tests.helpers import (
 
 # refusal name -> "tests.module::Class::test_method" that makes it fire.
 FIRING_PROOFS: dict[str, str] = {
+    "work_authorization_answer_unusable":
+        "tests.test_work_authorization_question::LoadTests::test_an_answer_before_2026_refuses",
     "itemized_deduction_limitation":
         "tests.test_itemized_rules_2026::ItemizedLimitationTests::test_it_fires_from_a_loaded_return",
     "nonitemizer_gift_exceeds_itemized_gifts":
@@ -527,6 +529,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "form_1095a_tax_exempt_interest",
                 "invalid_tax_exempt_interest",
                 "declines_eic_wrong_year",
+                "work_authorization_answer_unusable",
                 "ptc_answer_wrong_year",
                 "ptc_below_poverty_line",
                 "ptc_income_based_enrollment",
@@ -549,6 +552,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "form_1095a_tax_exempt_interest",
              "invalid_tax_exempt_interest",
              "declines_eic_wrong_year",
+             "work_authorization_answer_unusable",
              "ptc_answer_wrong_year",
              "ptc_below_poverty_line",
              "ptc_income_based_enrollment",

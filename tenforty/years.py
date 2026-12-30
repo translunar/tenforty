@@ -105,6 +105,11 @@ def native_eic_supports(year: int, status_value: str) -> bool:
 EIC_DECLINABLE_YEARS: tuple[int, ...] = (2026,)
 
 
+# First tax year whose Form 1040 asks whether the filer and spouse are U.S.
+# citizens, U.S. nationals, or authorized to work in the U.S.
+WORK_AUTHORIZATION_QUESTION_FIRST_YEAR: int = 2026
+
+
 # Full California pipeline: 540 compute + PDF emit + divergence catalog.
 CALIFORNIA_YEARS: tuple[int, ...] = (2021, 2022, 2023, 2024, 2025)
 

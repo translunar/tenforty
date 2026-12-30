@@ -296,6 +296,29 @@ def refuse_blank_mfj_spouse_identity(config, form: str) -> None:
         )
 
 
+def refuse_unanswered_work_authorization(config: TaxReturnConfig) -> None:
+    """Refuse to print a Form 1040 whose citizenship and work-authorization
+    question is unanswered: by the filer, and by the spouse on a joint return.
+    Years whose form has no such question pass. Never consulted by compute."""
+    from tenforty import years
+    if config.year < years.WORK_AUTHORIZATION_QUESTION_FIRST_YEAR:
+        return
+    asked = ["us_work_authorized"]
+    if parse_filing_status(config.filing_status) is (
+            FilingStatus.MARRIED_FILING_JOINTLY):
+        asked.append("spouse_us_work_authorized")
+    unanswered = [key for key in asked if getattr(config, key) is None]
+    if unanswered:
+        raise ValueError(
+            f"Form 1040 PDF emission for tax year {config.year} needs "
+            + " and ".join(f"`{key}`" for key in unanswered)
+            + " set to true or false in the scenario config. The form asks: "
+            "'At the time you file your return, are you, and your spouse if "
+            "filing jointly, a U.S. citizen, U.S. national, or an alien "
+            "lawfully authorized to work in the U.S.? (see instructions)'. "
+            "Either answer prints; tenforty never answers it for you.")
+
+
 # First tax year with the Schedule 1-A seniors deduction, which tenforty
 # does not model: aged returns from this year on are refused (ruling
 # R-senior-1a, ruled 2026-10-14; see the native-filing-statuses ledger).
@@ -2745,6 +2768,7 @@ class ReturnOrchestrator:
                 "interest in a digital asset)?'). It is left unanswered "
                 "(null) in this scenario."
             )
+        refuse_unanswered_work_authorization(scenario.config)
         # Joint return with a blank spouse name/SSN: refuse before any form
         # is prepared (shared chokepoint for emit_pdfs and amendments).
         refuse_blank_mfj_spouse_identity(scenario.config, "Form 1040")
@@ -4424,6 +4448,11 @@ class ReturnOrchestrator:
         if answer is not None:
             values["digital_assets_yes"] = answer
             values["digital_assets_no"] = not answer
+        for key in ("us_work_authorized", "spouse_us_work_authorized"):
+            answer = getattr(scenario.config, key)
+            if answer is not None:
+                values[f"{key}_yes"] = answer
+                values[f"{key}_no"] = not answer
         # Third party designee: only "No" is ever written (True is refused
         # upstream); unstated leaves the pair blank.
         if scenario.config.third_party_designee is False:

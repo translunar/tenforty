@@ -2697,6 +2697,43 @@ _EIC_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Form 1040's work-authorization question -------------------------------
+
+def _unusable_work_authorization_answers(s: Scenario) -> list[str]:
+    cfg, problems = s.config, []
+    first_year = _years.WORK_AUTHORIZATION_QUESTION_FIRST_YEAR
+    for key in ("us_work_authorized", "spouse_us_work_authorized"):
+        answer = getattr(cfg, key)
+        if answer is None:
+            continue
+        if not isinstance(answer, bool):
+            problems.append(
+                f"config.{key} must be true, false, or null; got {answer!r}")
+        elif cfg.year < first_year:
+            problems.append(
+                f"config.{key} is stated on a tax year {cfg.year} return, but "
+                f"Form 1040 first asks the question for {first_year}; remove "
+                f"it")
+        elif (key.startswith("spouse_")
+              and FilingStatus(cfg.filing_status)
+              is not FilingStatus.MARRIED_FILING_JOINTLY):
+            problems.append(
+                f"config.{key} is stated, but this is not a joint return and "
+                f"the form asks about a spouse only on one; remove it")
+    return problems
+
+
+_WORK_AUTHORIZATION_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="work_authorization_answer_unusable",
+        stage="load",
+        offenders=_unusable_work_authorization_answers,
+        message=lambda o: f"{'; '.join(o)}.",
+        whole_return=True,
+    ),
+)
+
+
 # --- Premium tax credit: who may claim it ----------------------------------
 
 @dataclass(frozen=True)
@@ -2979,6 +3016,7 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _FORM_3115_REFUSALS + _DIRECT_DEPOSIT_REFUSALS
     + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
     + _EIC_REFUSALS
+    + _WORK_AUTHORIZATION_REFUSALS
     + _PREMIUM_CREDIT_REFUSALS
     + _STATE_REFUND_REFUSALS
     + _PARTICIPATION_REFUSALS
