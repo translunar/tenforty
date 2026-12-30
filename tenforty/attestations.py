@@ -313,10 +313,11 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
             "False."
         ),
         compute_error=(
-            "Partnership K-1 reports SE earnings. Schedule SE is not "
-            "implemented in tenforty v1; set "
-            "`acknowledges_no_partnership_se_earnings: true` only if zero "
-            "is correct."
+            "`acknowledges_no_partnership_se_earnings` is false and a "
+            "partnership K-1 reports SE earnings. tenforty does not work "
+            "out the self-employment tax on them. If the K-1 is entered "
+            "wrong, correct it. Otherwise prepare this return outside "
+            "tenforty."
         ),
     ),
     Attestation(
@@ -2757,6 +2758,39 @@ _SECTION_1231_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Other K-1 amounts the answer says are not there -----------------------
+
+def _k1s_against_no_self_employment(s: Scenario) -> list[str]:
+    # A partnership amount with the answer false has its own refusal. An S
+    # corporation K-1 has no such box, so an amount there is always wrong.
+    return [f"{k1.entity_name!r} "
+            f"({k1.partnership_self_employment_earnings:,.2f})"
+            for k1 in s.schedule_k1s
+            if k1.partnership_self_employment_earnings
+            and (k1.entity_type != EntityType.PARTNERSHIP
+                 or s.config.acknowledges_no_partnership_se_earnings is True)]
+
+
+_K1_ANSWER_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="self_employment_answers_conflict",
+        stage="compute",
+        offenders=_k1s_against_no_self_employment,
+        message=lambda o: (
+            f"self_employment_answers_conflict: a Schedule K-1 shows "
+            f"self-employment earnings that this scenario says are not "
+            f"there: {_join(o)}. Either "
+            f"`acknowledges_no_partnership_se_earnings` is true, or the K-1 "
+            f"is not from a partnership. The tax would leave out the "
+            f"self-employment tax. If the K-1 is entered wrong, correct it. "
+            f"Otherwise prepare this return outside tenforty, which does not "
+            f"work out self-employment tax on a K-1."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 # --- Form 1062: installments on the tax from a farmland sale ---------------
 
 def _gains_that_could_be_farmland(s: Scenario) -> list[str]:
@@ -3422,6 +3456,7 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _WORK_AUTHORIZATION_REFUSALS
     + _FOREIGN_TRUST_REFUSALS
     + _SECTION_1231_REFUSALS
+    + _K1_ANSWER_REFUSALS
     + _FORM_1062_REFUSALS
     + _PREMIUM_CREDIT_REFUSALS
     + _STATE_REFUND_REFUSALS
