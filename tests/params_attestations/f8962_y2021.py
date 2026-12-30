@@ -23,7 +23,7 @@ SOURCES: tuple[str, ...] = (
     '26 U.S.C. 36B(c)(1)(A),(E) '
     'https://www.law.cornell.edu/uscode/text/26/36B; Instructions for '
     "Form 8962 (2021), Line 5 (PDF p.8, 'Enter 401 here and on line 5' "
-    'when income is more than 400% of poverty line) '
+    'when income is 400% or more of poverty line) '
     'https://www.irs.gov/pub/irs-prior/i8962--2021.pdf',
     '26 U.S.C. 36B(f)(2)(B) '
     'https://www.law.cornell.edu/uscode/text/26/36B; Instructions for '
