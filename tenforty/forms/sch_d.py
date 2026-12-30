@@ -352,14 +352,16 @@ def _special_rate_unanswered(
             missing.append(
                 f"the 1099-DIV from {f.payer!r}: {', '.join(boxes)}")
     for k1 in scenario.schedule_k1s:
-        if not line_17_yes or (k1.net_long_term_capital_gain <= 0
-                               and k1.section_1231_gain <= 0):
-            continue
-        items = [f"{item} (`{field}`)" for item, field in (
-            ("collectibles (28%) gain", "collectibles_gain"),
+        # A net loss can hide a collectibles gain. It cannot hide section 1250
+        # gain that counts without a section 1231 gain (Form 4797).
+        has_gain = (k1.net_long_term_capital_gain > 0
+                    or k1.section_1231_gain > 0)
+        items = [f"{item} (`{field}`)" for item, field, needed in (
+            ("collectibles (28%) gain", "collectibles_gain",
+             line_17_yes and (has_gain or k1.net_long_term_capital_gain < 0)),
             ("unrecaptured section 1250 gain",
-             "unrecaptured_section_1250_gain"))
-            if getattr(k1, field) is None]
+             "unrecaptured_section_1250_gain", line_17_yes and has_gain))
+            if needed and getattr(k1, field) is None]
         if items:
             missing.append(
                 f"the Schedule K-1 from {k1.entity_name!r}: "

@@ -127,11 +127,38 @@ class QuestionTests(Case):
         for absent in ("Done Fund", "No Gain Fund", BOX_2B, BOX_2C):
             self.assertNotIn(absent, message)
 
-    def test_a_k1_with_a_net_loss_is_not_asked_but_a_stated_gain_counts(self):
-        stock = [sale("Stock", 9_000.0)]
-        schedule_d(k1s=[k1(-1_000.0)], lots=stock)
-        self._refuses(lambda: schedule_d(
-            k1s=[k1(-1_000.0, **{**K1_ZEROS, BOX_2D: 1.0})], lots=stock))
+    def test_a_k1_with_a_net_loss_is_asked_about_collectibles_only(self):
+        # A collectibles gain can sit inside the net loss. Section 1250 gain
+        # from a partnership or S corporation counts only up to a Form 4797
+        # gain (worksheet lines 5 and 7), and a section 1231 gain asks anyway.
+        for larger in ({"lots": [sale("Stock", 9_000.0)]},
+                       {"funds": [fund(9_000.0, **ZEROS)]}):
+            with self.subTest(larger=list(larger)):
+                message = self._asks(lambda: schedule_d(
+                    k1s=[k1(-1_000.0)], **larger))
+                self.assertIn("'Example LLC'", message)
+                self.assertIn(BOX_2D, message)
+                self.assertNotIn(BOX_2B, message)
+                schedule_d(k1s=[k1(-1_000.0, **{BOX_2D: 0.0})], **larger)
+                self._refuses(lambda: schedule_d(
+                    k1s=[k1(-1_000.0, **{BOX_2D: 1.0})], **larger))
+
+    def test_a_k1_with_a_net_loss_is_not_asked_when_line_17_is_no(self):
+        for name, lots in {
+            "a loss overall": [],
+            "a long-term loss, a gain overall": [sale("S", 9_000.0, True)],
+            "a long-term gain, a loss overall": [
+                sale("Stock", 2_000.0), sale("S", -9_000.0, True)],
+        }.items():
+            with self.subTest(name):
+                schedule_d(k1s=[k1(-1_000.0)], lots=lots)
+
+    def test_a_net_loss_with_a_section_1231_gain_asks_about_both(self):
+        message = self._asks(lambda: schedule_d(
+            k1s=[k1(-1_000.0, section_1231_gain=500.0)],
+            lots=[sale("Stock", 9_000.0)]))
+        self.assertIn(BOX_2B, message)
+        self.assertIn(BOX_2D, message)
 
     def test_a_section_1231_gain_asks(self):
         self._asks(lambda: schedule_d(
