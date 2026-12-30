@@ -21,7 +21,8 @@ from tenforty.models import FilingStatus, ScheduleCBusiness, Scenario, W2
 from tenforty.orchestrator import ReturnOrchestrator, refuse_joint_schedule_c
 from tests.helpers import REPO_ROOT, hoh_facts, make_simple_scenario
 
-_BIZ = ScheduleCBusiness(description="consult", gross_receipts=50_000.0)
+_BIZ = ScheduleCBusiness(description="consult", gross_receipts=50_000.0,
+    material_participation=True)
 
 
 def _w2(employer, ss_wages, owner=None):

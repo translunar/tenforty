@@ -38,7 +38,7 @@ def _equipment(basis: float = 10_000.0) -> DepreciableAsset:
 def _biz(*, gross: float = 50_000.0, assets=(), **extra) -> ScheduleCBusiness:
     return ScheduleCBusiness(
         description="Consulting", gross_receipts=gross,
-        depreciable_assets=tuple(assets), **extra)
+        depreciable_assets=tuple(assets), **extra, material_participation=True)
 
 
 def _scenario(*businesses, at_risk: bool | None = None):

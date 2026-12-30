@@ -44,7 +44,8 @@ def _se_over_threshold(year):
         w2s=[_w2(year, "Example Employer", 100_000.0, 18_000.0)],
         schedule_c_businesses=[ScheduleCBusiness(
             description="Example Survey Studio", business_code="541990",
-            gross_receipts=112_000.0, supplies=2_000.0)])
+            gross_receipts=112_000.0, supplies=2_000.0,
+            material_participation=True)])
 
 
 SCENARIOS: dict[str, Callable[[int], Scenario]] = {

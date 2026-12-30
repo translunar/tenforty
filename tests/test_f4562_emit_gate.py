@@ -280,7 +280,8 @@ class EmitOnlyInAPlacementYearTests(_EmitCase):
             rentals=[_rental(_old_building())],
             businesses=[ScheduleCBusiness(
                 description="Consulting", gross_receipts=50_000.0,
-                depreciable_assets=(_new_equipment(),))])
+                depreciable_assets=(_new_equipment(),),
+                material_participation=True)])
         # The gate is asked of each activity: the business placing property
         # this year needs a copy, the rental beside it does not.
         self.assertIs(
@@ -362,7 +363,8 @@ def single_activity_scenarios(year: int) -> dict:
         "business": _scenario(
             businesses=[ScheduleCBusiness(
                 description="Consulting", gross_receipts=50_000.0,
-                depreciable_assets=(_new_equipment(year),))],
+                depreciable_assets=(_new_equipment(year),),
+                material_participation=True)],
             year=year),
     }
 

@@ -324,9 +324,9 @@ class ScheduleCBusiness:
     depreciable_assets: tuple[DepreciableAsset, ...] = ()
     acknowledges_depreciation_stated_outside_macrs: bool = False
     depreciation_override: DepreciationOverride | None = None
-    # Line G, "Did you materially participate". None = unanswered, and the
-    # line still prints "Yes" (issue 52). False is refused: see attestations,
-    # `schedule_c_not_materially_participating`.
+    # Line G, "Did you materially participate". None = unanswered: the
+    # form does not print and a loss is refused. False is refused at load.
+    # See attestations, `_PARTICIPATION_REFUSALS`.
     material_participation: bool | None = None
 
 

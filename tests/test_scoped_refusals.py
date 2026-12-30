@@ -84,6 +84,10 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_state_refund_salt_phase_down::AnswerBeforeTheQuestionTests::test_any_answer_refuses_at_load",
     "prior_year_salt_cap_reduced":
         "tests.test_state_refund_salt_phase_down::RefusalTests::test_unanswered_refuses_from_a_loaded_return",
+    "schedule_c_participation_unanswered":
+        "tests.test_material_participation::ScheduleCTests::test_an_unanswered_business_does_not_print",
+    "schedule_c_loss_participation_unanswered":
+        "tests.test_material_participation::ScheduleCTests::test_an_unanswered_loss_refuses_at_compute",
     "qbi_minimum_participation_unanswered":
         "tests.test_qbi_minimum_deduction::WholeReturnTests::test_an_unanswered_schedule_c_refuses",
     "schedule_c_not_materially_participating":
@@ -571,6 +575,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "prior_year_salt_cap_answer_wrong_year",
                 "prior_year_salt_cap_reduced",
                 "schedule_c_not_materially_participating",
+                "schedule_c_participation_unanswered",
+                "schedule_c_loss_participation_unanswered",
                 "qbi_minimum_participation_unanswered",
                 "charitable_carryover_not_modeled",
                 "charitable_gift_kinds_unanswered",

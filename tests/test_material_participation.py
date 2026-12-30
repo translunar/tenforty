@@ -1,9 +1,10 @@
 """Material participation, as the filer states it for a Schedule C business
 and for an 1120-S shareholder. All identities and amounts are synthetic.
 
-Unanswered keeps the treatment every year has had: active. A stated "no" is
-honored in every year. For Schedule C that means a refusal, because line G
-would print "Yes". For a shareholder it means a passive K-1.
+A stated "no" is honored in every year. For Schedule C that means a refusal,
+because line G would print "Yes". For a shareholder it means a passive K-1.
+An unanswered shareholder is treated as active. An unanswered Schedule C
+computes when it has a profit, but does not print and may not deduct a loss.
 """
 import copy
 import tempfile
@@ -13,7 +14,7 @@ from pathlib import Path
 import yaml
 from pypdf import PdfReader
 
-from tenforty import years
+from tenforty import attestations, years
 from tenforty.forms import sch_c, sch_e_part_ii
 from tenforty.mappings.pdf_sch_e import PdfSchE
 from tenforty.models import EntityType, ScheduleCBusiness, ScheduleK1
@@ -29,6 +30,7 @@ _SCORP = yaml.safe_load(
     (REPO_ROOT / "tests" / "fixtures" / "scorp_v1_smoke.yaml").read_text())
 # What the shareholder's box 1 comes to at the fixture's 100,000 of receipts.
 INCOME = 70_000
+YEARS = range(2021, 2026)
 COLUMNS = ("passive_loss", "passive_income", "nonpassive_loss",
            "nonpassive_income")
 
@@ -101,6 +103,60 @@ class ScheduleCTests(_TestCase):
         self.assertGreater(results[0]["sch_1_line_3_business_income"], 0)
         self.assertEqual(results[0], results[1])
         self.assertEqual(results[0], results[2])
+
+    def _assert_names_the_line_to_add(self, message):
+        for words in ("'Example Route'", "`schedule_c_businesses`",
+                      "`material_participation: true`"):
+            self.assertIn(words, message)
+
+    def test_an_unanswered_business_does_not_print(self):
+        for year in YEARS:
+            for answer in (None, True):
+                with self.subTest(year=year, answer=answer):
+                    s = self._load_schedule_c(
+                        year=year, material_participation=answer)
+                    r = self.orch.compute_federal(s)
+                    s.config.digital_assets = False
+                    s.config.acknowledges_no_source_documents = True
+                    out = self.tmp / f"{year}_{answer}"
+                    if answer is None:
+                        with self.assertRaises(ValueError) as ctx:
+                            self.orch.emit_pdfs(s, r, out)
+                        self._assert_names_the_line_to_add(str(ctx.exception))
+                        self.assertEqual(list(out.glob("*.pdf")), [])
+                        continue
+                    self.orch.emit_pdfs(s, r, out)
+                    fields = PdfReader(
+                        out / f"f1040sc_1_{year}.pdf").get_fields()
+                    line_g, = (f for name, f in fields.items()
+                               if name.endswith("Page1[0].c1_2[0]"))
+                    self.assertEqual(line_g["/V"], "/Yes")
+
+    def test_an_unanswered_loss_refuses_at_compute(self):
+        def load(gross, **answer):
+            s = self._load_schedule_c(gross_receipts=gross, supplies=5_000.0,
+                                      **answer)
+            s.config.acknowledges_sch_c_all_investment_at_risk = True
+            s.w2s = [_w2(2025, "Example Employer", 90_000.0, 9_000.0)]
+            return s
+        with self.assertRaises(ValueError) as ctx:
+            self.orch.compute_federal(load(1_000.0))
+        self._assert_names_the_line_to_add(str(ctx.exception))
+        r = self.orch.compute_federal(
+            load(1_000.0, material_participation=True))
+        self.assertEqual(r["sch_1_line_3_business_income"], -4_000)
+        # Break-even is not a loss.
+        self.orch.compute_federal(load(5_000.0))
+
+    def test_only_the_unanswered_business_is_named(self):
+        s = self._load_schedule_c()
+        s.schedule_c_businesses.append(ScheduleCBusiness(
+            description="Answered Shop", gross_receipts=1_000.0,
+            material_participation=True))
+        with self.assertRaises(ValueError) as ctx:
+            attestations.enforce_scoped_refusals(s, "emit")
+        self.assertIn("Example Route", str(ctx.exception))
+        self.assertNotIn("Answered Shop", str(ctx.exception))
 
     def test_a_quoted_answer_refuses(self):
         with self.assertRaisesRegex(

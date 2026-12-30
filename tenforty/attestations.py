@@ -3041,6 +3041,21 @@ def _passive_schedule_c_businesses(s: Scenario) -> list[str]:
             if biz.material_participation is False]
 
 
+def _unanswered_schedule_c_businesses(s: Scenario) -> list[str]:
+    return [repr(biz.description) for biz in s.schedule_c_businesses
+            if biz.material_participation is None]
+
+
+def _say_participation(names: Sequence[str]) -> str:
+    """How to answer, for `names` of Schedule C businesses."""
+    return (
+        f"Add this line to the `schedule_c_businesses` entry for "
+        f"{_join(names)}: `material_participation: true`. Add it only if you "
+        f"did materially participate during the year; the tests are in the "
+        f"Schedule C instructions for line G. If you did not, answer false. "
+        f"tenforty cannot prepare that return.")
+
+
 _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
     ScopedRefusal(
         name="schedule_c_not_materially_participating",
@@ -3054,6 +3069,26 @@ _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
             f"business. Prepare the return another way. Do not change a true "
             f"answer to get past this."),
         exception=NotImplementedError,
+    ),
+    ScopedRefusal(
+        name="schedule_c_participation_unanswered",
+        stage="emit",
+        offenders=_unanswered_schedule_c_businesses,
+        message=lambda o: (
+            f"Schedule C line G asks whether you materially participated in "
+            f"the business, and the return does not say. "
+            f"{_say_participation(o)}"),
+    ),
+    # Asked by name from forms/sch_c, before a result exists.
+    ScopedRefusal(
+        name="schedule_c_loss_participation_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_c", {}).get(
+            "loss_participation_unanswered", []),
+        message=lambda o: (
+            f"A Schedule C loss can be deducted in full only if you "
+            f"materially participated in the business, and the return does "
+            f"not say. {_say_participation(o)}"),
     ),
     # Asked by name from forms/f8995, which alone knows when an answer would
     # change the deduction; a finished Form 8995 has no such question left.
