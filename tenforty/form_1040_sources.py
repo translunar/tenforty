@@ -101,6 +101,7 @@ LINES_NOT_CHECKED: dict[str, str] = {
     "federal_withheld_1099": _PAYER,
     "estimated_tax_payments": "stated by the filer",
     "applied_to_next_year": "stated by the filer",
+    "charitable_nonitemizer": "stated by the filer",
     "estimated_tax_penalty":
         "tenforty never fills it; Form 2210 is attached only in some cases",
     "total_tax":
@@ -116,8 +117,12 @@ LINES_NOT_CHECKED: dict[str, str] = {
     "total_credits": _SUM,
     "tax_after_credits": _SUM,
     "tax_liability_line24": _SUM,
+    "total_tax_with_form_1062":
+        "line 24b, from Form 1062, is always blank; those returns refuse",
     "federal_withheld": _SUM,
     "total_other_payments": _SUM,
+    "other_payments_after_schedule_3a":
+        "Schedule 3-A is looked for on lines 27a and 28-30",
     "total_payments": _SUM,
     "overpaid": _SUM,
     "refund": _SUM,

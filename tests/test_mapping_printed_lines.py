@@ -32,10 +32,9 @@ _NO_TABLE = ("its 2026 mapping came with the S corporation work (PR #43), "
 EXCLUDED: dict[str, str] = {"f1120s": _NO_TABLE, "f1120s_k1": _NO_TABLE}
 
 # Tables written before their mapping. An entry must go once the mapping lands.
-AWAITING_MAPPING: frozenset[tuple[str, int]] = frozenset({("1040", 2026)})
+AWAITING_MAPPING: frozenset[tuple[str, int]] = frozenset()
 
-# Earlier years checked as well. Form 8959 also proves the gate is not empty
-# while no 2026 individual mapping exists.
+# Earlier years checked as well.
 EARLIER: frozenset[tuple[str, int]] = frozenset({("8959", 2025)})
 
 # (form, year) -> {table key: why no field is mapped to it}
@@ -117,7 +116,7 @@ class PrintedLineGateTests(unittest.TestCase):
 
 class CoverageTests(unittest.TestCase):
     def test_the_gate_checks_something(self):
-        self.assertIn(("8959", 2025), _gated())
+        self.assertLessEqual({("8959", 2025), ("1040", 2026)}, _gated())
 
     def test_excluded_forms_are_exactly_the_s_corporation_forms(self):
         self.assertEqual(set(EXCLUDED), set(year_manifest.SCORP_FORMS))
@@ -212,6 +211,12 @@ class GateObjectsTests(unittest.TestCase):
 class NegativeControl1040Tests(unittest.TestCase):
     """The 2025 mapping on the 2026 form: 30 fields misplaced, 11 missing."""
 
+    NEW_IN_2026 = {
+        "us_work_authorized_yes", "us_work_authorized_no",
+        "spouse_us_work_authorized_yes", "spouse_us_work_authorized_no",
+        "charitable_nonitemizer", "eic_declined",
+        "total_tax_with_form_1062", "other_payments_after_schedule_3a",
+    }
     MISSING = {
         "filing_status_single", "filing_status_mfj", "filing_status_mfs",
         "third_party_designee_no", "hoh_lived_apart_from_spouse",
@@ -257,14 +262,17 @@ class NegativeControl1040Tests(unittest.TestCase):
 
     def test_exactly_these_fail_and_the_other_forty_pass(self):
         entry, table = _entry("1040"), load_table(_table_path("1040", 2026))
-        self.assertEqual(set(table), set(flat_keys(entry, 2025)))
+        self.assertEqual(set(table) - set(flat_keys(entry, 2025)),
+                         self.NEW_IN_2026)
+        self.assertLessEqual(set(flat_keys(entry, 2025)), set(table))
         problems = _problems(entry, 2025, table, _template("1040", 2026))
         self.assertEqual({k for k, p in problems.items() if p.kind == MISSING},
                          self.MISSING)
         self.assertEqual({k: p.printed for k, p in problems.items()
                           if p.kind != MISSING}, self.MISPLACED)
         self.assertEqual((len(self.MISPLACED), len(self.MISSING),
-                          len(table) - len(problems)), (30, 11, 40))
+                          len(table) - len(self.NEW_IN_2026) - len(problems)),
+                         (30, 11, 40))
 
 
 class NegativeControl8959Tests(unittest.TestCase):
@@ -330,8 +338,9 @@ class MissingToolTests(unittest.TestCase):
             suite.addTests(unittest.TestLoader().loadTestsFromTestCase(case))
         with mock.patch("shutil.which", return_value=None):
             suite.run(result)
+        # One failure for each gated form, and one for each control.
         self.assertEqual((len(result.failures), result.errors, result.skipped),
-                         (3, [], []))
+                         (len(_gated()) + 2, [], []))
         for _, trace in result.failures:
             self.assertIn("install poppler", trace)
 

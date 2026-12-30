@@ -198,7 +198,6 @@ IRS_FORM_NOT_FINAL = "the IRS has not published the final form"
 NOT_MAPPED = "the form is final, but tenforty cannot fill it yet"
 FEDERAL_FORMS_WAITING: dict[int, dict[str, str]] = {
     2026: {
-        "1040": NOT_MAPPED,
         "4868": NOT_MAPPED,
         "sch_1": NOT_MAPPED,
         "sch_2": NOT_MAPPED,

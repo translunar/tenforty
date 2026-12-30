@@ -810,6 +810,8 @@ def _line_32_unfooted(year: int, results: dict) -> str | None:
     line_33 = results.get("total_payments")
     if line_33 is None:
         return None
+    # 2026 adds line 32c, which repeats 32a, to line 33 in place of line 32.
+    added = "32c" if "other_payments_after_schedule_3a" in mapped else "32"
     parts = (printed("federal_withheld"), printed("estimated_tax_payments"),
              printed("total_other_payments"))
     if irs_round(line_33) == sum(parts):
@@ -825,7 +827,7 @@ def _line_32_unfooted(year: int, results: dict) -> str | None:
         if net_ptc else "")
     return (
         f"Form 1040 line 33 (total payments) is {irs_round(line_33)}, but "
-        f"lines 25d + 26 + 32 as printed are {parts[0]} + {parts[1]} + "
+        f"lines 25d + 26 + {added} as printed are {parts[0]} + {parts[1]} + "
         f"{parts[2]} = {sum(parts)}: the page would not foot.{cause}")
 
 
@@ -2764,7 +2766,6 @@ class ReturnOrchestrator:
         # loss without the at-risk attestation) are the real guards for everything else and fire below, in
         # _compute_sch_c_and_se, before any PDF is rendered.
         from tenforty import years as year_manifest
-        from tenforty.params.federal import load as load_params
         # Dependents and EIC child candidates refuse before any form is
         # prepared (the same refusals the compute core runs).
         refuse_dependents(scenario)
@@ -2849,23 +2850,7 @@ class ReturnOrchestrator:
 
         # f1040 — results is already PDF-ready (forms.f1040.compute produced it).
         if _prepare("1040"):
-            specs.append(_FederalFormSpec(
-                name="1040", template=_fed("f1040.pdf"),
-                output_name=f"f1040_{year}.pdf",
-                form=("federal", "1040"), key=year,
-                fill_spec=fill_spec_for(Pdf1040, year),
-                values={**results, **self._form_1040_checkbox_values(
-                    scenario, results,
-                    aged_born_before=load_params(year).aged_born_before),
-                    **self._form_1040_direct_deposit_values(scenario, results)},
-                # 1040 line 24 (total tax) is filled by a derivation (in the
-                # spec) rather than a result key: no key fills it on the native
-                # path, and the single shared implementation of the arithmetic
-                # lives in forms/f4868.py. See Pdf1040.get_derivations for why
-                # not a spine output key.
-                refusal=(_net_ptc_without_schedule_3(scenario, results)
-                         or _line_32_unfooted(year, results)),
-            ))
+            specs.append(self._form_1040_spec(scenario, results))
 
         if _prepare("4868"):
             specs.append(_FederalFormSpec(
@@ -3171,6 +3156,31 @@ class ReturnOrchestrator:
             specs=specs, mid_quarter=mid_quarter,
             activity_bases=activity_bases,
             form_4562_copies=form_4562_copies)
+
+    def _form_1040_spec(
+        self, scenario: Scenario, results: dict,
+    ) -> _FederalFormSpec:
+        """The Form 1040 as it prints."""
+        from tenforty.params.federal import load as load_params
+        year = scenario.config.year
+        return _FederalFormSpec(
+            name="1040",
+            template=_PDFS_ROOT / "federal" / str(year) / "f1040.pdf",
+            output_name=f"f1040_{year}.pdf",
+            form=("federal", "1040"), key=year,
+            fill_spec=fill_spec_for(Pdf1040, year),
+            values={**results, **self._form_1040_checkbox_values(
+                scenario, results,
+                aged_born_before=load_params(year).aged_born_before),
+                **self._form_1040_direct_deposit_values(scenario, results)},
+            # 1040 line 24 (total tax) is filled by a derivation (in the
+            # spec) rather than a result key: no key fills it on the native
+            # path, and the single shared implementation of the arithmetic
+            # lives in forms/f4868.py. See Pdf1040.get_derivations for why
+            # not a spine output key.
+            refusal=(_net_ptc_without_schedule_3(scenario, results)
+                     or _line_32_unfooted(year, results)),
+        )
 
     @staticmethod
     def _render_federal_spec(

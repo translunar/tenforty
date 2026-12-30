@@ -38,6 +38,12 @@ from tenforty.forms.f4868 import total_tax_liability_line_24
 from tenforty.mappings.registry import PdfFormMapping
 
 
+def _derive_line_32c(values: Mapping[str, object]) -> object:
+    """2026 line 32c, "Subtract line 32b from line 32a". Line 32b is blank
+    (tenforty has no Schedule 3-A), so this is 32a, and blank when 32a is."""
+    return values.get("total_other_payments")
+
+
 def _derive_line_24(values: Mapping[str, object]) -> object:
     """1040 line 24 for the derivation table below. A named adapter, not a
     bare reference to `total_tax_liability_line_24`, for one reason: the
@@ -134,6 +140,27 @@ _CHECKBOX_STATES_BY_YEAR: dict[int, dict[str, str]] = {
         "age_taxpayer_born_before": "/1",
         "age_spouse_born_before": "/1",
         "hoh_lived_apart_from_spouse": "/1",
+    },
+    2026: {
+        "filing_status_single": "/1",
+        "filing_status_mfj": "/2",
+        "filing_status_mfs": "/3",
+        "filing_status_hoh": "/4",
+        "filing_status_qss": "/5",
+        "hoh_lived_apart_from_spouse": "/1",
+        "digital_assets_yes": "/1",
+        "digital_assets_no": "/2",
+        "us_work_authorized_yes": "/1",
+        "us_work_authorized_no": "/2",
+        "spouse_us_work_authorized_yes": "/1",
+        "spouse_us_work_authorized_no": "/2",
+        "sch_d_not_required": "/1",
+        "age_taxpayer_born_before": "/1",
+        "age_spouse_born_before": "/1",
+        "eic_declined": "/1",
+        "refund_account_type_checking": "/1",
+        "refund_account_type_savings": "/2",
+        "third_party_designee_no": "/2",
     },
 }
 
@@ -1077,6 +1104,120 @@ class Pdf1040(PdfFormMapping[dict[str, str]]):
             # Line 38: Estimated tax penalty
             "estimated_tax_penalty": "topmostSubform[0].Page2[0].f2_36[0]",
         },
+        2026: {
+            # Read from the probe render, pdfs/federal/2026/f1040.probe.pdf.
+            # Left blank, because tenforty has no input for them or refuses
+            # the return: tax-year dates, the boxes above the name, foreign
+            # address, main-home and campaign boxes, MFS spouse name,
+            # nonresident-spouse election, dependents, 1b-1h amounts, 3c, 4c,
+            # the 5c boxes, 6c, 6d, the 7b child box, 12a-12c, the blind
+            # boxes, the line 16 boxes and write-in (f2_08), 24b (f2_18),
+            # former spouse's SSN, 27b, 32b (f2_32), the 35a Form 8888 box,
+            # designee details, and the signature and preparer blocks.
+
+            # === Page 1 ===
+            # Header
+            "first_name": "topmostSubform[0].Page1[0].f1_14[0]",
+            "last_name": "topmostSubform[0].Page1[0].f1_15[0]",
+            "ssn": "topmostSubform[0].Page1[0].f1_16[0]",
+            "spouse_first_name": "topmostSubform[0].Page1[0].f1_17[0]",
+            "spouse_last_name": "topmostSubform[0].Page1[0].f1_18[0]",
+            "spouse_ssn": "topmostSubform[0].Page1[0].f1_19[0]",
+            "address": "topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_20[0]",
+            "apt_no": "topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_21[0]",
+            "city": "topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_22[0]",
+            "state": "topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_23[0]",
+            "zip_code": "topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_24[0]",
+            # Filing status. HOH and QSS sit under their own parent; the 2025 HOH
+            # path is the Single box here.
+            "filing_status_single": "topmostSubform[0].Page1[0].c1_8[0]",
+            "filing_status_mfj": "topmostSubform[0].Page1[0].c1_8[1]",
+            "filing_status_mfs": "topmostSubform[0].Page1[0].c1_8[2]",
+            "filing_status_hoh": "topmostSubform[0].Page1[0].HOH-QSS_ReadOrder[0].c1_8[0]",
+            "filing_status_qss": "topmostSubform[0].Page1[0].HOH-QSS_ReadOrder[0].c1_8[1]",
+            "hoh_qualifying_child_name": "topmostSubform[0].Page1[0].f1_29[0]",
+            "hoh_lived_apart_from_spouse": "topmostSubform[0].Page1[0].c1_34[0]",
+            # Questions
+            "digital_assets_yes": "topmostSubform[0].Page1[0].c1_10[0]",
+            "digital_assets_no": "topmostSubform[0].Page1[0].c1_10[1]",
+            "us_work_authorized_yes": "topmostSubform[0].Page1[0].c1_11[0]",
+            "us_work_authorized_no": "topmostSubform[0].Page1[0].c1_11[1]",
+            "spouse_us_work_authorized_yes": "topmostSubform[0].Page1[0].c1_12[0]",
+            "spouse_us_work_authorized_no": "topmostSubform[0].Page1[0].c1_12[1]",
+            # Lines 1-6
+            "wages": "topmostSubform[0].Page1[0].f1_47[0]",  # 1a
+            "other_earned_income_type": "topmostSubform[0].Page1[0].f1_54[0]",  # 1h, type
+            "combat_pay_election": "topmostSubform[0].Page1[0].f1_56[0]",  # 1i
+            "total_w2_income": "topmostSubform[0].Page1[0].f1_57[0]",  # 1z
+            "tax_exempt_interest": "topmostSubform[0].Page1[0].f1_58[0]",  # 2a
+            "taxable_interest": "topmostSubform[0].Page1[0].f1_59[0]",  # 2b
+            "qualified_dividends": "topmostSubform[0].Page1[0].f1_60[0]",  # 3a
+            "ordinary_dividends": "topmostSubform[0].Page1[0].f1_61[0]",  # 3b
+            "ira_distributions": "topmostSubform[0].Page1[0].f1_62[0]",  # 4a
+            "ira_taxable": "topmostSubform[0].Page1[0].f1_63[0]",  # 4b
+            "pensions": "topmostSubform[0].Page1[0].f1_65[0]",  # 5a
+            "pensions_taxable": "topmostSubform[0].Page1[0].f1_66[0]",  # 5b
+            "pensions_other_explanation": "topmostSubform[0].Page1[0].f1_67[0]",  # 5c, box 3
+            "social_security": "topmostSubform[0].Page1[0].f1_68[0]",  # 6a
+            "social_security_taxable": "topmostSubform[0].Page1[0].f1_69[0]",  # 6b
+            # Lines 7-11a. The 2025 line 7b field is the line 6c box here.
+            "capital_gain_loss": "topmostSubform[0].Page1[0].f1_70[0]",  # 7a
+            "sch_d_not_required": "topmostSubform[0].Page1[0].c1_45[0]",  # 7b
+            "child_capital_gain": "topmostSubform[0].Page1[0].f1_71[0]",  # 7b
+            "sch_1_line_10": "topmostSubform[0].Page1[0].f1_72[0]",  # 8
+            "total_income": "topmostSubform[0].Page1[0].f1_73[0]",  # 9
+            "adjustments": "topmostSubform[0].Page1[0].f1_74[0]",  # 10
+            "agi": "topmostSubform[0].Page1[0].f1_75[0]",  # 11a
+
+            # === Page 2 ===
+            # Deductions. 13a and 13b swapped places in 2026.
+            "agi_page2": "topmostSubform[0].Page2[0].f2_01[0]",  # 11b
+            "age_taxpayer_born_before": "topmostSubform[0].Page2[0].c2_5[0]",  # 12d
+            "age_spouse_born_before": "topmostSubform[0].Page2[0].c2_7[0]",  # 12d
+            "applied_deduction": "topmostSubform[0].Page2[0].f2_02[0]",  # 12e
+            "charitable_nonitemizer": "topmostSubform[0].Page2[0].f2_03[0]",  # 12f
+            "additional_deductions": "topmostSubform[0].Page2[0].f2_04[0]",  # 13a
+            "qbi_deduction": "topmostSubform[0].Page2[0].f2_05[0]",  # 13b
+            "deductions_plus_qbi": "topmostSubform[0].Page2[0].f2_06[0]",  # 14
+            "taxable_income": "topmostSubform[0].Page2[0].f2_07[0]",  # 15
+            # Tax. 24c repeats 24a: line 24b (Form 1062) is always blank.
+            "total_tax": "topmostSubform[0].Page2[0].f2_09[0]",  # 16
+            "schedule2_tax": "topmostSubform[0].Page2[0].f2_10[0]",  # 17
+            "tax_plus_schedule2": "topmostSubform[0].Page2[0].f2_11[0]",  # 18
+            "child_tax_credit": "topmostSubform[0].Page2[0].f2_12[0]",  # 19
+            "schedule3_credits": "topmostSubform[0].Page2[0].f2_13[0]",  # 20
+            "total_credits": "topmostSubform[0].Page2[0].f2_14[0]",  # 21
+            "tax_after_credits": "topmostSubform[0].Page2[0].f2_15[0]",  # 22
+            "other_taxes": "topmostSubform[0].Page2[0].f2_16[0]",  # 23
+            "tax_liability_line24": "topmostSubform[0].Page2[0].f2_17[0]",  # 24a
+            "total_tax_with_form_1062": "topmostSubform[0].Page2[0].f2_19[0]",  # 24c
+            # Payments. 32c repeats 32a: line 32b (Schedule 3-A) is always blank.
+            "federal_withheld_w2": "topmostSubform[0].Page2[0].Line25_ReadOrder[0].f2_20[0]",  # 25a
+            "federal_withheld_1099": "topmostSubform[0].Page2[0].f2_21[0]",  # 25b
+            "federal_withheld_other": "topmostSubform[0].Page2[0].f2_22[0]",  # 25c
+            "federal_withheld": "topmostSubform[0].Page2[0].f2_23[0]",  # 25d
+            "estimated_tax_payments": "topmostSubform[0].Page2[0].f2_24[0]",  # 26
+            "eic": "topmostSubform[0].Page2[0].f2_26[0]",  # 27a
+            "eic_declined": "topmostSubform[0].Page2[0].c2_13[0]",  # 27c
+            "additional_child_tax_credit": "topmostSubform[0].Page2[0].f2_27[0]",  # 28
+            "american_opportunity_credit": "topmostSubform[0].Page2[0].f2_28[0]",  # 29
+            "adoption_credit_8839": "topmostSubform[0].Page2[0].f2_29[0]",  # 30
+            "schedule3_payments": "topmostSubform[0].Page2[0].Line31-32_ReadOrder[0].f2_30[0]",  # 31
+            "total_other_payments": "topmostSubform[0].Page2[0].Line31-32_ReadOrder[0].f2_31[0]",  # 32a
+            "other_payments_after_schedule_3a": "topmostSubform[0].Page2[0].f2_33[0]",  # 32c
+            "total_payments": "topmostSubform[0].Page2[0].f2_34[0]",  # 33
+            # Refund and amount owed
+            "overpaid": "topmostSubform[0].Page2[0].f2_35[0]",  # 34
+            "refund": "topmostSubform[0].Page2[0].f2_36[0]",  # 35a
+            "refund_routing_number": "topmostSubform[0].Page2[0].RoutingNo[0].f2_37[0]",  # 35b
+            "refund_account_type_checking": "topmostSubform[0].Page2[0].c2_15[0]",  # 35c
+            "refund_account_type_savings": "topmostSubform[0].Page2[0].c2_15[1]",  # 35c
+            "refund_account_number": "topmostSubform[0].Page2[0].AccountNo[0].f2_38[0]",  # 35d
+            "applied_to_next_year": "topmostSubform[0].Page2[0].f2_39[0]",  # 36
+            "amount_owed": "topmostSubform[0].Page2[0].f2_40[0]",  # 37
+            "estimated_tax_penalty": "topmostSubform[0].Page2[0].f2_41[0]",  # 38
+            "third_party_designee_no": "topmostSubform[0].Page2[0].c2_16[1]",
+        },
     }
 
     @classmethod
@@ -1095,7 +1236,8 @@ class Pdf1040(PdfFormMapping[dict[str, str]]):
     ) -> dict[str, Callable[[Mapping[str, object]], object]]:
         """PDF field path -> lambda(values) for cells no result key fills.
 
-        ONE ENTRY: 1040 line 24, total tax. It is a derivation rather than a
+        1040 line 24, total tax (24a in 2026), and from 2026 lines 24c and
+        32c, which repeat 24a and 32a. Line 24 is a derivation rather than a
         new spine output key, and the choice was between exactly those two:
 
         - The single implementation of line-24 arithmetic already exists, as
@@ -1136,8 +1278,15 @@ class Pdf1040(PdfFormMapping[dict[str, str]]):
 
         Keyed off `_MAPPINGS` rather than a literal field path so the
         derivation cannot drift from the box the same key maps to — the line-24
-        field path is f2_10 in 2021-2023, f2_15 in 2024 and f2_16 in 2025.
+        field path is f2_10 in 2021-2023, f2_15 in 2024, f2_16 in 2025 and
+        f2_17 in 2026.
         """
-        return {
-            cls.get_mapping(year)["tax_liability_line24"]: _derive_line_24,
+        mapping = cls.get_mapping(year)
+        derive = {
+            "tax_liability_line24": _derive_line_24,
+            # 2026: 24a plus 24b, which is blank (Form 1062 returns refuse).
+            "total_tax_with_form_1062": _derive_line_24,
+            "other_payments_after_schedule_3a": _derive_line_32c,
         }
+        return {mapping[key]: fn for key, fn in derive.items()
+                if key in mapping}
