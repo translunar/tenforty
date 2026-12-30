@@ -172,6 +172,7 @@ def compute(
     num_dependents: int = 0,
     num_seniors: int = 0,
     ca_itemized: int | None = None,
+    spouse_itemizes: bool | None = None,
     renter_credit_eligible: bool = False,
     ca_withholding: float = 0,
 ) -> dict[str, int | FilingStatus | None]:
@@ -192,6 +193,8 @@ def compute(
     reason ``num_dependents`` is.
     ``ca_itemized`` stays a separate kwarg because it's a scenario-time
     decision (Sch CA-derived), not stored on CA540Return.
+    ``spouse_itemizes`` (separate filers) takes the choice away: true uses the
+    itemized total even when smaller, false uses the standard deduction.
     ``renter_credit_eligible`` likewise stays a kwarg pending its
     promotion to a CA540Return field (v1 follow-up). ``ca_withholding``
     is Form 540 line 71 — the sum of CA-attributed W-2 box-17 withholding
@@ -238,7 +241,10 @@ def compute(
     ptet_credit = irs_round(ca540.ptet_credit)
 
     std_ded = compute_standard_deduction(year, filing_status)
-    deduction = max(std_ded, ca_itemized or 0)
+    if spouse_itemizes is None:
+        deduction = max(std_ded, ca_itemized or 0)
+    else:
+        deduction = (ca_itemized or 0) if spouse_itemizes else std_ded
     taxable_income = max(0, ca_agi - deduction)
     ca_tax = compute_ca_tax(year, filing_status, taxable_income)
 

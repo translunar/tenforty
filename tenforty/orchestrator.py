@@ -122,6 +122,7 @@ from tenforty.models import (
     CA540Return,
     EntityType,
     FilingStatus,
+    CASchCAAdjustment,
     ItemizedDeductions,
     K1Allocation,
     K1AllocationEntity,
@@ -565,6 +566,7 @@ def _ca540_to_yaml_dict(ca540: CA540Return) -> dict:
         "ptet_credit": ca540.ptet_credit,
         "rrb_tier_1_2_amount": ca540.rrb_tier_1_2_amount,
         "pfl_amount": ca540.pfl_amount,
+        "spouse_itemizes": ca540.spouse_itemizes,
         "voluntary_contributions": [
             # Same keys the CA YAML loader reads, so the snapshot's list can
             # be pasted back into a `ca540:` block.
@@ -3506,7 +3508,8 @@ class ReturnOrchestrator:
         written and the key is absent from the result.
 
         Returns a dict mapping ``"f540"`` and ``"sch_ca"`` (always) and
-        ``"sch_d_540"`` (only when required) to the filled PDF paths.
+        ``"sch_d_540"`` (only when required) to the filled PDF paths. A filer
+        who itemizes for California only also gets ``"sch_a_for_ca"``.
         """
         year = scenario.config.year
         # Full-year health-care-coverage attestation (Form 540 line 92). An
@@ -3584,6 +3587,14 @@ class ReturnOrchestrator:
                     ca_results["sch_ca_taxpayer_name"],
                     ca_results["sch_ca_taxpayer_ssn"], year, line, rows,
                     output_dir / f"sch_ca_line_{line}_stmt_{year}.pdf")
+
+        schedule_a = ca_results.get(form_sch_ca.ATTACHED_SCHEDULE_A)
+        if schedule_a:
+            emitted["sch_a_for_ca"] = chokepoint_fill(
+                ("federal", "sch_a"), year, fill_spec_for(PdfSchA, year),
+                _PDFS_ROOT / "federal" / str(year) / "f1040sa.pdf",
+                output_dir / f"f1040sa_for_ca_{year}.pdf", schedule_a,
+                recorder, filler=filler)
 
         # Post-condition (spec §6.4): the 3532 is in the CA packet iff HoH.
         if ("ftb3532" in emitted) != ftb3532_required:
@@ -3983,6 +3994,67 @@ class ReturnOrchestrator:
 
         return ca_results, ca_pdfs
 
+    @staticmethod
+    def _california_itemized(
+        scenario: Scenario,
+        ca540: CA540Return,
+        part_ii: list[CASchCAAdjustment],
+        federal_results: dict,
+    ) -> dict:
+        """Schedule CA Part II, or {} when it stays blank.
+
+        It is filled in when the federal return itemizes, and when the filer
+        itemizes for California only: their California total beats the standard
+        deduction, or their spouse itemizes on a separate return. The second
+        case checks the box at the top of Part II and attaches the federal
+        Schedule A its instructions ask for. Never changes a federal figure.
+        """
+        config = scenario.config
+        effective = _scenario_with_effective_itemized(scenario)
+        block = effective.itemized_deductions
+        spouse_itemizes = ca540.spouse_itemizes
+        if config.filing_status is not FilingStatus.MARRIED_FILING_SEPARATELY:
+            if spouse_itemizes is not None:
+                raise ValueError(
+                    "ca540 `spouse_itemizes` is only for "
+                    "`filing_status: married_filing_separately`. Remove it.")
+        elif spouse_itemizes is None and (block is not None or part_ii):
+            raise ValueError(
+                "ca540 `spouse_itemizes` must be true or false. California "
+                "makes married people who file separately either both itemize "
+                "or both take the standard deduction (Schedule CA (540) line "
+                "29 instructions), and this filer has amounts to itemize. "
+                "State what your spouse does on their California return, which "
+                "can differ from their federal return.")
+        if block is None and not part_ii and not spouse_itemizes:
+            return {}
+
+        # A cash gift deducted without itemizing (2021 line 12b) is still a
+        # gift for California. The larger amount, never the sum: both fields
+        # can describe the same gift.
+        block = block or ItemizedDeductions()
+        federal_itemizes = form_sch_ca.federal_itemization_applied(
+            federal_results)
+        if not federal_itemizes:
+            block = dataclasses.replace(block, charitable_contributions=max(
+                block.charitable_contributions,
+                config.charitable_cash_nonitemizer or 0.0))
+        schedule_a = form_sch_a.compute(
+            dataclasses.replace(effective, itemized_deductions=block),
+            {"f1040": federal_results})
+        result = form_sch_ca.compute_part_ii_itemized(
+            schedule_a, part_ii, params_california.load(config.year))
+        if federal_itemizes:
+            return result
+        standard = form_f540.compute_standard_deduction(
+            config.year, config.filing_status)
+        itemizes = (result["ca_itemized_total"] > standard
+                    if spouse_itemizes is None else spouse_itemizes)
+        if not itemizes:
+            return {}
+        return {**result, form_sch_ca.ITEMIZES_FOR_CA_ONLY: True,
+                form_sch_ca.ATTACHED_SCHEDULE_A: schedule_a}
+
     def _compute_ca_results(
         self,
         scenario: Scenario,
@@ -4019,26 +4091,8 @@ class ReturnOrchestrator:
             dataclasses.replace(effective_ca540, divergences=part_i),
             federal_results, scenario.config.year)
         sch_d_540_results = form_sch_d_540.compute(federal_results)
-        # Schedule CA Part II — CA itemized deductions, computed only when the
-        # federal return actually APPLIED itemized deductions (see
-        # sch_ca.federal_itemization_applied). Inherits sch_a.compute's scope
-        # gates (only the 2025 SALT-phaseout gate can fire for a CA resident).
-        ca_part_ii: dict = {}
-        if form_sch_ca.federal_itemization_applied(federal_results):
-            sch_a_full = form_sch_a.compute(
-                _scenario_with_effective_itemized(scenario),
-                {"f1040": federal_results},
-            )
-            ca_part_ii = form_sch_ca.compute_part_ii_itemized(
-                sch_a_full, part_ii,
-                params_california.load(scenario.config.year))
-        elif part_ii:
-            raise ValueError(
-                f"Schedule CA (540) Part II entries "
-                f"({', '.join(repr(d.catalog_id) for d in part_ii)}) adjust "
-                f"itemized deductions, but the federal return takes the "
-                f"standard deduction. tenforty cannot itemize for California "
-                f"only yet; prepare this California return outside tenforty.")
+        ca_part_ii = self._california_itemized(
+            scenario, effective_ca540, part_ii, federal_results)
         # Attribution guard for CA 540 line 71. There are TWO CA-return entry
         # points and this covers the one __post_init__ CANNOT:
         #   1. scenario.ca540 is not None (combined-YAML / programmatic) —
@@ -4075,6 +4129,7 @@ class ReturnOrchestrator:
             num_seniors=form_f540.ca_senior_count(
                 scenario.config, params_california.load(scenario.config.year)),
             ca_itemized=ca_part_ii.get("ca_itemized_total"),
+            spouse_itemizes=effective_ca540.spouse_itemizes,
             ca_withholding=ca_withholding,
         )
         header_keys = {
@@ -4296,6 +4351,12 @@ class ReturnOrchestrator:
                         f"ftb3532_{year}.pdf",
                         "California FTB 3532 Head of Household Filing "
                         "Status Schedule",
+                        "complete amended return"))
+                if "sch_a_for_ca" in ca_pdfs:
+                    mailed.append(MailedFile(
+                        ca_pdfs["sch_a_for_ca"].name,
+                        "Federal Schedule A, attached to the California "
+                        "return only",
                         "complete amended return"))
             else:
                 caveats.append(_CA_COMPUTE_ONLY_NOTE)

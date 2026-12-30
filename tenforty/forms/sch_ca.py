@@ -274,6 +274,13 @@ def part_ii_line_30_keys(values: dict) -> dict:
     return {} if deduction is None else {PART_II_LINE_30: deduction}
 
 
+# The box at the top of Part II ("Check the box if you did NOT itemize for
+# federal but will itemize for California"), and the federal Schedule A that
+# must then be attached: its values, printed as a form of its own.
+ITEMIZES_FOR_CA_ONLY = "sch_ca_part_ii_itemizes_for_california_only"
+ATTACHED_SCHEDULE_A = "sch_ca_attached_federal_schedule_a"
+
+
 def federal_itemization_applied(federal_results: dict) -> bool:
     """True iff the federal return APPLIED itemized deductions.
 
@@ -284,8 +291,8 @@ def federal_itemization_applied(federal_results: dict) -> bool:
     schedule_a_total`` — ``applied_deduction`` is the standard deduction or the
     Schedule A total, whichever the return used, on both the native-spine and
     workbook federal result dicts. A non-itemizer gift settles it alone: the
-    two amounts can be equal on a standard-deduction return. CA Part II is
-    computed only when this is true (v1 scope: CA itemizes iff federal does).
+    two amounts can be equal on a standard-deduction return. When this is
+    false, a filer may still itemize for California only.
     """
     if federal_results.get("charitable_nonitemizer"):
         return False
@@ -597,7 +604,7 @@ def compute_part_ii_itemized(
         _part_ii_key("21"): line_21,
         _part_ii_key("27"): line_27,
     }
-    if fed("sch_a_line_1_medical_gross"):
+    if fed("sch_a_line_1_medical_gross") or entries["4"]:
         detail.update({
             _part_ii_key("1"): fed("sch_a_line_1_medical_gross"),
             _part_ii_key("2"): fed("sch_a_line_2_agi"),

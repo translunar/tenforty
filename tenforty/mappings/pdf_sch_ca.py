@@ -27,9 +27,8 @@ Mirrors the five-registry design from `pdf_f540.py` (and SP2's
   conforms fully — subtraction is impossible). Worksheet divergences
   routed to these column-omitted positions still contribute to the line
   27 totals via `sch_ca_total_subtractions` / `sch_ca_total_additions`.
-- `_CHECKBOX_STATES_2025` — empty for Sch CA. The single /Btn widget
-  on page 5 (`540ca_form - 5000 CB`, page-5 Col B header checkbox) is
-  out-of-scope for v1.
+- `_CHECKBOX_STATES_2025` — the single /Btn widget (`540ca_form - 5000 CB`),
+  the box at the top of Part II for itemizing in California only.
 
 Field paths come from the probe artifact at
 `docs/plans/sp3-t14-sch-ca-probe.md` (gitignored). Widget→line
@@ -1029,7 +1028,8 @@ _PART_II_TRANSIT_KEYS = frozenset({
     "sch_ca_part_ii_mortgage",
     "sch_ca_part_ii_charity",
     "ca_itemized_total",
-    # Rendered as a page of its own, not in a box.
+    # Rendered as pages of their own, not in a box.
+    _sch_ca.ATTACHED_SCHEDULE_A,
     *(f"sch_ca_line_part_ii_{line}_statement_rows"
       for line in _sch_ca.STATEMENT_LINES),
 })
@@ -1064,6 +1064,16 @@ _MAPPING_2021.update({
     _part_ii_key("8dA"): "4047",
     _part_ii_key("8dB"): "4048",
 })
+
+# "Check the box if you did NOT itemize for federal but will itemize for
+# California", at the top of Part II.
+for _m, _states, _field in (
+        (_MAPPING_2021, _CHECKBOX_STATES_2021, "Check Box 5"),
+        (_MAPPING_2023, _CHECKBOX_STATES_2023, "5000 CB"),
+        (_MAPPING_2024, _CHECKBOX_STATES_2024, "540ca_form - 5000 CB"),
+        (_MAPPING_2025, _CHECKBOX_STATES_2025, "540ca_form - 5000 CB")):
+    _m[_sch_ca.ITEMIZES_FOR_CA_ONLY] = _field
+    _states[_sch_ca.ITEMIZES_FOR_CA_ONLY] = "/Yes"
 
 _SUPPRESSED_2021 = _SUPPRESSED_2021 | _PART_II_TRANSIT_KEYS
 _SUPPRESSED_2023 = _SUPPRESSED_2023 | _PART_II_TRANSIT_KEYS

@@ -1014,7 +1014,13 @@ def _load_ca540(data: dict | None, year: int) -> CA540Return | None:
                 "silently corrected to 0 — state 0 (filed and paid on time) "
                 "or the amount owed.")
 
+    spouse_itemizes = data.get("spouse_itemizes")
+    if spouse_itemizes is not None:
+        spouse_itemizes = _load_stated_bool(
+            spouse_itemizes, "ca540.spouse_itemizes")
+
     return CA540Return(
+        spouse_itemizes=spouse_itemizes,
         voluntary_contributions=[
             _load_voluntary_contribution(vc)
             for vc in data.get("voluntary_contributions", [])

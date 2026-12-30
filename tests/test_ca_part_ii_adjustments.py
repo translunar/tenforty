@@ -207,6 +207,12 @@ class MedicalTests(unittest.TestCase):
             "1": 1_000, "4A": 0, "17A": 16_500,
             **dict.fromkeys(("18", "26", "28", "29", "30"), 12_500)})
 
+    def test_the_floor_prints_when_the_federal_return_has_no_medical(self):
+        # 9,000 - 6,000 = 3,000. 17A = 10,000 + 4,000 + 2,500.
+        self._check(2024, medical_scenario(2024, 0.0), [entry(HSA, 9_000)], {
+            "1": None, "4A": 0, "4C": 3_000, "17A": 16_500, "17C": 4_000,
+            **dict.fromkeys(("18", "26", "28", "29", "30"), 15_500)})
+
     def test_premiums_of_a_worker_california_treats_as_an_employee(self):
         # Part I line 17 column B raises California AGI by 3,000; line 2 of
         # Part II is still the federal AGI.
@@ -397,11 +403,6 @@ class RefusalTests(unittest.TestCase):
 
     def test_line_27_cannot_take_out_more_than_is_there(self):
         self.assertIn("26,500", self._message(entry(UNTAXED, 26_501)))
-
-    def test_a_federal_standard_deduction_return_is_refused(self):
-        message = self._message(entry(FOREIGN_TAX, 900),
-                                scenario=make_ca_scenario(2024))
-        self.assertIn("standard deduction", message)
 
     def test_the_same_row_twice_needs_two_different_notes(self):
         def load(*notes, row=UTILITY):

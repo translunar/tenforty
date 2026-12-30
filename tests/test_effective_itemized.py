@@ -352,6 +352,8 @@ READERS = {
     "mortgage_insurance.py:form_1098_premiums",
     "mortgage_insurance.py:stated_premiums",
     "oracle/flattener.py:_flatten_1098s",
+    # Starts from _scenario_with_effective_itemized, then adds the 2021 gift.
+    "orchestrator.py:_california_itemized",
     # Refuses premiums the workbook would drop.
     "orchestrator.py:_compute_1040_via_workbook",
     "orchestrator.py:_compute_native_schedules",

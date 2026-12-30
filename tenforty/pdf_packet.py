@@ -133,6 +133,8 @@ CALIFORNIA = Packet(
         # the 540 without ordering them (2025 booklet p. 23), so last-in-group
         # is a decision, not a source fact (FTB 3532 spec §6.5).
         PacketMember("ftb3532"),
+        # The federal Schedule A of a filer who itemizes for California only.
+        PacketMember("sch_a_for_ca"),
     ),
 )
 

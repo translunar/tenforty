@@ -1523,6 +1523,12 @@ class CA540Return:
     # them; the taxpayer supplies the PFL-only amount here so the kernel
     # can route it as an §B 7 Col B subtraction (FTB Pub 1001 p.17).
     pfl_amount: float | None = None
+    # Married filing separately only: does the spouse itemize on their OWN
+    # CALIFORNIA return? Both must itemize or both take the standard deduction.
+    # The California choice is made separately from the federal one, so the
+    # answer can differ from what the spouse did on the federal return.
+    # None means unstated; asked for when the filer has something to itemize.
+    spouse_itemizes: bool | None = None
     divergences: list[CASchCAAdjustment] = field(default_factory=list)
     # Catalog ids the user has explicitly reviewed (spec §2.2 `reviewed:` list).
     # Every id is validated against the year's catalog at load; carried for
