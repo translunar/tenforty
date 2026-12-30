@@ -11,7 +11,8 @@ from tenforty.models import (
     DepreciableAsset, DepreciationOverride, RentalProperty, ScheduleCBusiness)
 from tenforty.scenario import _load_ca540
 from tests._ca_emit_helpers import emit_ca
-from tests.test_ca_minimum_tax import BONUS, EMPLOYEE, filer
+from tests.test_ca_minimum_tax import (
+    BONUS, EMPLOYEE, OPERATING_LOSS, filer)
 
 EVERY_CLASS = ("3-year", "5-year", "7-year", "10-year", "15-year", "20-year",
                "27.5-year", "39-year")
@@ -150,7 +151,7 @@ class WorkedReturnTests(unittest.TestCase):
     OWED, FINE = 56_300.0, 55_300.0  # taxable income 82,000 and 83,000
 
     def run_it(self, expenses, rentals=(), businesses=(), wages=140_000.0,
-               **answers):
+               extra=(), **answers):
         base = filer(2024, wages, property_tax=4_500.0)
         return emit_ca(dataclasses.replace(
             base, config=dataclasses.replace(
@@ -160,7 +161,7 @@ class WorkedReturnTests(unittest.TestCase):
             rental_properties=list(rentals),
             schedule_c_businesses=list(businesses)), ca540={
                 **answers, "divergences": [
-                    {"id": EMPLOYEE, "amount": expenses}]})[0]
+                    {"id": EMPLOYEE, "amount": expenses}, *extra]})[0]
 
     def test_a_rental_goes_ahead_when_nothing_is_owed_at_the_limit(self):
         results = self.run_it(
@@ -215,6 +216,17 @@ class WorkedReturnTests(unittest.TestCase):
         self.assertEqual(
             (results["sch_p_540"]["8"], results["sch_p_540"]["11"]),
             (200, 13_000))
+
+    def test_an_operating_loss_counts_as_another_adjustment(self):
+        # The same rental loss, with no business. Its own depreciation is
+        # 10,000.
+        for loss, line_11 in ((0.0, 10_000), (500.0, 13_000)):
+            with self.subTest(operating_loss=loss):
+                results = self.run_it(30_000.0, [rental(
+                    asset("5-year"), rents=1_000.0, repairs=4_000.0)],
+                    wages=90_000.0, extra=[
+                        {"id": OPERATING_LOSS, "amount": loss}] if loss else [])
+                self.assertEqual(results["sch_p_540"]["11"], line_11)
 
 
 if __name__ == "__main__":

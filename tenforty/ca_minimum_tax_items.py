@@ -110,9 +110,8 @@ def _has_typed_depreciation(scenario: "Scenario",
     if not ca540.business_receipts_under_limit:
         activities += scenario.schedule_c_businesses
     return any(
-        resolved.mode == MODE_STATED and resolved.amount > 0
-        for resolved in (resolve(a, year, mid_quarter=mid_quarter)
-                         for a in activities))
+        resolve(a, year, mid_quarter=mid_quarter).mode == MODE_STATED
+        for a in activities)
 
 
 def refuse_minimum_tax_answers(scenario: "Scenario",

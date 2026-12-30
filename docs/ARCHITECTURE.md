@@ -170,7 +170,7 @@ Worksheet rows can be authored manually in YAML, or generated as a multi-tab `.f
 
 ### CA-specific scope-out attestations
 
-The kernel scopes out areas it doesn't fully implement (CA AMT, §1202 QSBS, §1031 like-kind exchanges, kiddie tax, lump-sum distributions, etc.). Each scope-out is a year-bounded attestation in `_CA_ATTESTATIONS` (TY2021-2025); some have `applies_in_years` to limit to specific years (e.g. §461(l) excess-business-loss). Users must affirm each scope-out at scenario load; otherwise the loader raises with a substantive `load_error` pointing at the workaround.
+The kernel scopes out areas it doesn't fully implement (some CA AMT items, §1202 QSBS, §1031 like-kind exchanges, kiddie tax, lump-sum distributions, etc.). Each scope-out is a year-bounded attestation in `_CA_ATTESTATIONS` (TY2021-2025); some have `applies_in_years` to limit to specific years (e.g. §461(l) excess-business-loss). Users must affirm each scope-out at scenario load; otherwise the loader raises with a substantive `load_error` pointing at the workaround.
 
 ## Oracle isolation
 
