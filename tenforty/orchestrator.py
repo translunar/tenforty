@@ -194,11 +194,15 @@ def _make_k1_from_1120s_allocation(alloc: K1Allocation) -> ScheduleK1:
     for them — the v1 Schedule K compute is line-1-only — not because the
     bridge drops them.
     """
+    answer = alloc.shareholder.material_participation
     return ScheduleK1(
         entity_name=alloc.entity.name,
         entity_ein=alloc.entity.ein,
         entity_type=EntityType.S_CORP,
-        material_participation=True,  # v1 default; caller-configurable later
+        # Unanswered is treated as active, as it always has been, and marked
+        # as unstated.
+        material_participation=answer is not False,
+        material_participation_stated=isinstance(answer, bool),
         ordinary_business_income=alloc.box_1_ordinary_business_income,
         # Box 17 code V. Without this the emitted K-1 and its §199A
         # Statement A report QBI of $X while the shareholder's Form 8995
@@ -1117,9 +1121,10 @@ def _niit_income_bound(scenario: Scenario, results: dict) -> int:
     NOT counted, and the limits of the guard:
 
       * Schedule C income. Every modeled business is one the filer materially
-        participates in (line G).
-      * Ordinary business income of a K-1 marked `material_participation`,
-        which is how the K-1 of the return's own S corporation is built.
+        participates in (line G); a stated "no" refuses.
+      * Ordinary business income of a K-1 marked `material_participation`.
+        The K-1 of the return's own S corporation is marked so unless the
+        shareholder answers no.
       * A business of trading in securities or commodities, whose income is
         investment income even with material participation (IRC §1411(c)(2)).
         No scenario field says a business is one.
@@ -4471,7 +4476,8 @@ class ReturnOrchestrator:
 
     def _should_emit_8995(self, f8995_values: dict) -> bool:
         """Emit Form 8995 when the computed form claims a QBI deduction
-        (line 15) OR reports a loss carryforward (line 16).
+        (the final figure, so a minimum with a zero line 15 attaches it) OR
+        reports a loss carryforward (line 16).
 
         Takes the SAME values dict the fill renders, so the gate and the
         printed form cannot disagree, and it is source-agnostic: a deduction
@@ -4481,7 +4487,7 @@ class ReturnOrchestrator:
         nothing.
         """
         return bool(
-            f8995_values.get("f8995_line_15_qbi_deduction")
+            f8995_values.get("qbi_deduction")
             or f8995_values.get("f8995_line_16_qbi_loss_carryforward")
         )
 

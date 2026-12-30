@@ -110,6 +110,8 @@ ATTESTED: dict[str, object] = {
         "head_of_household": 170050,  # "All Other Returns ... $170,050"
         "qualifying_widow": 170050,   # QSS takes the "All Other Returns" (single-side) value; §199A is joint-return-keyed
     },
+    "qbi_minimum_deduction": None,
+    "qbi_minimum_active_income": None,
     "salt_cap_starting": {
         # IRC §164(b)(6) flat cap, confirmed by 2022 Instructions for Schedule A (Form 1040),
         # Line 5: "generally limited to $10,000 ($5,000 if married filing separately)"
@@ -181,6 +183,16 @@ NOT_APPLICABLE: dict[str, str] = {
         'income dependence; the income phasedown applies only to '
         'years beginning after 12/31/2024.'
     ),
+    "qbi_minimum_deduction": (
+        'Section 199A(i) minimum deduction applies only to taxable '
+        'years beginning after 12/31/2025 (Pub. L. 119-21 sec. '
+        '70105(c)); none for this year.'
+    ),
+    "qbi_minimum_active_income": (
+        'Section 199A(i) minimum active income requirement applies '
+        'only to taxable years beginning after 12/31/2025; none for '
+        'this year.'
+    ),
     "salt_phaseout_threshold": (
         "No SALT phaseout exists for TY2022: IRC §164(b)(6) imposes a flat "
         "$10,000 ($5,000 MFS) cap. The income-based phaseout regime begins with "
@@ -233,6 +245,8 @@ SOURCES: tuple[str, ...] = (
     "charitable cash deduction (nonitemizer_charitable_cap None — the 2020-2021-only provision expired).",
     '26 U.S.C. 164(b)(6) '
     'https://www.law.cornell.edu/uscode/text/26/164',
+    '26 U.S.C. 199A(i) '
+    'https://www.law.cornell.edu/uscode/text/26/199A',
 )
 
 PENDING_TRANSCRIPTION: dict[str, str] = {

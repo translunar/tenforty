@@ -2863,6 +2863,42 @@ _STATE_REFUND_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Material participation ------------------------------------------------
+
+def _passive_schedule_c_businesses(s: Scenario) -> list[str]:
+    return [repr(biz.description) for biz in s.schedule_c_businesses
+            if biz.material_participation is False]
+
+
+_PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="schedule_c_not_materially_participating",
+        stage="load",
+        offenders=_passive_schedule_c_businesses,
+        message=lambda o: (
+            f"You answered that you did not materially participate in "
+            f"Schedule C business {_join(o)}. tenforty cannot prepare this "
+            f"return: its Schedule C line G always prints \"Yes\", and it "
+            f"does not apply the passive activity rules to a Schedule C "
+            f"business. Prepare the return another way. Do not change a true "
+            f"answer to get past this."),
+        exception=NotImplementedError,
+    ),
+    # Asked by name from forms/f8995, which alone knows when an answer would
+    # change the deduction; a finished Form 8995 has no such question left.
+    ScopedRefusal(
+        name="qbi_minimum_participation_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("f8995", {}).get(
+            "participation_unanswered", []),
+        message=lambda o: (
+            f"This return may be owed the minimum qualified business income "
+            f"deduction, which depends on whether you materially participate "
+            f"in {_join(o)}. State true or false for each."),
+    ),
+)
+
+
 _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     _DEPRECIATION_SHAPE_REFUSALS + _DEPRECIATION_RESOLVER_REFUSALS
     + _DEPRECIATION_CONVENTION_REFUSALS + _DEPRECIATION_FORM_TRIGGER_REFUSALS
@@ -2872,6 +2908,7 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _EIC_REFUSALS
     + _PREMIUM_CREDIT_REFUSALS
     + _STATE_REFUND_REFUSALS
+    + _PARTICIPATION_REFUSALS
 )
 
 

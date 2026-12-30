@@ -89,6 +89,9 @@ PARAMS = FederalParams(
         # the MFJ amount — adjudicated by Juno 2026-07-11 (Layer-1 catch).
         _MFJ: 383_900, _QW: 191_950,
     },
+    # 26 U.S.C. 199A(i) applies to tax years beginning after 2025.
+    qbi_minimum_deduction=None,
+    qbi_minimum_active_income=None,
     # 2024 SALT cap: flat pre-OBBBA $10k / $5k MFS, no income phaseout.
     # salt_phaseout_threshold = None → flat cap, never raises for high MAGI.
     salt_cap_starting={

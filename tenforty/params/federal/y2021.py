@@ -121,6 +121,9 @@ PARAMS = FederalParams(
         _HOH: 164_900,
         _QSS: 164_900,
     },
+    # 26 U.S.C. 199A(i) applies to tax years beginning after 2025.
+    qbi_minimum_deduction=None,
+    qbi_minimum_active_income=None,
     # 2021 Instructions for Schedule A, Line 5: SALT deduction "generally
     # limited to $10,000 ($5,000 if married filing separately)."
     # IRC §164(b)(6), pre-OBBBA flat cap.

@@ -36,6 +36,9 @@ NO_OP_SENTINELS: dict[str, object] = {
     "nonitemizer_charitable_cap": None,
     # None = the prior year's SALT cap did not depend on income.
     "prior_year_salt_cap_floor": None,
+    # None = the year has no minimum QBI deduction.
+    "qbi_minimum_deduction": None,
+    "qbi_minimum_active_income": None,
 }
 
 

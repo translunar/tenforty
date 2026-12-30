@@ -194,6 +194,10 @@ class ScheduleK1:
     section_1231_gain: float = 0.0
     section_179_deduction: float = 0.0
     partnership_self_employment_earnings: float = 0.0
+    # False on the K-1 built from an 1120-S whose shareholder did not say:
+    # `material_participation` is then an assumption, and must not support the
+    # QBI minimum deduction. A K-1 entered by hand always states it.
+    material_participation_stated: bool = True
 
     def __post_init__(self) -> None:
         # YAML loaders yield plain strings; coerce to the typed enum so all
@@ -320,6 +324,10 @@ class ScheduleCBusiness:
     depreciable_assets: tuple[DepreciableAsset, ...] = ()
     acknowledges_depreciation_stated_outside_macrs: bool = False
     depreciation_override: DepreciationOverride | None = None
+    # Line G, "Did you materially participate". None = unanswered, and the
+    # line still prints "Yes" (issue 52). False is refused: see attestations,
+    # `schedule_c_not_materially_participating`.
+    material_participation: bool | None = None
 
 
 @dataclass
@@ -1063,6 +1071,10 @@ class SCorpShareholder:
     # "estate_trust", "qualified_exempt_organization", "single_member_llc".
     ca_resident: bool | None = None
     ca_entity_type: str | None = None
+    # Whether this shareholder materially participates in the corporation's
+    # business. None = unanswered: the K-1 is treated as nonpassive. False
+    # makes it passive.
+    material_participation: bool | None = None
 
 
 @dataclass
@@ -1510,6 +1522,8 @@ class K1AllocationShareholder:
     name: str
     ssn_or_ein: str
     address: Address
+    # As the shareholder answered it (SCorpShareholder); not a printed item.
+    material_participation: bool | None = None
 
 
 @dataclass

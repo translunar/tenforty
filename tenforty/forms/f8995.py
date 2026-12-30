@@ -8,14 +8,35 @@ net_capital_gain simplification: v1 uses `qualified_dividends + max(0,
 net_LTCG)` in place of `qualified_dividends + net_LTCG − net_STCL`.
 K-1-only scenarios rarely realize a meaningful STCL worth netting; a
 scenario with a meaningful STCL will slightly under-state the deduction.
+
+From 2026 a filer with enough QBI from businesses they materially participate
+in deducts at least a minimum (26 U.S.C. 199A(i)). `qbi_deduction` is that
+final figure, in every year; `f8995_line_15_qbi_deduction` stays the usual one.
 """
+from typing import NamedTuple
 
 from tenforty import positions
+from tenforty.attestations import enforce_named_refusal
 from tenforty.params.federal import load as load_federal_params
 from tenforty.models import K1FanoutData, Scenario
 from tenforty.rounding import irs_round
 
 QBI_SEHI = "qbi-sehi-shareholder-reduction"
+
+
+class SourceRow(NamedTuple):
+    """One QBI source: line 1's three columns, and whether the filer
+    materially participates in it (None = unanswered)."""
+    name: str
+    tin: str
+    qbi: float
+    participates: bool | None
+    # The input that answers `participates`, for the refusal to name.
+    question: str
+
+
+_SCHEDULE_C_QUESTION = "schedule_c_businesses[].material_participation"
+_SHAREHOLDER_QUESTION = "s_corp_return.shareholders[].material_participation"
 
 
 def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
@@ -118,7 +139,7 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     # Line 2 combines lines 1i-1v AS PRINTED: the sum of each row's
     # whole-dollar QBI (ruled: the vendor workbook's own line-2 formula
     # rounds each row, then sums). line_1 is that total, the line-2 feed.
-    line_1 = sum(qbi for _, _, qbi in rows)
+    line_1 = sum(row.qbi for row in rows)
     # IRS Form 8995 line 2: "Total qualified business income or (loss).
     # Combine lines 1i through 1v." This is a PRINTED line (PDF-mapped in
     # tenforty/mappings/pdf_f8995.py, field f1_18) -- it must show the true,
@@ -213,11 +234,42 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     out["f8995_line_4_total_qbi"] = form_line_4
     out["f8995_line_7_prior_reit_ptp_loss_carryforward"] = form_line_7
     out["f8995_line_8_total_reit_ptp"] = form_line_8
-    for row, (name, tin, qbi) in zip(ROWS, rows):
-        out[f"f8995_line_1{row}_name"] = name
-        out[f"f8995_line_1{row}_tin"] = tin
-        out[f"f8995_line_1{row}_qbi"] = qbi
+    for letter, row in zip(ROWS, rows):
+        out[f"f8995_line_1{letter}_name"] = row.name
+        out[f"f8995_line_1{letter}_tin"] = row.tin
+        out[f"f8995_line_1{letter}_qbi"] = row.qbi
+    # 1040 line 13.
+    out["qbi_deduction"] = _with_minimum(line_15, rows, params)
     return out
+
+
+def _with_minimum(usual: int, rows: list[SourceRow], params) -> int:
+    """The larger of the usual deduction and the 26 U.S.C. 199A(i) minimum,
+    when active QBI earns the minimum.
+
+    The minimum is not cut by the taxable income limit on lines 11-14. An
+    unanswered business is asked about only when its answer changes the
+    deduction.
+
+    Prior-year QBI losses have no input (line 3 prints 0). Whether one would
+    reduce active QBI is unsettled, and must be settled before one is added."""
+    minimum = params.qbi_minimum_deduction
+    required = params.qbi_minimum_active_income
+    if minimum is None or usual >= minimum:
+        return usual
+    stated = sum(row.qbi for row in rows if row.participates)
+    unanswered = [row for row in rows if row.participates is None]
+    lowest = stated + sum(min(0, row.qbi) for row in unanswered)
+    highest = stated + sum(max(0, row.qbi) for row in unanswered)
+    if lowest >= required:
+        return minimum
+    if highest < required:
+        return usual
+    enforce_named_refusal(
+        "qbi_minimum_participation_unanswered",
+        {"f8995": {"participation_unanswered": [
+            f"{row.name!r} (`{row.question}`)" for row in unanswered]}})
+    raise AssertionError("unreachable: an unanswered business refuses above")
 
 
 # Form 8995 line 1 prints five business rows, i-v.
@@ -226,9 +278,9 @@ ROWS = ("i", "ii", "iii", "iv", "v")
 
 def _schedule_c_rows(scenario: Scenario, sch_c: dict, sch_c_qbi: float,
                      half_se: float, se_health: float
-                     ) -> list[tuple[str, str, float]]:
-    """The Schedule C rows of Form 8995 line 1: (description, the
-    taxpayer's SSN, that business's own QBI), in filing order.
+                     ) -> list[SourceRow]:
+    """The Schedule C rows of Form 8995 line 1: description, the
+    taxpayer's SSN, and that business's own QBI, in filing order.
 
     One business: its QBI is the Schedule C QBI component (net profit -
     half-SE-tax - SE-health), exactly as before.
@@ -262,7 +314,10 @@ def _schedule_c_rows(scenario: Scenario, sch_c: dict, sch_c_qbi: float,
     ssn = str(scenario.config.ssn)
     if len(active) <= 1:
         if with_profit:
-            return [(str(with_profit[0][0].description), ssn, sch_c_qbi)]
+            biz = with_profit[0][0]
+            return [SourceRow(str(biz.description), ssn, sch_c_qbi,
+                              biz.material_participation,
+                              _SCHEDULE_C_QUESTION)]
         if sch_c_qbi:
             raise ValueError(
                 f"Form 8995: a Schedule C QBI component of {sch_c_qbi} with "
@@ -289,7 +344,9 @@ def _schedule_c_rows(scenario: Scenario, sch_c: dict, sch_c_qbi: float,
         net = float(result.get("sch_c_line_31_net_profit") or 0)
         share = half_se * income / total_gross if half_se else 0.0
         if net or share:
-            rows.append((str(biz.description), ssn, net - share))
+            rows.append(SourceRow(str(biz.description), ssn, net - share,
+                                  biz.material_participation,
+                                  _SCHEDULE_C_QUESTION))
     return rows
 
 
@@ -343,7 +400,7 @@ def _k1_sehi_reduction(scenario: Scenario, se_health: float) -> float:
 def _source_rows(scenario: Scenario, sch_c: dict, fanout: K1FanoutData,
                  sch_c_qbi: float, half_se: float, se_health: float,
                  k1_reduction: float = 0.0
-                 ) -> list[tuple[str, str, int]]:
+                 ) -> list[SourceRow]:
     """Form 8995 line 1, one row per QBI source (Juno's ruling): (a) name,
     (b) TIN, (c) that source's OWN qualified business income, whole dollars.
 
@@ -360,16 +417,20 @@ def _source_rows(scenario: Scenario, sch_c: dict, fanout: K1FanoutData,
     built."""
     sources = _schedule_c_rows(scenario, sch_c, sch_c_qbi, half_se,
                                se_health)
-    k1_rows = [(str(k1.entity_name), str(k1.entity_ein), k1.qbi_amount)
+    k1_rows = [SourceRow(str(k1.entity_name), str(k1.entity_ein),
+                         k1.qbi_amount,
+                         k1.material_participation
+                         if k1.material_participation_stated else None,
+                         _SHAREHOLDER_QUESTION)
                for k1 in scenario.schedule_k1s if k1.qbi_amount]
-    if abs(sum(q for _, _, q in k1_rows) - fanout.qbi_aggregate) > 0.005:
+    if abs(sum(row.qbi for row in k1_rows) - fanout.qbi_aggregate) > 0.005:
         raise ValueError(
             "Form 8995: the K-1 fanout's qbi_aggregate "
             f"({fanout.qbi_aggregate}) is not the sum of the scenario's K-1 "
             "qbi_amount values, so line 2 would contradict the printed rows.")
     if k1_reduction:
-        (name, tin, qbi), = k1_rows
-        k1_rows = [(name, tin, qbi - k1_reduction)]
+        row, = k1_rows
+        k1_rows = [row._replace(qbi=row.qbi - k1_reduction)]
     sources = sources + k1_rows
     if len(sources) > len(ROWS):
         raise NotImplementedError(
@@ -377,4 +438,4 @@ def _source_rows(scenario: Scenario, sch_c: dict, fanout: K1FanoutData,
             "line 1's five rows. The sources beyond five belong on an "
             "attached statement, which is not built yet (lane f8995 "
             "multi-source row 1, phase S).")
-    return [(name, tin, irs_round(qbi)) for name, tin, qbi in sources]
+    return [row._replace(qbi=irs_round(row.qbi)) for row in sources]

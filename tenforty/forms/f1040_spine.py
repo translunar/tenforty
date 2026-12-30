@@ -36,7 +36,7 @@ sub-dict (the orchestrator is responsible for providing these keys):
         "f8959_line_24"        — additional Medicare withheld
 
     schedule_results["f8995"]  — Form 8995 QBI deduction
-        "f8995_line_15_qbi_deduction" — QBI deduction (1040 line 13)
+        "qbi_deduction"             — final QBI deduction (1040 line 13)
 
     schedule_results["f8582"]  — Form 8582 passive activity
         "f8582_line_11_allowed_loss"
@@ -700,9 +700,10 @@ def compute_spine(
     total_deductions = _ded.total_deductions
     charitable_nonitemizer = _ded.charitable_nonitemizer
 
-    # 1040 line 13 — QBI deduction from Form 8995 line 15.
-    # Real producer key: "f8995_line_15_qbi_deduction" from forms.f8995.compute.
-    qbi_deduction = f8995.get("f8995_line_15_qbi_deduction", 0)
+    # 1040 line 13 — the final QBI deduction from forms.f8995.compute, which
+    # may be the statutory minimum and so above its line 15. Strict read: a
+    # Form 8995 result without the key must not become a zero deduction.
+    qbi_deduction = f8995["qbi_deduction"] if f8995 else 0
 
     # 1040 line 15 — Taxable income before QBI deduction (no named range in XLS;
     # derived here as AGI − deduction).
@@ -1082,7 +1083,7 @@ def compute_spine(
     sch_a_line_5e_salt_capped = sch_a.get("sch_a_line_5e_salt_capped", 0)
 
     # Form 8995 line 15 oracle (same value as f8995_line_15 — for cross-check).
-    f8995_line_15_oracle = qbi_deduction
+    f8995_line_15_oracle = f8995.get("f8995_line_15_qbi_deduction", 0)
 
     # Form 8582 line 11 oracle — allowed passive loss.
     # Key: "f8582_line_11_allowed_loss" from forms.f8582.compute.

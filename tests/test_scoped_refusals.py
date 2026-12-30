@@ -44,6 +44,10 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_state_refund_salt_phase_down::AnswerBeforeTheQuestionTests::test_any_answer_refuses_at_load",
     "prior_year_salt_cap_reduced":
         "tests.test_state_refund_salt_phase_down::RefusalTests::test_unanswered_refuses_from_a_loaded_return",
+    "qbi_minimum_participation_unanswered":
+        "tests.test_qbi_minimum_deduction::WholeReturnTests::test_an_unanswered_schedule_c_refuses",
+    "schedule_c_not_materially_participating":
+        "tests.test_material_participation::ScheduleCTests::test_no_refuses_at_load_in_every_year",
     "form_1095a_tax_exempt_interest":
         "tests.test_tax_exempt_interest::Form1095AFieldRefusalTests::test_a_nonzero_amount_refuses_at_load",
     "invalid_tax_exempt_interest":
@@ -520,6 +524,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "ptc_income_based_enrollment",
                 "prior_year_salt_cap_answer_wrong_year",
                 "prior_year_salt_cap_reduced",
+                "schedule_c_not_materially_participating",
+                "qbi_minimum_participation_unanswered",
             ])
 
     def test_whole_return_entries_are_exactly_the_return_wide_ones(self):

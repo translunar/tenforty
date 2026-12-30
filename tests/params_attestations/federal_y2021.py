@@ -47,6 +47,8 @@ SOURCES: tuple[str, ...] = (
     "itemize: 'Don't enter more than $300 ($600 if married filing jointly).'",
     '26 U.S.C. 164(b)(6) '
     'https://www.law.cornell.edu/uscode/text/26/164',
+    '26 U.S.C. 199A(i) '
+    'https://www.law.cornell.edu/uscode/text/26/199A',
 )
 
 ATTESTED: dict[str, object] = {
@@ -148,6 +150,8 @@ ATTESTED: dict[str, object] = {
         "head_of_household": 164900,   # all other returns: $164,900
         "qualifying_widow": 164900,    # QSS takes "all other returns" row: $164,900
     },
+    "qbi_minimum_deduction": None,
+    "qbi_minimum_active_income": None,
     "salt_cap_starting": {
         # Flat pre-OBBBA cap, IRC § 164(b)(6); 2021 Instr. Sch A, Line 5:
         # "generally limited to $10,000 ($5,000 if married filing separately)."
@@ -228,6 +232,16 @@ NOT_APPLICABLE: dict[str, str] = {
         'The limit for 2020 was a flat $10,000 ($5,000 MFS) with no '
         'income dependence; the income phasedown applies only to '
         'years beginning after 12/31/2024.'
+    ),
+    "qbi_minimum_deduction": (
+        'Section 199A(i) minimum deduction applies only to taxable '
+        'years beginning after 12/31/2025 (Pub. L. 119-21 sec. '
+        '70105(c)); none for this year.'
+    ),
+    "qbi_minimum_active_income": (
+        'Section 199A(i) minimum active income requirement applies '
+        'only to taxable years beginning after 12/31/2025; none for '
+        'this year.'
     ),
     "salt_phaseout_threshold": (
         "2021 SALT is the flat pre-OBBBA IRC § 164(b)(6) cap ($10,000; "

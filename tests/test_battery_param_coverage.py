@@ -75,6 +75,12 @@ WAIVED: dict[str, str] = {
     "prior_year_salt_cap_floor":
         "None in every declared year; a refusal trip-wire, driven at its "
         "boundary in tests/test_state_refund_salt_phase_down.py",
+    "qbi_minimum_deduction":
+        "None in every declared year; driven at its boundaries in "
+        "tests/test_qbi_minimum_deduction.py",
+    "qbi_minimum_active_income":
+        "None in every declared year; driven at its boundaries in "
+        "tests/test_qbi_minimum_deduction.py",
     "eic_income_ceiling": "exercised as the routing guard (scope gate), "
                           "not as a computed value",
     "excess_business_loss_threshold":

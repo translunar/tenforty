@@ -30,7 +30,7 @@ class SpineAssemblyTests(unittest.TestCase):
         qbi_deduction = 1500
         out = compute_spine(scenario, params,
                             {"sch_a": {"sch_a_line_17_total": 0},
-                             "f8995": {"f8995_line_15_qbi_deduction": qbi_deduction}})
+                             "f8995": {"qbi_deduction": qbi_deduction}})
         self.assertEqual(
             out["taxable_income_before_qbi_deduction"],
             out["taxable_income"] + qbi_deduction,

@@ -715,7 +715,7 @@ def _load_section_199a(data: dict | None) -> SCorp199AInfo | None:
 _KNOWN_SHAREHOLDER_KEYS: frozenset[str] = frozenset({
     "name", "ssn_or_ein", "address", "ownership_percentage",
     "shares_beginning", "shares_end", "loans_beginning", "loans_end",
-    "final_k1", "ca_resident", "ca_entity_type",
+    "final_k1", "ca_resident", "ca_entity_type", "material_participation",
 })
 
 CA_K1_ENTITY_TYPES = (
@@ -846,6 +846,9 @@ def _load_shareholder(sh: dict) -> SCorpShareholder:
             sh, "loans_beginning", non_negative=False),
         loans_end=_load_stated_amount(sh, "loans_end", non_negative=False),
         final_k1=final_k1,
+        material_participation=_load_optional_bool(
+            sh.get("material_participation"),
+            "shareholders[].material_participation"),
         ca_resident=_load_optional_bool(sh.get("ca_resident"), "ca_resident"),
         ca_entity_type=_load_ca_entity_type(sh.get("ca_entity_type")),
     )
@@ -2032,6 +2035,7 @@ def load_scenario(path: Path) -> Scenario:
     _validate_scenario_config(
         config, has_scorp_return=data.get("s_corp_return") is not None)
 
+    _check_k1_participation(data.get("schedule_k1s") or [])
     form_data: dict[str, list] = {}
     for yaml_key, (model_cls, field_name) in _FORM_REGISTRY.items():
         items = data.get(yaml_key, [])
@@ -2102,6 +2106,24 @@ def _validate_charitable_itemizer(scenario) -> None:
         )
 
 
+def _check_k1_participation(items: list[dict]) -> None:
+    """Refuse a K-1 entry whose `material_participation` is not a plain true
+    or false (a quoted "false" is truthy), or that sets the internal
+    `material_participation_stated`. Reads the raw entries: once built, a K-1
+    no longer shows that a file set the internal field."""
+    for idx, item in enumerate(items):
+        label = f"schedule_k1s[{idx}] ({item.get('entity_name')!r})"
+        if "material_participation_stated" in item:
+            raise ValueError(
+                f"{label}: `material_participation_stated` is internal to "
+                f"tenforty. Remove it.")
+        answer = item.get("material_participation")
+        if not isinstance(answer, bool):
+            raise ValueError(
+                f"{label}: `material_participation` must be true or false, "
+                f"without quotes; got {answer!r}")
+
+
 def _validate_schedule_k1s(scenario: Scenario) -> None:
     """Enforce the per-entity box-number caller contract on ScheduleK1.
 
@@ -2120,7 +2142,8 @@ def _validate_schedule_k1s(scenario: Scenario) -> None:
 
 
 def _validate_schedule_c_businesses(scenario: Scenario) -> None:
-    """Refuse any NEGATIVE per-business Schedule C amount at load.
+    """Refuse any NEGATIVE per-business Schedule C amount at load, and a
+    `material_participation` answer that is not a plain true or false.
 
     Schedule C per-business amounts (gross receipts, every Part II expense
     category, and the unmodeled-feature amount fields) are carried through
@@ -2130,6 +2153,12 @@ def _validate_schedule_c_businesses(scenario: Scenario) -> None:
     in `_validate_scenario_config`. `description` (str) and `statutory_employee`
     (bool) are not amounts and are excluded (see `_SCHEDULE_C_AMOUNT_FIELDS`)."""
     for idx, biz in enumerate(scenario.schedule_c_businesses):
+        participates = biz.material_participation
+        if participates is not None and not isinstance(participates, bool):
+            raise ValueError(
+                f"Schedule C business #{idx} ({biz.description!r}) field "
+                f"`material_participation` must be true, false, or null; got "
+                f"{participates!r}")
         for field_name in _SCHEDULE_C_AMOUNT_FIELDS:
             if getattr(biz, field_name) < 0:
                 raise ValueError(

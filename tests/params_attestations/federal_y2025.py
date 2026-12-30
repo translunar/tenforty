@@ -134,6 +134,8 @@ SOURCES: tuple[str, ...] = (
     "zero-children fields.",
     '26 U.S.C. 164(b)(6) '
     'https://www.law.cornell.edu/uscode/text/26/164',
+    '26 U.S.C. 199A(i) '
+    'https://www.law.cornell.edu/uscode/text/26/199A',
 )
 
 # The only deliberately not-applicable field for 2025 is
@@ -146,6 +148,16 @@ NOT_APPLICABLE: dict[str, str] = {
         'The limit for 2024 was a flat $10,000 ($5,000 MFS) with no '
         'income dependence; the income phasedown applies only to '
         'years beginning after 12/31/2024.'
+    ),
+    "qbi_minimum_deduction": (
+        'Section 199A(i) minimum deduction applies only to taxable '
+        'years beginning after 12/31/2025 (Pub. L. 119-21 sec. '
+        '70105(c)); none for this year.'
+    ),
+    "qbi_minimum_active_income": (
+        'Section 199A(i) minimum active income requirement applies '
+        'only to taxable years beginning after 12/31/2025; none for '
+        'this year.'
     ),
     "nonitemizer_charitable_cap": (
         "No non-itemizer charitable cash deduction exists for TY2025. The "
@@ -280,6 +292,8 @@ ATTESTED: dict[str, object] = {
         "head_of_household": 197300,
         "qualifying_widow": 197300,  # QSS = "all other returns" per Form 8995
     },
+    "qbi_minimum_deduction": None,
+    "qbi_minimum_active_income": None,
 
     # OBBBA TY2025 SALT cap: $40,000 ($20,000 MFS). Source: 2025 Sch A instr.
     "salt_cap_starting": {

@@ -51,6 +51,16 @@ NOT_APPLICABLE: dict[str, str] = {
         'income dependence; the income phasedown applies only to '
         'years beginning after 12/31/2024.'
     ),
+    "qbi_minimum_deduction": (
+        'Section 199A(i) minimum deduction applies only to taxable '
+        'years beginning after 12/31/2025 (Pub. L. 119-21 sec. '
+        '70105(c)); none for this year.'
+    ),
+    "qbi_minimum_active_income": (
+        'Section 199A(i) minimum active income requirement applies '
+        'only to taxable years beginning after 12/31/2025; none for '
+        'this year.'
+    ),
     "salt_phaseout_threshold": "No SALT phaseout under the 2023 flat cap (IRC §164(b)(6)); the phaseout regime begins with OBBBA in 2025.",
     "nonitemizer_charitable_cap": (
         "No non-itemizer charitable cash deduction exists for TY2023. The "
@@ -219,6 +229,8 @@ ATTESTED: dict[str, object] = {
         "head_of_household": 182100,
         "qualifying_widow": 182100,
     },
+    "qbi_minimum_deduction": None,
+    "qbi_minimum_active_income": None,
 
     # IRC §164(b)(6), flat SALT cap (pre-OBBBA structure, unchanged 2018-2025):
     # $10,000 ($5,000 MFS). Confirmed against the 2023 Instructions for
@@ -364,6 +376,8 @@ SOURCES: tuple[str, ...] = (
     "provision expired).",
     '26 U.S.C. 164(b)(6) '
     'https://www.law.cornell.edu/uscode/text/26/164',
+    '26 U.S.C. 199A(i) '
+    'https://www.law.cornell.edu/uscode/text/26/199A',
 )
 
 PENDING_TRANSCRIPTION: dict[str, str] = {

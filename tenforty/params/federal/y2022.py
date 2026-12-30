@@ -105,6 +105,9 @@ PARAMS = FederalParams(
     qbi_threshold={
         _S: 170_050, _MFS: 170_050, _HOH: 170_050, _MFJ: 340_100, _QW: 170_050,
     },
+    # 26 U.S.C. 199A(i) applies to tax years beginning after 2025.
+    qbi_minimum_deduction=None,
+    qbi_minimum_active_income=None,
     # 2022 SALT cap: flat pre-OBBBA $10k / $5k MFS, no income phaseout.
     # IRC §164(b)(6). Confirmed by 2022 Instructions for Schedule A, Line 5e:
     # "generally limited to $10,000 ($5,000 if married filing separately)."

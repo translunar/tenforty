@@ -73,6 +73,8 @@ SOURCES: tuple[str, ...] = (
     "($191,950), not the MFJ row — a Layer-1 attestation catch of a params bug.",
     '26 U.S.C. 164(b)(6) '
     'https://www.law.cornell.edu/uscode/text/26/164',
+    '26 U.S.C. 199A(i) '
+    'https://www.law.cornell.edu/uscode/text/26/199A',
 )
 
 # Fields that are None because they are DELIBERATELY NOT APPLICABLE for this
@@ -84,6 +86,16 @@ NOT_APPLICABLE: dict[str, str] = {
         'The limit for 2023 was a flat $10,000 ($5,000 MFS) with no '
         'income dependence; the income phasedown applies only to '
         'years beginning after 12/31/2024.'
+    ),
+    "qbi_minimum_deduction": (
+        'Section 199A(i) minimum deduction applies only to taxable '
+        'years beginning after 12/31/2025 (Pub. L. 119-21 sec. '
+        '70105(c)); none for this year.'
+    ),
+    "qbi_minimum_active_income": (
+        'Section 199A(i) minimum active income requirement applies '
+        'only to taxable years beginning after 12/31/2025; none for '
+        'this year.'
     ),
     "salt_phaseout_threshold": "No SALT phaseout under the 2024 flat cap (IRC §164(b)(6)); the phaseout regime begins with OBBBA in 2025.",
     "salt_phaseout_rate": "No phaseout rate under the 2024 flat cap — no income-based reduction exists to rate-limit.",
@@ -220,6 +232,8 @@ ATTESTED: dict[str, object] = {
         "head_of_household": 191950,
         "qualifying_widow": 191950,  # QSS = "all other returns" per Form 8995
     },
+    "qbi_minimum_deduction": None,
+    "qbi_minimum_active_income": None,
 
     # TY2024 SALT cap (TCJA): flat $10,000 ($5,000 MFS). No income-based
     # phaseout in 2024. Source: 2024 Instructions for Schedule A (line 5e).
