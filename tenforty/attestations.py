@@ -296,9 +296,10 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
             "section_179_deduction and this attestation is False."
         ),
         compute_error=(
-            "K-1 reports section 179 deduction. Section 179 at the 1040 "
-            "level is not implemented in tenforty v1; set "
-            "`acknowledges_no_section_179: true` if zero is correct."
+            "`acknowledges_no_section_179` is false and a K-1 reports a "
+            "section 179 deduction, which tenforty does not take. If the K-1 "
+            "is entered wrong, correct it. Otherwise prepare this return "
+            "outside tenforty."
         ),
     ),
     Attestation(
@@ -2771,7 +2772,28 @@ def _k1s_against_no_self_employment(s: Scenario) -> list[str]:
                  or s.config.acknowledges_no_partnership_se_earnings is True)]
 
 
+def _k1s_against_no_section_179(s: Scenario) -> list[str]:
+    if s.config.acknowledges_no_section_179 is not True:
+        return []
+    return [f"{k1.entity_name!r} ({k1.section_179_deduction:,.2f})"
+            for k1 in s.schedule_k1s if k1.section_179_deduction]
+
+
 _K1_ANSWER_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="section_179_answers_conflict",
+        stage="compute",
+        offenders=_k1s_against_no_section_179,
+        message=lambda o: (
+            f"section_179_answers_conflict: two answers in this scenario "
+            f"conflict. `acknowledges_no_section_179` is true, but a Schedule "
+            f"K-1 shows a section 179 deduction: {_join(o)}. The return would "
+            f"leave the deduction out. If the K-1 is entered wrong, correct "
+            f"it. Otherwise prepare this return outside tenforty, which does "
+            f"not take that deduction."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
     ScopedRefusal(
         name="self_employment_answers_conflict",
         stage="compute",

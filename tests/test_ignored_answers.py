@@ -80,5 +80,29 @@ class SelfEmploymentTests(_Returns):
                 self.orch.compute_federal(self.with_k1s(k1(entity_type)))
 
 
+class Section179Tests(_Returns):
+    FIELD = "acknowledges_no_section_179"
+
+    def test_yes_with_an_amount_names_the_conflict(self):
+        for year in YEARS:
+            for entity_type in (EntityType.PARTNERSHIP, EntityType.S_CORP):
+                with self.subTest(year=year, entity_type=entity_type):
+                    self.refuses(
+                        self.with_k1s(
+                            k1(entity_type, section_179_deduction=500.0),
+                            year=year),
+                        "section_179_answers_conflict", self.FIELD,
+                        "Synthetic Partners LP", "500.00")
+
+    def test_no_with_an_amount_does_not_suggest_yes(self):
+        message = self.refuses(
+            self.with_k1s(k1(section_179_deduction=500.0),
+                          **{self.FIELD: False}), self.FIELD)
+        self.assertNotIn(f"{self.FIELD}: true", message)
+
+    def test_yes_without_an_amount_computes(self):
+        self.orch.compute_federal(self.with_k1s(k1()))
+
+
 if __name__ == "__main__":
     unittest.main()
