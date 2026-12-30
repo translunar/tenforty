@@ -758,6 +758,21 @@ def compute_spine(
     # Form 8995 result without the key must not become a zero deduction.
     qbi_deduction = f8995["qbi_deduction"] if f8995 else 0
 
+    # 26 U.S.C. 68 reduces itemized deductions once taxable income, with those
+    # deductions added back, passes a threshold. That income is AGI less the
+    # QBI deduction. (A Schedule 1-A deduction would come off here too, but
+    # this spine has none.) The reduction is not modeled.
+    if (params.itemized_limitation_threshold is not None
+            and not _ded.standard_deduction_applied):
+        threshold = params.for_status(
+            scenario.config.filing_status).itemized_limitation_threshold
+        limitation_income = agi - qbi_deduction
+        if limitation_income > threshold:
+            enforce_named_refusal(
+                "itemized_deduction_limitation",
+                {"f1040": {"income_over_itemized_limit": [
+                    (limitation_income, threshold)]}})
+
     # 1040 line 15 — Taxable income before QBI deduction (no named range in XLS;
     # derived here as AGI − deduction).
     # DELIBERATELY UNFLOORED — do NOT substitute _ded.taxable_income_before_qbi

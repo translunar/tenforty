@@ -2956,6 +2956,19 @@ _ITEMIZED_DEDUCTION_REFUSALS: tuple[ScopedRefusal, ...] = (
             f"`charitable_cash_nonitemizer`, or 0 if none were cash."),
         whole_return=True,
     ),
+    ScopedRefusal(
+        name="itemized_deduction_limitation",
+        stage="schedules",
+        offenders=lambda r: r.get("f1040", {}).get(
+            "income_over_itemized_limit", []),
+        message=lambda o: (
+            f"This return itemizes, and its income of ${o[0][0]:,} (before "
+            f"itemized deductions) is over ${o[0][1]:,}. Above that, itemized "
+            f"deductions are reduced (26 U.S.C. 68), and tenforty does not "
+            f"work out the reduction. Prepare the return another way."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
 )
 
 

@@ -25,7 +25,8 @@ from tenforty.params.federal import load
 from tenforty.scenario import load_scenario
 from tenforty.summary import _deduction
 from tests.fixtures.spine_battery import (
-    _battery_config, build_itemizer_with_w2_state_tax, build_qbi_k1_deduction,
+    _battery_config, _w2, build_itemizer_with_w2_state_tax,
+    build_qbi_k1_deduction,
 )
 from tests.helpers import SPREADSHEETS_DIR, scope_out_attestation_defaults
 from tests.invariants import assert_deduction_choice_consistent
@@ -41,6 +42,11 @@ GIFT = {
     "charitable_cash_agi_limit_pct": 0.50,
 }
 STD, ITEMIZE = "standard", "itemize"
+LIMITATION = {
+    "itemized_limitation_threshold": {s: 200_000 for s in STATUSES} | {
+        "married_filing_jointly": 300_000},
+    "salt_phaseout_threshold": None,
+}
 
 
 @contextlib.contextmanager
@@ -63,6 +69,7 @@ class _TestCase(unittest.TestCase):
               **body):
         """A wage return, written as YAML and loaded. No tax is withheld for
         a state, so Schedule A holds only what ``body`` states."""
+        ss_wages = min(wages, load(year).ss_wage_base)
         path = self.tmp / "scenario.yaml"
         path.write_text(yaml.safe_dump({
             "config": {
@@ -71,8 +78,8 @@ class _TestCase(unittest.TestCase):
                 **scope_out_attestation_defaults(), **(config or {})},
             "w2s": [{
                 "employer": "Example Employer", "wages": wages,
-                "federal_tax_withheld": 6_000.0, "ss_wages": wages,
-                "ss_tax_withheld": round(wages * 0.062, 2),
+                "federal_tax_withheld": 6_000.0, "ss_wages": ss_wages,
+                "ss_tax_withheld": round(ss_wages * 0.062, 2),
                 "medicare_wages": wages,
                 "medicare_tax_withheld": round(wages * 0.0145, 2)}],
             **body}))
@@ -445,6 +452,98 @@ class GiftFieldTests(_TestCase):
                         "charitable_cash_nonitemizer": 5_000.0, **extra})
                     self.assertEqual(
                         loaded.config.charitable_cash_nonitemizer, 5_000.0)
+
+
+class ItemizedLimitationTests(_TestCase):
+    """26 U.S.C. 68. With real params the SALT refusal stops these returns
+    first, so most tests lift it to reach this rule."""
+
+    WORDS = "itemized deductions are reduced"
+
+    def _return(self, wages, status="single", interest=50_000.0):
+        return Scenario(
+            config=_battery_config(YEAR, FilingStatus(status)),
+            w2s=[_w2(YEAR, "Example Employer", float(wages), 60_000.0,
+                     owner="taxpayer" if status == "married_filing_jointly"
+                     else None)],
+            itemized_deductions=ItemizedDeductions(
+                mortgage_interest=interest))
+
+    def test_it_fires_from_a_loaded_return(self):
+        block = {"mortgage_interest": 50_000.0}
+        with _params(**LIMITATION):
+            self.orch.compute_federal(
+                self._load(200_000.0, itemized_deductions=block))
+            with self.assertRaises(NotImplementedError) as ctx:
+                self.orch.compute_federal(
+                    self._load(200_001.0, itemized_deductions=block))
+        for words in (self.WORDS, "200,001", "200,000", "another way"):
+            with self.subTest(words=words):
+                self.assertIn(words, str(ctx.exception))
+
+    def test_each_status_at_and_over_its_threshold(self):
+        with _params(**LIMITATION):
+            for status in years.NATIVE_SPINE_STATUSES[YEAR]:
+                limit = LIMITATION["itemized_limitation_threshold"][status]
+                with self.subTest(status=status):
+                    result = self.orch.compute_federal(
+                        self._return(limit, status))
+                    self.assertEqual(result["agi"], limit)
+                    self.assertEqual(result["total_deductions"], 50_000)
+                    with self.assertRaisesRegex(
+                            NotImplementedError, self.WORDS):
+                        self.orch.compute_federal(
+                            self._return(limit + 1, status))
+
+    def test_the_qbi_deduction_comes_off_first(self):
+        base = build_qbi_k1_deduction(YEAR)
+
+        def scenario(qbi):
+            return dataclasses.replace(
+                base,
+                w2s=[_w2(YEAR, "Example Employer", 200_001.0 - qbi,
+                         60_000.0)],
+                schedule_k1s=[dataclasses.replace(
+                    base.schedule_k1s[0], ordinary_business_income=float(qbi),
+                    qbi_amount=float(qbi))],
+                itemized_deductions=ItemizedDeductions(
+                    mortgage_interest=50_000.0))
+
+        with _params(**LIMITATION):
+            result = self.orch.compute_federal(scenario(5))
+            self.assertEqual(result["agi"], 200_001)
+            self.assertEqual(result["_qbi_deduction_1040"], 1)
+            with self.assertRaisesRegex(NotImplementedError, self.WORDS):
+                self.orch.compute_federal(scenario(0))
+
+    def test_the_standard_deduction_is_never_limited(self):
+        with _params(**LIMITATION):
+            result = self.orch.compute_federal(
+                self._return(250_000, interest=1_000.0))
+        self.assertEqual(result["applied_deduction"],
+                         load(YEAR).standard_deduction["single"])
+
+    def test_the_salt_refusal_speaks_first(self):
+        # Above the threshold a return refuses whichever check speaks. If the
+        # SALT phase-down is ever built, this rule must still stop it.
+        with _params(**{**LIMITATION, "salt_phaseout_threshold": 100_000}):
+            for status in years.NATIVE_SPINE_STATUSES[YEAR]:
+                with self.subTest(status=status):
+                    with self.assertRaisesRegex(
+                            NotImplementedError, "SALT phaseout"):
+                        self.orch.compute_federal(
+                            self._return(300_001, status))
+
+    def test_real_params_never_limit(self):
+        # 2021-2024 have no SALT refusal either, so these reach the rule.
+        for year in years.FEDERAL_YEARS:
+            if load(year).salt_phaseout_threshold is not None:
+                continue
+            with self.subTest(year=year):
+                self.assertIsNone(load(year).itemized_limitation_threshold)
+                self.orch.compute_federal(self._load(
+                    900_000.0, year=year,
+                    itemized_deductions={"mortgage_interest": 50_000.0}))
 
 
 class CaliforniaTests(_TestCase):

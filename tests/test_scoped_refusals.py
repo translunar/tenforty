@@ -32,6 +32,8 @@ from tests.helpers import (
 
 # refusal name -> "tests.module::Class::test_method" that makes it fire.
 FIRING_PROOFS: dict[str, str] = {
+    "itemized_deduction_limitation":
+        "tests.test_itemized_rules_2026::ItemizedLimitationTests::test_it_fires_from_a_loaded_return",
     "nonitemizer_gift_exceeds_itemized_gifts":
         "tests.test_itemized_rules_2026::GiftLargerThanItemizedGiftsTests::test_it_fires_from_a_loaded_return",
     "nonitemizer_gift_not_stated":
@@ -535,6 +537,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "charitable_carryover_not_modeled",
                 "nonitemizer_gift_exceeds_itemized_gifts",
                 "nonitemizer_gift_not_stated",
+                "itemized_deduction_limitation",
             ])
 
     def test_whole_return_entries_are_exactly_the_return_wide_ones(self):
@@ -553,7 +556,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "prior_year_salt_cap_reduced",
              "charitable_carryover_not_modeled",
              "nonitemizer_gift_exceeds_itemized_gifts",
-             "nonitemizer_gift_not_stated"])
+             "nonitemizer_gift_not_stated",
+             "itemized_deduction_limitation"])
 
     def test_names_are_unique(self):
         names = [r.name for r in attestations._SCOPED_REFUSALS]
