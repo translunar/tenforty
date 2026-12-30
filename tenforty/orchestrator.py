@@ -4447,7 +4447,7 @@ class ReturnOrchestrator:
 
     def _should_emit_8995(self, f8995_values: dict) -> bool:
         """Emit Form 8995 when the computed form claims a QBI deduction
-        (line 15) OR reports a loss carryforward (line 16).
+        (the final figure, so a minimum with a zero line 15 attaches it) OR reports a loss carryforward (line 16).
 
         Takes the SAME values dict the fill renders, so the gate and the
         printed form cannot disagree, and it is source-agnostic: a deduction
@@ -4457,7 +4457,7 @@ class ReturnOrchestrator:
         nothing.
         """
         return bool(
-            f8995_values.get("f8995_line_15_qbi_deduction")
+            f8995_values.get("qbi_deduction")
             or f8995_values.get("f8995_line_16_qbi_loss_carryforward")
         )
 

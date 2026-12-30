@@ -198,12 +198,16 @@ class OrchestratorPredicateTests(unittest.TestCase):
     def test_should_emit_8995_follows_the_computed_form(self) -> None:
         emit = self.orchestrator._should_emit_8995
         self.assertFalse(emit({}))
-        self.assertFalse(emit({"f8995_line_15_qbi_deduction": 0,
+        self.assertFalse(emit({"qbi_deduction": 0,
                                "f8995_line_16_qbi_loss_carryforward": 0}))
-        self.assertTrue(emit({"f8995_line_15_qbi_deduction": 1_200,
+        self.assertTrue(emit({"qbi_deduction": 1_200,
+                              "f8995_line_16_qbi_loss_carryforward": 0}))
+        # The statutory minimum alone, with nothing on line 15.
+        self.assertTrue(emit({"qbi_deduction": 700,
+                              "f8995_line_15_qbi_deduction": 0,
                               "f8995_line_16_qbi_loss_carryforward": 0}))
         # A loss year: no deduction, but the carryforward must be reported.
-        self.assertTrue(emit({"f8995_line_15_qbi_deduction": 0,
+        self.assertTrue(emit({"qbi_deduction": 0,
                               "f8995_line_16_qbi_loss_carryforward": -30_000}))
 
     def test_4562_is_required_for_an_activity_only_in_its_placement_year(self) -> None:

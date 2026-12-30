@@ -2693,6 +2693,18 @@ _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
             f"answer to get past this."),
         exception=NotImplementedError,
     ),
+    # Asked by name from forms/f8995, which alone knows when an answer would
+    # change the deduction; a finished Form 8995 has no such question left.
+    ScopedRefusal(
+        name="qbi_minimum_participation_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("f8995", {}).get(
+            "participation_unanswered", []),
+        message=lambda o: (
+            f"This return may be owed the minimum qualified business income "
+            f"deduction, which depends on whether you materially participate "
+            f"in {_join(o)}. State true or false for each."),
+    ),
 )
 
 
