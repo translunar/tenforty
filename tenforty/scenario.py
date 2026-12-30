@@ -713,7 +713,7 @@ def _load_section_199a(data: dict | None) -> SCorp199AInfo | None:
 _KNOWN_SHAREHOLDER_KEYS: frozenset[str] = frozenset({
     "name", "ssn_or_ein", "address", "ownership_percentage",
     "shares_beginning", "shares_end", "loans_beginning", "loans_end",
-    "final_k1", "ca_resident", "ca_entity_type",
+    "final_k1", "ca_resident", "ca_entity_type", "material_participation",
 })
 
 CA_K1_ENTITY_TYPES = (
@@ -844,6 +844,9 @@ def _load_shareholder(sh: dict) -> SCorpShareholder:
             sh, "loans_beginning", non_negative=False),
         loans_end=_load_stated_amount(sh, "loans_end", non_negative=False),
         final_k1=final_k1,
+        material_participation=_load_optional_bool(
+            sh.get("material_participation"),
+            "shareholders[].material_participation"),
         ca_resident=_load_optional_bool(sh.get("ca_resident"), "ca_resident"),
         ca_entity_type=_load_ca_entity_type(sh.get("ca_entity_type")),
     )
@@ -2102,7 +2105,8 @@ def _validate_schedule_k1s(scenario: Scenario) -> None:
 
 
 def _validate_schedule_c_businesses(scenario: Scenario) -> None:
-    """Refuse any NEGATIVE per-business Schedule C amount at load.
+    """Refuse any NEGATIVE per-business Schedule C amount at load, and a
+    `material_participation` answer that is not a plain true or false.
 
     Schedule C per-business amounts (gross receipts, every Part II expense
     category, and the unmodeled-feature amount fields) are carried through
@@ -2112,6 +2116,12 @@ def _validate_schedule_c_businesses(scenario: Scenario) -> None:
     in `_validate_scenario_config`. `description` (str) and `statutory_employee`
     (bool) are not amounts and are excluded (see `_SCHEDULE_C_AMOUNT_FIELDS`)."""
     for idx, biz in enumerate(scenario.schedule_c_businesses):
+        participates = biz.material_participation
+        if participates is not None and not isinstance(participates, bool):
+            raise ValueError(
+                f"Schedule C business #{idx} ({biz.description!r}) field "
+                f"`material_participation` must be true, false, or null; got "
+                f"{participates!r}")
         for field_name in _SCHEDULE_C_AMOUNT_FIELDS:
             if getattr(biz, field_name) < 0:
                 raise ValueError(

@@ -32,6 +32,8 @@ from tests.helpers import (
 
 # refusal name -> "tests.module::Class::test_method" that makes it fire.
 FIRING_PROOFS: dict[str, str] = {
+    "schedule_c_not_materially_participating":
+        "tests.test_material_participation::ScheduleCTests::test_no_refuses_at_load_in_every_year",
     "form_1095a_tax_exempt_interest":
         "tests.test_tax_exempt_interest::Form1095AFieldRefusalTests::test_a_nonzero_amount_refuses_at_load",
     "invalid_tax_exempt_interest":
@@ -502,6 +504,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "depreciation_audit_unbuildable",
                 "form_1095a_tax_exempt_interest",
                 "invalid_tax_exempt_interest",
+                "schedule_c_not_materially_participating",
             ])
 
     def test_whole_return_entries_are_exactly_the_return_wide_ones(self):

@@ -2672,12 +2672,37 @@ _TAX_EXEMPT_INTEREST_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Material participation ------------------------------------------------
+
+def _passive_schedule_c_businesses(s: Scenario) -> list[str]:
+    return [repr(biz.description) for biz in s.schedule_c_businesses
+            if biz.material_participation is False]
+
+
+_PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="schedule_c_not_materially_participating",
+        stage="load",
+        offenders=_passive_schedule_c_businesses,
+        message=lambda o: (
+            f"You answered that you did not materially participate in "
+            f"Schedule C business {_join(o)}. tenforty cannot prepare this "
+            f"return: its Schedule C line G always prints \"Yes\", and it "
+            f"does not apply the passive activity rules to a Schedule C "
+            f"business. Prepare the return another way. Do not change a true "
+            f"answer to get past this."),
+        exception=NotImplementedError,
+    ),
+)
+
+
 _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     _DEPRECIATION_SHAPE_REFUSALS + _DEPRECIATION_RESOLVER_REFUSALS
     + _DEPRECIATION_CONVENTION_REFUSALS + _DEPRECIATION_FORM_TRIGGER_REFUSALS
     + _PASSIVE_LOSS_REFUSALS + _SCHEDULE_E_PRINT_REFUSALS
     + _FORM_3115_REFUSALS + _DIRECT_DEPOSIT_REFUSALS
     + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
+    + _PARTICIPATION_REFUSALS
 )
 
 
