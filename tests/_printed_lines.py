@@ -1,0 +1,513 @@
+"""What a blank IRS form prints beside a field, checked against a table of
+what a compute key should sit beside.
+
+The tables (tests/fixtures/printed_lines/) are transcribed from the printed
+form by someone who has not seen the mapping, and never hold a field path.
+
+No rule here is a distance limit. A right number can end 11.3 pt from its
+field (Schedule D line 6) and a wrong one 12.1 pt away (a Form 8582 worksheet
+heading), so distance cannot separate them, and another poppler version may
+shift both. A numbered line is instead proved by structure:
+
+* its number is the nearest thing left of the field, with no word and no
+  other field between them;
+* the same number, followed by the line's own words, starts a line at or
+  above the field, under the right Part heading;
+* no other line starts in the same margin between that start and the field.
+
+Coordinates are PDF points with y growing upward.
+"""
+import dataclasses
+import functools
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from xml.etree import ElementTree
+
+import yaml
+
+from tenforty.verification.pixels import all_widgets
+
+_XHTML = "{http://www.w3.org/1999/xhtml}"
+_LINE = re.compile(r"^[1-9]\d?[a-z]?$")
+_LABEL = re.compile(r"^([1-9]\d?[a-z]?|[a-z])$")     # or a bare sub-letter
+_ROMAN = re.compile(r"^[IVX]+$")
+_LEADER = re.compile(r"^[.\s]*$")
+_BESIDE_AMOUNT = {"(", ")", "$"}      # printed between a number and its field
+_EDGE = 3.0           # pt: text and field edges that touch may overlap this far
+_SAME_COLUMN = 5.0    # pt: fields or labels whose left edges differ by less
+_SAME_ROW = 3.0       # pt: words whose bottoms differ by less share a row
+_WRAP_ROWS = 3        # rows a caption may wrap over
+_WORD_GAP = 8.0       # pt: a wider gap ends a run of caption words
+
+
+class TableError(ValueError):
+    """The table is malformed or says too little to check a field."""
+
+
+# --- table rows -------------------------------------------------------------
+
+@dataclasses.dataclass(frozen=True)
+class LineRow:
+    """An entry on a numbered line."""
+    line: str
+    words: str
+    part: str | None = None
+    column: str | None = None         # header over the entry's column
+    row: int | None = None            # nth entry down that column
+    number_beside_box: bool = True
+
+
+@dataclasses.dataclass(frozen=True)
+class BoxRow:
+    """A checkbox, known by the words beside it."""
+    words: str
+    side: str
+    row: str | None = None            # words left of the box on its row
+
+
+@dataclasses.dataclass(frozen=True)
+class CaptionRow:
+    """Any other entry, known by its caption."""
+    words: str
+    side: str
+
+
+Row = LineRow | BoxRow | CaptionRow
+
+_KINDS: dict[str, tuple[type, set[str], set[str]]] = {
+    "line": (LineRow, {"line", "words"},
+             {"part", "column", "row", "number_beside_box"}),
+    "box": (BoxRow, {"words", "side"}, {"row"}),
+    "caption": (CaptionRow, {"words", "side"}, set()),
+}
+_SIDES = {"right", "left", "above"}
+_FIELD_PATH = re.compile(r"\[\d+\]|\b[cf]\d+_\d+|topmostSubform|ReadOrder")
+_DOLLARS = re.compile(r"\$\s*\d")
+
+
+def load_table(path: Path) -> dict[str, Row]:
+    """Read a table, refusing anything a transcriber should not have written."""
+    raw = yaml.safe_load(Path(path).read_text())
+    if not isinstance(raw, dict) or not raw:
+        raise TableError(f"{path}: no rows")
+    table = {}
+    for key, entry in raw.items():
+        where = f"{Path(path).name}: {key}"
+        if not isinstance(entry, dict) or entry.get("kind") not in _KINDS:
+            raise TableError(f"{where}: kind must be one of {sorted(_KINDS)}")
+        cls, required, optional = _KINDS[entry["kind"]]
+        given = set(entry) - {"kind"}
+        if missing := required - given:
+            raise TableError(f"{where}: missing {sorted(missing)}")
+        if unknown := given - required - optional:
+            raise TableError(f"{where}: unknown {sorted(unknown)}")
+        for name, value in entry.items():
+            if not isinstance(value, str) or not value.strip():
+                raise TableError(f"{where}: {name} must be a quoted, "
+                                 f"non-empty string, not {value!r}")
+        for text in (str(key), *entry.values()):
+            if _FIELD_PATH.search(text):
+                raise TableError(f"{where}: {text!r} looks like a field path")
+            if _DOLLARS.search(text):
+                raise TableError(f"{where}: {text!r} holds a dollar amount")
+        values: dict = {name: entry[name] for name in given}
+        if values.get("side", "right") not in _SIDES:
+            raise TableError(f"{where}: side must be one of {sorted(_SIDES)}")
+        if cls is LineRow:
+            if not _LINE.match(values["line"]):
+                raise TableError(f"{where}: {values['line']!r} is not a line")
+            beside = values.pop("number_beside_box", "yes")
+            if beside not in ("yes", "no"):
+                raise TableError(f"{where}: number_beside_box is yes or no")
+            values["number_beside_box"] = beside == "yes"
+            if "row" in values:
+                if "column" not in values or not values["row"].isdigit():
+                    raise TableError(f"{where}: row is a number and needs a "
+                                     f"column")
+                values["row"] = int(values["row"])
+        table[str(key)] = cls(**values)
+    return table
+
+
+# --- the printed page -------------------------------------------------------
+
+@dataclasses.dataclass(frozen=True)
+class Word:
+    text: str
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+
+
+@dataclasses.dataclass(frozen=True)
+class Field:
+    path: str
+    page: int
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+    on_states: tuple[str, ...]
+
+    @property
+    def middle(self) -> float:
+        return (self.y0 + self.y1) / 2
+
+
+@dataclasses.dataclass(frozen=True)
+class Form:
+    words: tuple[tuple[Word, ...], ...]     # per page, leaders dropped
+    fields: dict[str, Field]
+
+    def on_page(self, page: int) -> list[Field]:
+        return [f for f in self.fields.values() if f.page == page]
+
+
+def _pdftotext(template: Path) -> str:
+    if shutil.which("pdftotext") is None:
+        raise AssertionError(
+            "pdftotext not found: install poppler (macOS: brew install "
+            "poppler; Ubuntu: apt-get install poppler-utils). The "
+            "printed-line test must run; it does not skip.")
+    return subprocess.run(["pdftotext", "-bbox", str(template), "-"],
+                          check=True, capture_output=True, text=True).stdout
+
+
+@functools.lru_cache(maxsize=None)
+def _read(template: str, _mtime: int) -> Form:
+    pages = []
+    for page in ElementTree.fromstring(_pdftotext(Path(template))).iter(
+            _XHTML + "page"):
+        height = float(page.get("height"))
+        pages.append(tuple(
+            Word(w.text, float(w.get("xMin")), height - float(w.get("yMax")),
+                 float(w.get("xMax")), height - float(w.get("yMin")))
+            for w in page.iter(_XHTML + "word")
+            if w.text and not _LEADER.match(w.text)))
+    fields: dict[str, Field] = {}
+    for page, path, rect, states in all_widgets(template):
+        if path in fields:
+            raise AssertionError(f"{template}: {path} has two widgets; the "
+                                 f"engine cannot tell which one is meant")
+        fields[path] = Field(path, page, *rect, states)
+    return Form(tuple(pages), fields)
+
+
+def read_form(template: Path) -> Form:
+    return _read(str(template), Path(template).stat().st_mtime_ns)
+
+
+# --- small geometry ---------------------------------------------------------
+
+_SAME_CHARACTER = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"',
+                                 "–": "-", "—": "-", "‑": "-", "\xa0": " "})
+
+
+def _tokens(text: str) -> list[str]:
+    return [t for t in text.translate(_SAME_CHARACTER).split()
+            if not _LEADER.match(t)]
+
+
+def _texts(words) -> list[str]:
+    return [t for w in words for t in _tokens(w.text)]
+
+
+def _starts(words, wanted: str) -> bool:
+    want = _tokens(wanted)
+    return bool(want) and _texts(words)[:len(want)] == want
+
+
+def _ends(words, wanted: str) -> bool:
+    want = _tokens(wanted)
+    return bool(want) and _texts(words)[-len(want):] == want
+
+
+def _on_row(word: Word, y: float) -> bool:
+    return word.y0 - 1 <= y <= word.y1 + 1
+
+
+def _rows(words) -> list[list[Word]]:
+    """Words grouped into rows, top row first, each left to right."""
+    rows: list[list[Word]] = []
+    for word in sorted(words, key=lambda w: -w.y0):
+        if rows and abs(rows[-1][0].y0 - word.y0) < _SAME_ROW:
+            rows[-1].append(word)
+        else:
+            rows.append([word])
+    return [sorted(row, key=lambda w: w.x0) for row in rows]
+
+
+def _left_of(form: Form, field: Field) -> list[Word]:
+    return sorted((w for w in form.words[field.page]
+                   if _on_row(w, field.middle) and w.x1 <= field.x0 + _EDGE),
+                  key=lambda w: w.x0)
+
+
+def _field_between(form: Form, field: Field, x0: float, x1: float) -> bool:
+    return any(o is not field and o.x0 >= x0 - _EDGE and o.x1 <= x1 + _EDGE
+               and o.y0 < field.middle < o.y1
+               for o in form.on_page(field.page))
+
+
+def _number_beside(form: Form, field: Field) -> Word | None:
+    """The line number printed beside a field: the nearest thing on its
+    left, with nothing but "(" or "$" between them."""
+    left = [w for w in _left_of(form, field) if w.text not in _BESIDE_AMOUNT]
+    if not left or not _LINE.match(left[-1].text):
+        return None
+    if _field_between(form, field, left[-1].x1, field.x0):
+        return None
+    return left[-1]
+
+
+# --- numbered lines ---------------------------------------------------------
+
+@dataclasses.dataclass(frozen=True)
+class Problem:
+    kind: str          # MISSING, WRONG_PLACE or TEXT
+    printed: str       # what the form prints there
+
+
+MISSING, WRONG_PLACE, TEXT = "MISSING", "WRONG_PLACE", "TEXT"
+
+
+def _line_text(form: Form, field: Field, start: Word,
+               beside: Word | None) -> list[Word]:
+    """The line's own words: right of its number, left of the field, from
+    the number's row down to the field's."""
+    return [w for row in _rows(
+        w for w in form.words[field.page]
+        if w is not start and w is not beside
+        and w.x0 >= start.x1 - 1 and w.x1 <= field.x0 + _EDGE
+        and w.y0 <= start.y0 + _SAME_ROW
+        and (w.y0 >= field.middle or _on_row(w, field.middle)))
+        for w in row]
+
+
+def _part_above(form: Form, page: int, start: Word) -> list[Word] | None:
+    """The words of the Part heading a line sits under, or None. Where two
+    headings share a row (Form 4868) the one at or left of the line wins."""
+    for number in range(page, -1, -1):
+        rows = _rows(form.words[number])
+        for i in range(len(rows) - 1, -1, -1):
+            begins = [n for n, word in enumerate(rows[i][:-1])
+                      if word.text == "Part" and _ROMAN.match(rows[i][n + 1].text)
+                      and (n == 0 or word.x0 - rows[i][n - 1].x1 > _WORD_GAP)
+                      and (number < page or word.y0 > start.y0 - _SAME_ROW)
+                      and (number < page or word.y0 > start.y0 + _SAME_ROW
+                           or word.x1 < start.x0)]
+            if not begins:
+                continue
+            n = next((n for n in reversed(begins)
+                      if rows[i][n].x0 <= start.x0 + _WORD_GAP), begins[-1])
+            end = next((m for m in begins if m > n), None)
+            title = rows[i][n + 2:end]
+            if title and not _LINE.match(title[0].text):
+                return title
+            # Schedule B prints line 1 beside "Part I" and the title below.
+            left = rows[i][n].x0
+            for row in rows[i + 1:]:
+                run = [w for w in row if w.x0 >= left - _EDGE]
+                if run and abs(run[0].x0 - left) < _SAME_COLUMN:
+                    end = next((m for m in range(1, len(run))
+                                if run[m].x0 - run[m - 1].x1 > _WORD_GAP), None)
+                    return run[:end]
+            return []
+    return None
+
+
+def _same_line(label: str, line: str) -> bool:
+    """"25b" may be printed in full or as a bare "b" under 25a."""
+    return label == line or label == line.lstrip("0123456789")
+
+
+def _check_line(form: Form, field: Field, row: LineRow) -> Problem | None:
+    beside = _number_beside(form, field)
+    if row.column is None and row.number_beside_box:
+        if beside is None or beside.text != row.line:
+            return Problem(WRONG_PLACE, beside.text if beside else "")
+    page = form.words[field.page]
+    starts = sorted((w for w in page
+                     if w is not beside and _same_line(w.text, row.line)
+                     and w.x1 <= field.x0 and w.y1 >= field.middle),
+                    key=lambda w: w.y0)
+    if not starts:
+        return Problem(TEXT, "")
+    start = next((s for s in starts
+                  if _starts(_line_text(form, field, s, beside), row.words)), None)
+    if start is None:
+        return Problem(TEXT, " ".join(
+            _texts(_line_text(form, field, starts[0], beside))[:8]))
+    if intruder := _line_between(form, field, start):
+        return Problem(WRONG_PLACE, intruder)
+    heading = _part_above(form, field.page, start)
+    if heading is not None:
+        if row.part is None:
+            raise TableError(f"line {row.line}: the form prints a Part "
+                             f"heading above it; the table must state it")
+        if _texts(heading) != _tokens(row.part):
+            return Problem(TEXT, " ".join(_texts(heading)))
+    elif row.part is not None:
+        return Problem(TEXT, "no Part heading")
+    if row.column is not None:
+        return _check_column(form, field, start, row)
+    if not row.number_beside_box and beside is not None and beside is not start:
+        raise TableError(f"line {row.line}: a number is printed beside the "
+                         f"box, so number_beside_box cannot be no")
+    return None
+
+
+def _line_between(form: Form, field: Field, start: Word) -> str | None:
+    """Another line's number, in the same margin as ``start``, printed below
+    it and no lower than the field."""
+    for word in form.words[field.page]:
+        if (word is not start and _LABEL.match(word.text)
+                and abs(word.x0 - start.x0) < _SAME_COLUMN
+                and word.y0 < start.y0 - _SAME_ROW
+                and word.y1 > field.middle):
+            return word.text
+    return None
+
+
+def _check_column(form: Form, field: Field, start: Word,
+                  row: LineRow) -> Problem | None:
+    over = [r for r in _rows(
+        w for w in form.words[field.page]
+        if w.y0 >= field.y1 - _EDGE and w.x1 > field.x0 and w.x0 < field.x1)]
+    want = _tokens(row.column)
+    header = None
+    for candidate in over:              # top row first: keep the lowest match
+        texts = _texts(candidate)
+        if any(texts[i:i + len(want)] == want for i in range(len(texts))):
+            header = candidate[0]
+    if header is None:
+        return Problem(WRONG_PLACE, " ".join(_texts(over[-1])) if over else "")
+    if row.row is not None:
+        top = min(header.y0, start.y1)
+        column = sorted((o for o in form.on_page(field.page)
+                         if not o.on_states
+                         and abs(o.x0 - field.x0) < _SAME_COLUMN
+                         and field.y0 <= o.y0 and o.middle < top),
+                        key=lambda o: -o.y0)
+        if len(column) != row.row:
+            return Problem(WRONG_PLACE, f"row {len(column)}")
+    return None
+
+
+# --- captions and checkboxes ------------------------------------------------
+
+def _caption(form: Form, field: Field, side: str) -> list[list[Word]]:
+    """Every reading of the words on one side of a field: the nearest row
+    alone, then with the rows it may have wrapped from or onto."""
+    page = form.words[field.page]
+    if side == "above":
+        rows = _rows(w for w in page if w.y0 >= field.y1 - _EDGE
+                     and field.x0 - _EDGE <= w.x0 < field.x1)
+        near = rows[-_WRAP_ROWS:]
+        return [[w for row in near[-n:] for w in row]
+                for n in range(1, len(near) + 1)]
+    if side == "right":
+        row = sorted((w for w in page if _on_row(w, field.middle)
+                      and w.x0 >= field.x1 - _EDGE), key=lambda w: w.x0)
+        if not row:
+            return []
+        others = [o.x0 for o in form.on_page(field.page) if o is not field
+                  and o.x0 >= field.x1 and o.y0 < field.middle < o.y1]
+        stop = min(others, default=float("inf"))
+        row = [w for w in row if w.x0 < stop]
+        if not row:
+            return []
+        below = _rows(w for w in page if w.y1 <= row[0].y0 + _EDGE
+                      and row[0].x0 - _EDGE <= w.x0 < stop)
+        return [row + [w for r in below[:n] for w in r]
+                for n in range(_WRAP_ROWS)]
+    row = _left_of(form, field)
+    if not row:
+        return []
+    run = [row[-1]]
+    for word in reversed(row[:-1]):
+        if run[0].x0 - word.x1 > _WORD_GAP and not _field_between(
+                form, field, word.x1, run[0].x0):
+            break
+        run.insert(0, word)
+    above = _rows(w for w in page if w.y0 >= run[0].y1 - _EDGE
+                  and run[0].x0 - _EDGE <= w.x0 < field.x0)
+    return [row] + [[w for r in above[len(above) - n:] for w in r] + run
+                    for n in range(1, _WRAP_ROWS)]
+
+
+def _caption_matches(form: Form, field: Field, words: str, side: str) -> bool:
+    match = _ends if side == "left" else _starts
+    return any(match(reading, words) for reading in _caption(form, field, side))
+
+
+def _printed(form: Form, field: Field, side: str) -> str:
+    readings = _caption(form, field, side)
+    texts = _texts(readings[0]) if readings else []
+    return " ".join(texts[-8:] if side == "left" else texts[:8])
+
+
+def _check_box(form: Form, field: Field, row: BoxRow,
+               on_state: str | None) -> Problem | None:
+    if not _caption_matches(form, field, row.words, row.side):
+        return Problem(WRONG_PLACE, _printed(form, field, row.side))
+    if row.row is None:
+        for other in form.on_page(field.page):
+            if (other is not field and other.on_states
+                    and _caption_matches(form, other, row.words, row.side)):
+                raise TableError(f"{row.words!r} labels more than one box on "
+                                 f"the page; the table must state the row")
+    else:
+        left, want = _texts(_left_of(form, field)), _tokens(row.row)
+        if not any(left[i:i + len(want)] == want for i in range(len(left))):
+            return Problem(WRONG_PLACE, " ".join(left[-8:]))
+    if on_state not in field.on_states:
+        return Problem(WRONG_PLACE, f"on state {', '.join(field.on_states)}, "
+                                    f"not {on_state}")
+    return None
+
+
+def check(row: Row, field_path: str, template: Path,
+          on_state: str | None = None) -> Problem | None:
+    """None when ``field_path`` sits where ``row`` says."""
+    form = read_form(template)
+    field = form.fields.get(field_path)
+    if field is None:
+        return Problem(MISSING, "")
+    if bool(field.on_states) != isinstance(row, BoxRow):
+        return Problem(WRONG_PLACE,
+                       "a checkbox" if field.on_states else "not a checkbox")
+    if isinstance(row, LineRow):
+        return _check_line(form, field, row)
+    if isinstance(row, BoxRow):
+        return _check_box(form, field, row, on_state)
+    if _caption_matches(form, field, row.words, row.side):
+        return None
+    return Problem(WRONG_PLACE, _printed(form, field, row.side))
+
+
+# --- mappings ---------------------------------------------------------------
+
+def flat_keys(entry, year: int) -> dict[str, str]:
+    """compute key -> field path. Repeater cells are "section.row.cell"."""
+    payload = entry.mapping_cls.get_mapping(year)
+    flat = dict(payload.get("scalars", payload)
+                if "scalars" in payload else payload)
+    if "scalars" in payload:
+        if extra := set(payload) - {"scalars", "repeaters"}:
+            raise AssertionError(f"unknown mapping sections {sorted(extra)}")
+        for section, rows in payload.get("repeaters", {}).items():
+            for number, cells in enumerate(rows, 1):
+                for cell, path in cells.items():
+                    flat[f"{section}.{number}.{cell}"] = path
+    if wrong := [k for k, v in flat.items() if not isinstance(v, str)]:
+        raise AssertionError(f"mapping cells with no single path: {wrong}")
+    return flat
+
+
+def on_states(entry, year: int) -> dict[str, str]:
+    states = getattr(entry.mapping_cls, "get_checkbox_states", None)
+    return states(year) if states else {}
