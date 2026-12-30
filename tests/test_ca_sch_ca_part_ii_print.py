@@ -67,6 +67,16 @@ def _expected(year):
     }
 
 
+def insured_scenario(wages=80_000.0, premiums=1_200.0):
+    """The 2021 itemizer with mortgage insurance premiums."""
+    scenario = itemizing_scenario(2021, wages=wages)
+    return dataclasses.replace(
+        scenario, mortgage_insurance_premiums_qualify=True,
+        itemized_deductions=dataclasses.replace(
+            scenario.itemized_deductions,
+            mortgage_insurance_premiums=premiums))
+
+
 def _printed(pdf_path):
     return {name: (None if field.get("/V") in (None, "") else str(field.get("/V")))
             for name, field in PdfReader(str(pdf_path)).get_fields().items()}
@@ -147,15 +157,16 @@ class PartIIMappingCellsTests(unittest.TestCase):
     def test_part_ii_keys_map_to_the_cells_their_tooltips_name(self):
         for year in CA_YEARS:
             cells = part_ii_cells(_template(year))
+            tokens = {*_expected(year), "5cA", "12A"}
+            if year == 2021:
+                tokens |= {"8dA", "8dB", "8eB", "10B"}
             mapping = PdfSchCa.get_mapping(year)
             placed = {k: v for k, v in mapping.items()
                       if k.startswith("sch_ca_line_part_ii_")}
             with self.subTest(year=year):
                 self.assertEqual(
                     placed,
-                    {_key(token): cells[token]
-                     for token in _expected(year)}
-                    | {_key("5cA"): cells["5cA"], _key("12A"): cells["12A"]})
+                    {_key(token): cells[token] for token in tokens})
 
     def test_transit_sums_are_owned_as_suppressed(self):
         for year in CA_YEARS:
@@ -165,6 +176,60 @@ class PartIIMappingCellsTests(unittest.TestCase):
                      "sch_ca_part_ii_mortgage", "sch_ca_part_ii_charity",
                      "ca_itemized_total"},
                     PdfSchCa.get_suppressed(year))
+
+
+class MortgageInsurancePremiumsTests(unittest.TestCase):
+    """2021 Schedule CA instructions, line 8d: "California does not allow a
+    deduction for mortgage insurance premiums. Enter the amount from column A,
+    line 8d on column B, line 8d." """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cells = part_ii_cells(_template(2021))
+        cls.plain, _ = emit_ca(itemizing_scenario(2021))
+        cls.results, pdfs = emit_ca(insured_scenario())
+        cls.printed = _printed(pdfs["sch_ca"])
+
+    def test_the_premium_is_shown_and_taken_out_again(self):
+        # AGI 80,000 is below the income limit, so federal line 8d is 1,200.
+        expected = _expected(2021) | {
+            "8dA": 1_200, "8dB": 1_200, "8eA": 5_200, "8eB": 1_200,
+            "10A": 5_200, "10B": 1_200, "17A": 31_700, "17B": 6_200}
+        printed = {token: self.printed[field]
+                   for token, field in self.cells.items()
+                   if self.printed[field] is not None}
+        self.assertEqual(printed, {t: str(v) for t, v in expected.items()})
+
+    def test_california_deduction_and_tax_do_not_change(self):
+        for key in ("ca_itemized_total", "sch_ca_ca_agi", "f540_deduction",
+                    "f540_taxable_income", "f540_ca_tax",
+                    "f540_total_liability"):
+            with self.subTest(key=key):
+                self.assertEqual(self.results[key], self.plain[key])
+
+    def test_a_premium_cut_by_the_income_limit_carries_the_federal_amount(self):
+        # AGI 104,500: the federal worksheet allows only part of the premium.
+        results, pdfs = emit_ca(insured_scenario(wages=104_500.0))
+        allowed = results["sch_ca_line_part_ii_8d_col_a"]
+        self.assertGreater(allowed, 0)
+        self.assertLess(allowed, 1_200)
+        printed = _printed(pdfs["sch_ca"])
+        for token in ("8dA", "8dB", "8eB", "10B"):
+            with self.subTest(cell=token):
+                self.assertEqual(printed[self.cells[token]], str(allowed))
+
+    def test_a_fully_phased_out_premium_leaves_the_lines_blank(self):
+        results, _ = emit_ca(insured_scenario(wages=150_000.0))
+        self.assertEqual([k for k in results if "part_ii_8d" in k], [])
+        self.assertNotIn("sch_ca_line_part_ii_10_subtractions", results)
+
+    def test_without_a_premium_no_new_line_appears(self):
+        for year in CA_YEARS:
+            results, _ = emit_ca(itemizing_scenario(year))
+            for key in ("8d_col_a", "8d_subtractions", "8e_subtractions",
+                        "10_subtractions"):
+                with self.subTest(year=year, key=key):
+                    self.assertNotIn(f"sch_ca_line_part_ii_{key}", results)
 
 
 class PartIIBlankOnAStandardDeductionReturnTests(unittest.TestCase):
@@ -177,6 +242,38 @@ class PartIIBlankOnAStandardDeductionReturnTests(unittest.TestCase):
                 self.assertEqual(
                     {t: printed[f] for t, f in cells.items()
                      if printed[f] is not None}, {})
+
+
+class IndependentlyWorkedReturnTests(unittest.TestCase):
+    """A 2021 itemizer worked by hand by someone who had not seen this code.
+    They also filled in lines 2 and 3 (105,200 and 7,890), which tenforty
+    leaves blank when there are no medical expenses."""
+
+    def test_every_box(self):
+        scenario = insured_scenario(wages=105_200.0, premiums=1_640.0)
+        scenario = dataclasses.replace(
+            scenario,
+            w2s=[dataclasses.replace(
+                scenario.w2s[0], state_tax_withheld=6_480.0)],
+            itemized_deductions=ItemizedDeductions(
+                property_tax=7_915.0, mortgage_interest=18_260.0,
+                mortgage_insurance_premiums=1_640.0,
+                charitable_contributions=900.0))
+        results, pdfs = emit_ca(scenario)
+        printed = _printed(pdfs["sch_ca"])
+        page = {token: int(printed[field]) for token, field in
+                part_ii_cells(_template(2021)).items()
+                if printed[field] not in (None, "0")}
+        self.assertEqual(page, {
+            "5aA": 6_480, "5aB": 6_480, "5bA": 7_915, "5dA": 14_395,
+            "5eA": 10_000, "5eB": 6_480, "5eC": 4_395,
+            "7A": 10_000, "7B": 6_480, "7C": 4_395,
+            "8aA": 18_260, "8dA": 656, "8dB": 656,
+            "8eA": 18_916, "8eB": 656, "10A": 18_916, "10B": 656,
+            "11A": 900, "14A": 900,
+            "17A": 29_816, "17B": 7_136, "17C": 4_395,
+            **dict.fromkeys(("18", "26", "28", "29", "30"), 27_075)})
+        self.assertEqual(results["sch_ca_ca_agi"], 105_200)
 
 
 class Line29LimitationIsRefusedTests(unittest.TestCase):

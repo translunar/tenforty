@@ -92,6 +92,15 @@ class CAWithholdingChannelTest(unittest.TestCase):
             zero_result["f540_total_liability"] - _CA_WITHHOLDING,
         )
 
+    def test_cents_on_several_w2s_are_added_then_rounded_once(self):
+        # 100.30 + 100.30 = 200.60 -> 201. Rounding each W-2 first gives 200,
+        # and dropping the cents gives 200.
+        base = _make_ca_withholding_scenario(state_tax_withheld=100.30)
+        second = dataclasses.replace(base.w2s[0], employer="Second Employer LLC")
+        result = self._compute(
+            dataclasses.replace(base, w2s=[base.w2s[0], second]))
+        self.assertEqual(result["f540_line71_ca_withholding"], 201)
+
     def test_non_ca_state_withholding_excluded_from_line_71(self):
         """FILTER half of the pin's docstring claim: the orchestrator's
         ``state == "CA"`` comparison must EXCLUDE an attributed non-CA W-2's

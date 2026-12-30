@@ -11,7 +11,7 @@ from typing import TextIO
 
 import pypdf
 
-from tenforty import pdf_packet, years
+from tenforty import charitable, mortgage_insurance, pdf_packet, years
 from tenforty.forms.depreciation.resolver import recon_groups
 from tenforty.orchestrator import NIIT_NOT_COMPUTED_KEY, ReturnOrchestrator
 from tenforty.rounding import irs_round
@@ -69,6 +69,13 @@ def _print_unmodeled_niit(results: dict, stream: TextIO) -> None:
     print("  Net investment income tax (Form 8960) is not computed. This "
           f"return may owe\n  up to ${ceiling:,} more than the figures above "
           "show, so its federal PDFs\n  cannot be produced.", file=stream)
+
+
+def _print_mortgage_insurance_note(scenario) -> None:
+    note = mortgage_insurance.not_deductible_note(scenario)
+    if note:
+        print()
+        print(note)
 
 
 def _print_depreciation_recon(results: dict, stream: TextIO) -> None:
@@ -288,6 +295,10 @@ def _run_federal(args: argparse.Namespace) -> int:
 
     print()
     print_results(results)
+    _print_mortgage_insurance_note(scenario)
+    for note in charitable.notes(results):
+        print()
+        print(note)
 
     if emitted is not None:
         combined, retained = _assemble_packets_and_prune(
@@ -332,6 +343,7 @@ def _run_ca(args: argparse.Namespace) -> int:
         output_dir=args.output_dir,
         federal_yaml_path=federal_yaml,
     )
+    _print_mortgage_insurance_note(scenario)
 
     combined, retained = _assemble_packets_and_prune(
         emitted, args.output_dir, scenario.config.year,

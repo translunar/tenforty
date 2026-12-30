@@ -55,15 +55,20 @@ _CAP_H = ("(h) Gain or (loss) Subtract column (e) from column (d) and combine "
 # two-state (value on a loss, nothing otherwise).
 _EMITTED = ("forms/sch_d.compute sets this key on every Schedule D, zero "
             "included, so its nothing state is unreachable")
-_TWO_STATE = frozenset({"sch_d_line_21_allowed_loss"})
+_ANSWER_KEYS = {"17": "sch_d_line_17_both_gains",
+                "20": "sch_d_line_20_no_special_rate_gain",
+                "22": "sch_d_line_22_qualified_dividends"}
+_TWO_STATE = frozenset({"sch_d_line_21_allowed_loss",
+                        *_ANSWER_KEYS.values()})
 
 
 def _bound(section, line, description, key, kind="amount", *, mef=None,
-           anchor=None, exemption=None):
+           anchor=None, exemption=None, group=None, selects=None):
     value_only = key not in _TWO_STATE
     return DeclaredLine(line=line, description=description, key=key,
                         kind=kind, section=section, anchor=anchor,
                         mef_element=mef, inventory_exemption=exemption,
+                        group=group, selects=selects,
                         single_state="value" if value_only else None,
                         single_state_reason=_EMITTED if value_only else None)
 
@@ -72,6 +77,21 @@ def _unserved(section, line, description, meaning, kind="amount"):
     return DeclaredLine(line=line, description=description, key="",
                         kind=kind, section=section, single_state="nothing",
                         single_state_reason=f"unmodeled: {meaning}")
+
+
+def _answer(line, description, yes, no):
+    """A Part III yes/no question: one box per answer, the "Yes" box above
+    the "No" box, each anchored on its own print-once phrase. The form's
+    routing (forms/sch_d.routing_answers) skips some of the questions."""
+    key = _ANSWER_KEYS[line]
+    return (
+        _bound(P3, line, description, key, "checkbox", anchor=yes,
+               group=line, selects="/1"),
+        _bound(P3, f"{line}(No)", f"No (line {line})", key, "checkbox",
+               anchor=no, group=line, selects="/2",
+               exemption=(f"the No box of inventory line {line}; the "
+                          f"inventory lists one entry per question")),
+    )
 
 
 def _grid(section, line, description, stem, group, anchor):
@@ -201,8 +221,10 @@ _LINES_2021 = (
     # --- Part III (page 2) --------------------------------------------------
     _bound(P3, "16", "Combine lines 7 and 15 and enter the result",
            "sch_d_line_16_total", mef="NetSTAndLTCapitalGainOrLossAmt"),
-    _unserved(P3, "17", "Are lines 15 and 16 both gains?",
-              "Yes/No: lines 15 and 16 both gains", "checkbox"),
+    *_answer("17", "Are lines 15 and 16 both gains?",
+             NearLabel("Yes. Go to line 18.", LabelRelation.LEFT_OF),
+             NearLabel("No. Skip lines 18 through 21,",
+                       LabelRelation.LEFT_OF)),
     # Wrapped label; box 252-264 on the wrap row (baseline 261.5 in 2021,
     # 263.4 in 2022+).
     _bound(P3, "18",
@@ -218,11 +240,15 @@ _LINES_2021 = (
            "sch_d_unrecap_1250", mef="UnrcptrSect1250GainWrkshtAmt",
            anchor=NearLabel("from line 18 of that worksheet",
                             LabelRelation.ON_ROW)),
-    _unserved(P3, "20",
-              "Are lines 18 and 19 both zero or blank and are you not filing "
-              "Form 4952?",
-              "Yes/No: lines 18 and 19 both zero or blank and no Form 4952",
-              "checkbox"),
+    # The "Yes" captions of 20 and 22 read alike, so those two boxes anchor
+    # on the question above them.
+    *_answer("20",
+             "Are lines 18 and 19 both zero or blank and are you not filing "
+             "Form 4952?",
+             NearLabel("Are lines 18 and 19 both zero or blank",
+                       LabelRelation.AFTER_WRAPPED),
+             NearLabel("No. Complete the Schedule D Tax Worksheet",
+                       LabelRelation.LEFT_OF)),
     # Box 420-432 sits below the label row (407.3), beside the bullet list;
     # its own row holds only "21 ( )" (token "21" recurs). Label-above use
     # of AFTER_WRAPPED (Q5a): edge gap 12.7 (phrase 407.3 -> box top 420).
@@ -236,10 +262,13 @@ _LINES_2021 = (
            "sch_d_line_21_allowed_loss", mef="AllowableLossAmt",
            anchor=NearLabel("If line 16 is a loss, enter here",
                             LabelRelation.AFTER_WRAPPED)),
-    _unserved(P3, "22",
-              "Do you have qualified dividends on Form 1040, 1040-SR, or "
-              "1040-NR, line 3a?",
-              "Yes/No: qualified dividends on Form 1040 line 3a", "checkbox"),
+    *_answer("22",
+             "Do you have qualified dividends on Form 1040, 1040-SR, or "
+             "1040-NR, line 3a?",
+             NearLabel("Do you have qualified dividends on Form 1040,",
+                       LabelRelation.ROW_BELOW_LABEL),
+             NearLabel("No. Complete the rest of Form 1040,",
+                       LabelRelation.LEFT_OF)),
 )
 
 _NOT_PRINTED = {
@@ -345,6 +374,10 @@ WITNESS_DISCREPANCIES = {
     (P1, "1a"): (_ALL, _FIRST_ROW),
     (P2, "8a"): (_ALL, _FIRST_ROW),
     (P3, "19"): (_ALL, _FIRST_ROW),
+    **{(P3, f"{line}(No)"): (
+        _ALL, "the No box of a yes/no question: the stylesheet lists one "
+        "line per question, not per box")
+       for line in _ANSWER_KEYS},
     (P1, "7"): ((2025,), _FIRST_ROW + " (the 2025 first row rewraps)"),
 }
 # Witness structure that suppresses no finding: documented so the
@@ -353,8 +386,10 @@ WITNESS_NOTES = {
     ("", "QOF"): (_ALL, "unlabeled printed question absent from both "
                   "witnesses: the top Yes/No 'Did you dispose of any "
                   "investment(s) in a qualified opportunity fund during the "
-                  "tax year?' has no printed line label and no output key; "
-                  "not declared (QOF ruling 2026-10-18)"),
+                  "tax year?' has no printed line label, so it is not declared "
+                  "(QOF ruling 2026-10-18). The filer's answer prints under "
+                  "the key sch_d_opportunity_fund; "
+                  "tests/test_sch_d_questions.py checks its boxes"),
     (P3, "20"): (_ALL, "the stylesheet keeps 'and are you not' in every "
                  "year; the official PDF and inventory read 'and you are "
                  "not' from 2022. Within the cross-check threshold"),

@@ -39,6 +39,8 @@ repeater-aware filler call; the repeaters block is empty because Sch D
 writes scalar cells only.
 """
 
+from collections.abc import Callable, Mapping
+
 from tenforty.mappings.registry import PdfFormMapping
 
 
@@ -51,8 +53,52 @@ from tenforty.mappings.registry import PdfFormMapping
 _PARENTHESIZED_KEYS = ("sch_d_line_21_allowed_loss",)
 
 
+# The yes/no questions: key -> its group's field path. "Yes" is widget [0]
+# (on state /1) and "No" is widget [1] (/2), the same in all five templates.
+_QUESTIONS: dict[str, str] = {
+    "sch_d_opportunity_fund": "topmostSubform[0].Page1[0].c1_1",
+    "sch_d_line_17_both_gains": "topmostSubform[0].Page2[0].c2_1",
+    "sch_d_line_20_no_special_rate_gain": "topmostSubform[0].Page2[0].c2_2",
+    "sch_d_line_22_qualified_dividends": "topmostSubform[0].Page2[0].c2_3",
+}
+_ANSWER_STATES = {True: "/1", False: "/2"}
+
+
+def _answer_box(key: str, state: str):
+    """One widget's derivation: on when the key holds its state."""
+    def derive(values: Mapping[str, object]) -> str | None:
+        answer = values.get(key)
+        if answer is not None and answer not in _ANSWER_STATES.values():
+            raise ValueError(
+                f"Schedule D {key} must be one of "
+                f"{sorted(_ANSWER_STATES.values())}, got {answer!r}.")
+        return state if answer == state else None
+    return derive
+
+
+_ANSWER_DERIVATIONS: dict[str, Callable[[Mapping[str, object]], object]] = {
+    f"{group}[{index}]": _answer_box(key, state)
+    for key, group in _QUESTIONS.items()
+    for index, state in enumerate(("/1", "/2"))}
+
+
 class PdfSchD(PdfFormMapping[dict]):
     _FORM_NAME = "Schedule D"
+
+    @classmethod
+    def get_derivations(
+        cls, year: int,
+    ) -> dict[str, Callable[[Mapping[str, object]], object]]:
+        """Field path -> derivation for the yes/no questions."""
+        cls.get_mapping(year)       # refuses a year with no mapping
+        return _ANSWER_DERIVATIONS
+
+    @staticmethod
+    def answer_values(answers: Mapping[str, bool | None]) -> dict[str, str]:
+        """Question key -> the "on" state of the box to tick. An unanswered
+        question has no entry, so both its boxes stay blank."""
+        return {key: _ANSWER_STATES[answer]
+                for key, answer in answers.items() if answer is not None}
 
     @staticmethod
     def presentation_values(values: dict) -> dict:

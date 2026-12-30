@@ -30,14 +30,15 @@ def _every_expense_line(year):
         utilities=1_100.0, wages=12_000.0, other_expenses=700.0,
         other_expenses_description="Software subscriptions",
         depreciation=1_500.0,
-        acknowledges_depreciation_stated_outside_macrs=True)])
+        acknowledges_depreciation_stated_outside_macrs=True,
+        material_participation=True)])
 
 
 def _at_risk_loss(year):
     # Expenses exceed receipts: line 32 is answered, box 32a.
     scenario = _build(year, [ScheduleCBusiness(
         description="Example Pottery Kiln", gross_receipts=10_000.0,
-        supplies=15_000.0)],
+        supplies=15_000.0, material_participation=True)],
         w2s=[_w2("Example Employer", 60_000.0)])
     scenario.config = dataclasses.replace(
         scenario.config, acknowledges_sch_c_all_investment_at_risk=True)
@@ -48,7 +49,7 @@ def _unnamed_business(year):
     # Line A blank: no description is given. The W-2 keeps the return over
     # the EIC ceiling.
     return _build(year, [ScheduleCBusiness(
-        gross_receipts=20_000.0, supplies=500.0)],
+        gross_receipts=20_000.0, supplies=500.0, material_participation=True)],
         w2s=[_w2("Example Employer", 60_000.0)])
 
 

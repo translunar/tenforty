@@ -61,7 +61,8 @@ def _scenario(year: int, *, with_assets: bool = True):
         schedule_c_businesses=[ScheduleCBusiness(
             description="Consulting", business_code="541990",
             gross_receipts=50_000.0,
-            depreciable_assets=(equipment,) if with_assets else ())])
+            depreciable_assets=(equipment,) if with_assets else (),
+            material_participation=True)])
 
 
 class DepreciationEmitPinTests(unittest.TestCase):

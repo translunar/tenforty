@@ -298,9 +298,10 @@ class WorkbookPathTests(_OrchestratorCase):
                               {"form1099_div": [_div(5_000.0)]}):
                     with self.assertRaisesRegex(
                             NotImplementedError, "workbook_tax_exempt_interest"):
-                        orch.compute_federal(_return(status=status, **forms))
+                        orch._compute_1040_via_workbook(
+                            _return(status=status, **forms))
                 with self.assertRaises(FileNotFoundError):
-                    orch.compute_federal(_return(status=status))
+                    orch._compute_1040_via_workbook(_return(status=status))
 
 
 class Form1095AFieldRefusalTests(_OrchestratorCase):
@@ -392,16 +393,17 @@ class AmendmentTests(_OrchestratorCase):
         without = build_wages_only(2024, FilingStatus.SINGLE)
         with_it = dataclasses.replace(without, form1099_int=[_int(5_000.0)],
                                       form1099_div=[_div(700.0)])
-        self.assertEqual(self._packet(with_it, with_it),
-                         {"f1040x_2024.pdf": "amendment form"})
+        # The corrected 1040 is always attached, so it says nothing here.
+        expected = {"f1040x_2024.pdf": "amendment form",
+                    "f1040_2024.pdf": "required by the Form 1040-X "
+                                      "instructions"}
+        self.assertEqual(self._packet(with_it, with_it), expected)
         for name, pair in (("added", (without, with_it)),
                            ("removed", (with_it, without))):
             with self.subTest(interest=name):
-                # Line 2a is the only difference, so the corrected 1040 is
-                # the only attachment and the balance is unchanged.
-                self.assertEqual(self._packet(*pair), {
-                    "f1040x_2024.pdf": "amendment form",
-                    "f1040_2024.pdf": "changed"})
+                # Line 2a is the only difference, so no other form is
+                # attached and the balance is unchanged.
+                self.assertEqual(self._packet(*pair), expected)
 
 
 if __name__ == "__main__":

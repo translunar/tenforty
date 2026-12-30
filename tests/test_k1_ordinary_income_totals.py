@@ -283,22 +283,11 @@ class K1OrdinaryIncomeTotalsFromRealFanoutTests(unittest.TestCase):
 
 
 class K1OrdinaryIncomeRoundingMatchesScheduleBTests(unittest.TestCase):
-    """The K-1 components must use Schedule B's summation semantics.
+    """Lines 2b and 3b must round K-1 amounts as Schedule B does: add the
+    cents, round only the total.
 
-    ``sch_b.compute`` rounds EACH payer's amount to whole dollars and then
-    sums the rounded figures (``tenforty/forms/sch_b.py``: each fanout
-    addition is appended as ``irs_round(pa.amount)``, then ``total_interest
-    = sum(p["amount"] ...)``). Summing raw amounts first and rounding once
-    at the end is a DIFFERENT function whenever amounts carry cents, and
-    would put the 1040 and its own Schedule B a dollar apart — the exact
-    class of disagreement this unit exists to eliminate.
-
-    Fixture: two K-1s at 100.50 interest and two at 250.50 dividends.
-      per-payer rounding then sum: 101 + 101 = 202;  251 + 251 = 502
-      sum then round once:         irs_round(201.0) = 201; irs_round(501.0) = 501
-    The 1099 side is held at whole dollars so this isolates the K-1
-    component (the 1099 components have their own long-standing
-    round-once-at-the-end behavior, which this task does not change).
+    Two K-1s at 100.50 interest and 250.50 dividends come to 201 and 501.
+    Rounding each first would give 202 and 502.
     """
 
     def setUp(self) -> None:
@@ -329,22 +318,19 @@ class K1OrdinaryIncomeRoundingMatchesScheduleBTests(unittest.TestCase):
             ),
         ]
 
-    def test_k1_components_round_per_payer_like_schedule_b(self) -> None:
+    def test_k1_amounts_round_once_like_schedule_b(self) -> None:
         _fields, fanout = form_sch_e_part_ii.compute(self.scenario, upstream={})
         sch_b = form_sch_b.compute(self.scenario, upstream={"k1_fanout": fanout})
         pre = f1040_spine.compute_income_preamble(
             self.scenario, self.params, {}, k1_fanout=fanout,
         )
 
-        # 202 / 502, NOT the 201 / 501 that a single round-at-the-end yields.
-        self.assertEqual(pre.taxable_interest_k1, 202)
-        self.assertEqual(pre.ordinary_divs_k1, 502)
-        self.assertEqual(pre.taxable_interest_total, 202)
-        self.assertEqual(pre.ordinary_divs_total, 502)
+        self.assertEqual(pre.taxable_interest_total, 201)
+        self.assertEqual(pre.ordinary_divs_total, 501)
 
         # ...and that is exactly what Schedule B itself reports.
-        self.assertEqual(sch_b["taxable_interest"], 202)
-        self.assertEqual(sch_b["total_ordinary_dividends"], 502)
+        self.assertEqual(sch_b["taxable_interest"], 201)
+        self.assertEqual(sch_b["total_ordinary_dividends"], 501)
         self.assertEqual(pre.taxable_interest_total, sch_b["taxable_interest"])
         self.assertEqual(
             pre.ordinary_divs_total, sch_b["total_ordinary_dividends"],
@@ -595,23 +581,6 @@ class K1VersusForm1099ChannelEquivalenceTests(_OrchestratorTestCase):
        workbook path (filing statuses outside the native grid) the two channels
        STILL diverge, because that path never consults the income preamble;
        that is follow-up unit (r).
-    2. WHOLE-DOLLAR AMOUNTS ONLY, even on the native spine. The K-1 leg
-       rounds per payer and the 1099 leg rounds once over the raw sum, so
-       cent-bearing amounts can still diverge BY CHANNEL. Measured, single
-       filer, native path, two payers @ 750.50 each:
-
-           K-1 channel   line 2b = 1502   total income = 101,502   AGI = 101,502
-           1099 channel  line 2b = 1501   total income = 101,501   AGI = 101,501
-
-       Same root cause as the cross-path gap documented on
-       ``K1ScheduleBEmitPathAgreesWith1040Tests`` (which is the single place
-       the condition and its domain of validity are stated), and chartered to
-       the same follow-up unit (n) — the 1099 leg's
-       round-once-over-the-raw-sum convention. Both fixtures below are
-       whole-dollar, which is why the equality holds here; unlike the
-       cross-path class this one has no guard asserting that, so a future
-       editor adding cents gets a bare inequality. Worth adding a guard if
-       this class ever grows fractional fixtures.
 
     Both scenarios (all figures synthetic/generic) are 2025 single filers on
     the standard deduction with the SAME ``TaxReturnConfig`` — including the
@@ -732,153 +701,8 @@ class K1ScheduleBEmitPathAgreesWith1040Tests(_OrchestratorTestCase):
     finished 1040 results dict plus a hoisted Schedule E Part II fanout —
     rather than by hand, so it exercises the real seam.
 
-    ⚠️ SCOPE OF THE INVARIANT — READ BEFORE STRENGTHENING THIS TEST.
-    "Schedule B agrees with lines 2b/3b to the dollar" is NOT true in
-    general today. Whole-dollar payer amounts are a SUFFICIENT condition for
-    it, and that is the condition this class relies on — every fixture here
-    is whole-dollar by construction, pinned by
-    ``test_fixture_is_whole_dollar_by_construction``.
-
-    Whole dollars are sufficient but NOT necessary, and the guard asserts
-    that simple sufficient condition rather than the exact one, because "no
-    fractional amounts" is what a fixture author can actually keep true.
-
-    THE CONDITION, AND THE ARITHMETIC IT IS TRUE IN — stated in one place
-    only, because this boundary has been mis-stated repeatedly, every time by
-    generalising from whichever examples were in hand. The production-side
-    docstring on ``ReturnOrchestrator._should_emit_sch_b`` deliberately does
-    NOT restate it and points here instead.
-
-        In EXACT DECIMAL arithmetic: let e_i = irs_round(a_i) - a_i be a
-        payer's rounding error, which for a non-negative amount lies in
-        (-0.50, +0.50]. The two conventions AGREE exactly when sum(e_i) also
-        lies in (-0.50, +0.50]. Otherwise they diverge, by however many whole
-        dollars sum(e_i) escapes that window by.
-
-        Verified in exact decimal arithmetic over 1,070,000 cases with zero
-        mismatches: every cent combination for two payers at each of seven
-        bases, plus every cent combination for three payers at one base.
-
-    ⚠️ DOMAIN OF VALIDITY — the rule above is a statement about DECIMAL
-    arithmetic, and this code does not do decimal arithmetic. EXACTLY ONE of
-    the two legs sums Python floats: the 1099 leg of
-    ``compute_income_preamble``, ``irs_round(sum(f.interest ...))``. Schedule
-    B rounds each payer to an int first and sums those ints, which is exact,
-    and so does the 1040's own K-1 sub-leg. One float sum is enough, because
-    an amount like 236.67 has no exact double, so the float sum can land a
-    hair short of the exact decimal sum.
-
-    Where that matters is a .50 boundary — so the fragile case is the EXACT
-    DECIMAL SUM having fractional part .50, equivalently sum(e_i) being a
-    HALF-INTEGER. Those are the same condition: sum(e_i) is by definition
-    sum(irs_round(a_i)) - sum(a_i), an integer minus the exact sum, so it is
-    a half-integer exactly when the exact sum's fractional part is .50.
-    There the binary representation decides the outcome rather than the rule,
-    and it decides BOTH WAYS. ±0.50 is the SMALLEST half-integer, not the
-    only one, and the rule's two clauses are exposed at different ones: the
-    AGREE/diverge frontier sits at ±0.50, which is what the first two rows
-    below flip, while the divergence-SIZE clause is exposed at every
-    half-integer, which is what the third row moves. All three are real
-    measurements on the native path, single filer, 1099-INTs only, no K-1:
-
-        three @ 236.67 / 9,468.63 / 4,113.20
-            exact sum(e_i) = +0.50, so the rule predicts AGREE
-            actual: 1040 line 2b = 13,818   Sch B line 4 = 13,819  -> DIVERGE
-            (the float sum is 13818.499999999998, not 13818.50)
-        four @ 5,220.94 / 3,432.22 / 4,230.48 / 919.86
-            exact sum(e_i) = -0.50, so the rule predicts DIVERGE
-            actual: 1040 line 2b = 13,803   Sch B line 4 = 13,803  -> AGREE
-            (the float sum is 13803.499999999998, not 13803.50)
-        six @ 14,843.22 / 17,204.10 / 19,412.44 / 4,840.33 / 6,371.24 /
-             955.17
-            exact sum(e_i) = -1.50 — a half-integer, but NOT ±0.50 — so the
-            rule predicts a divergence of 2 dollars
-            actual: 1040 line 2b = 63,626   Sch B line 4 = 63,625  -> 1
-            (the float sum is 63626.49999999999, not 63626.50; six payers
-             is inside interest_max_rows(year), so this row is on the emit
-             path)
-
-    WHICH float sums fall short of their decimal value is deliberately NOT
-    characterised here. Nobody has measured it, and stating more than has
-    been measured is exactly how this paragraph went wrong before. Unit (n)
-    owns that question. Every other example in this docstring was re-measured
-    on the real path and is consistent with the decimal rule.
-
-    Three consequences, each backed by measurement or by a search, and each
-    contradicting a plausible guess someone has already made about this:
-
-      * NO DIVERGENCE HAS BEEN FOUND for a single fractional payer among
-        whole-dollar ones, so two or more fractional payers looks NECESSARY
-        — that is a search result, not a proof. Note that a lone payer whose
-        amount ends in .50 sits EXACTLY on the boundary the DOMAIN OF
-        VALIDITY note above describes, so this one was re-searched in float
-        rather than assumed: every cent fraction at bases from 0 up to
-        10^10 with up to five whole-dollar companions, plus 400,000 random
-        cases half of them pinned to .50 — zero divergences. But two or more
-        is NOT SUFFICIENT:
-            two @ 100.10  ->  200 vs 200, agree   (errors -0.10 each)
-            two @ 100.01  ->  200 vs 200, agree   (errors -0.01 each)
-            two @ 100.25  ->  201 vs 200, differ  (errors -0.25 each)
-      * The magnitude is NOT capped at one dollar; it grows with the number
-        of payers. On the EMIT path the payer count is itself capped, so the
-        growth is too: ``sch_b.compute`` raises NotImplementedError above
-        ``pdf_sch_b.interest_max_rows(year)`` (14) interest rows and
-        ``dividend_max_rows(year)`` dividend rows (16 in 2021, 15 from 2022;
-        the 16-payer rows below hold only where the cap is 16). Measured:
-            ten 1099-INTs @ 0.49   ->  1040 2b = 5   Sch B line 4 = 0
-            14 1099-INTs @ 0.49    ->  1040 2b = 7   Sch B line 4 = 0
-            14 1099-INTs @ 0.51    ->  1040 2b = 7   Sch B line 4 = 14
-            16 1099-DIVs @ 0.49    ->  1040 3b = 8   Sch B line 6 = 0
-            16 1099-DIVs @ 0.51    ->  1040 3b = 8   Sch B line 6 = 16
-        The widest gap MEASURED on the emit path is 7 dollars on interest
-        and 8 on dividends, in either direction; applying the two rounding
-        conventions directly to 4,000 random 2-to-14-payer amount sets turned
-        up nothing wider than 7 either. A larger
-        arithmetic gap (a hundred payers @ 0.49 would be 49 vs 0) is real on
-        the 1040 side but UNREACHABLE through Schedule B, which refuses the
-        emit rather than printing a second page.
-      * The DIRECTION is not fixed either. Schedule B can be higher OR lower
-        than 1040 line 2b:  ten @ 0.51 -> Sch B five dollars HIGHER;
-                            ten @ 0.49 -> Sch B five dollars LOWER.
-
-    The reason is a rounding-convention split. ``sch_b.compute`` rounds EACH
-    payer's amount and sums the rounded figures. This unit matched that on
-    the K-1 leg (see ``K1OrdinaryIncomeRoundingMatchesScheduleBTests``), but
-    the 1099 leg of ``compute_income_preamble`` still rounds ONCE over the
-    raw sum — ``irs_round(sum(f.interest for f in scenario.form1099_int))``.
-    Those are different functions the moment cents are involved. Measured on
-    the native path:
-
-        two 1099-INTs @ 100.50, two 1099-DIVs @ 250.50, no K-1
-            1040 line 2b = 201   Schedule B line 4 = 202
-            1040 line 3b = 501   Schedule B line 6 = 502
-        the same, plus a K-1 @ 100.50 interest / 250.50 dividends
-            1040 line 2b = 302   Schedule B line 4 = 303
-        ONE 1099-INT @ 2,000.50, no K-1  (both conventions coincide)
-            1040 line 2b = 2001  Schedule B line 4 = 2001
-
-    Note the K-1 leg adds the SAME 101 / 251 to both sides — the entire $1
-    divergence is the 1099 leg, the leg this unit deliberately did not
-    touch. Correcting it moves ``total_income`` and therefore a real
-    taxpayer's tax, which needs its own oracle-checked unit. **That is
-    chartered as follow-up unit (n).**
-
-    (Careful about what a fractional fixture would actually break here.
-    Giving THIS fixture's single 1099-INT cents does NOT break the
-    cross-path equality — one fractional payer per line agrees, per the
-    condition above. What it CAN break instead is the pinned literals
-    MIXED_LINE_2B / MIXED_LINE_3B — "can", not "does": measured on this
-    fixture, an interest amount of 2,000.50 moves line 2b to 5,001, while
-    2,000.10 and 2,000.49 leave BOTH literals untouched, as does 2,000.01
-    together with a dividend amount of 5,000.01. Reaching a genuine
-    cross-path divergence takes a SECOND fractional payer on the same line.
-    Both failures are worth avoiding, which is why the guard asks for whole
-    dollars outright rather than trying to encode the condition.)
-
-    Per team-lead's ruling this is left as a NAMED GAP rather than an xfail:
-    a documented boundary plus a ledgered unit beats an expected-failure
-    marker that nobody owns. Do not widen the fixture to fractional amounts
-    to "prove" the gap — that converts a ledgered follow-up into red CI.
+    Every amount here is a whole dollar. Amounts with cents are covered, on the
+    printed forms, by tests/test_sch_b_all_years.py.
 
     See ``_mixed_source_scenario`` for the scenario and the derivation:
     line 2b = 5,000, line 3b = 11,000.
@@ -897,59 +721,11 @@ class K1ScheduleBEmitPathAgreesWith1040Tests(_OrchestratorTestCase):
             upstream={"f1040": results, "k1_fanout": fanout},
         )
 
-    def test_fixture_is_whole_dollar_by_construction(self) -> None:
-        """Pin the precondition the equality test depends on.
-
-        The cross-path equality below holds only for whole-dollar payer
-        amounts (see the class docstring, and follow-up unit (n)). Without
-        this guard, a future editor who changes a fixture amount to, say,
-        2,000.50 would get a bare off-by-one failure and no way to tell a
-        real regression from the known 1099-leg rounding split. With it,
-        they get told which is which.
-        """
-        amounts = (
-            [("1099-INT", f.payer, f.interest)
-             for f in self.scenario.form1099_int]
-            + [("1099-DIV", f.payer, f.ordinary_dividends)
-               for f in self.scenario.form1099_div]
-            + [("K-1 interest", k.entity_name, k.interest_income)
-               for k in self.scenario.schedule_k1s]
-            + [("K-1 dividends", k.entity_name, k.ordinary_dividends)
-               for k in self.scenario.schedule_k1s]
-        )
-        for source, payer, amount in amounts:
-            with self.subTest(source=source, payer=payer):
-                self.assertEqual(
-                    amount, int(amount),
-                    f"{source} payer {payer!r} carries a fractional amount "
-                    f"({amount}). This class's assertions are guaranteed "
-                    "only for whole-dollar amounts. Two things CAN break — "
-                    "and 'can' is the operative word, since some cent values "
-                    "break neither: cents can move the pinned literals "
-                    "MIXED_LINE_2B / MIXED_LINE_3B, and the cross-path "
-                    "equality can break once TWO OR MORE payers on the SAME "
-                    "line carry cents — the 1099 leg of "
-                    "compute_income_preamble rounds once over the raw sum "
-                    "while Schedule B rounds per payer. Two or more "
-                    "fractional payers is necessary but not sufficient for "
-                    "that second failure, and when it does occur the gap is "
-                    "not capped at one dollar and can fall in either "
-                    "direction; see this class's docstring for the condition "
-                    "and its domain of validity. That divergence is REAL "
-                    "and PRE-EXISTING, "
-                    "chartered as follow-up unit (n) — it is not something "
-                    "this test should be made to demonstrate.",
-                )
-
     def test_whole_dollar_schedule_b_totals_equal_1040_lines_2b_and_3b(
         self,
     ) -> None:
         """On a whole-dollar return, the emitted Schedule B's totals equal
-        the emitted 1040's lines 2b/3b.
-
-        Scoped to whole dollars deliberately — see the class docstring for
-        why the general claim is false today and where it is chartered.
-        """
+        the emitted 1040's lines 2b/3b."""
         results = self.orchestrator._compute_1040_pipeline(self.scenario)
         sch_b = self._emit_path_sch_b(results)
 
@@ -968,10 +744,7 @@ class K1ScheduleBEmitPathAgreesWith1040Tests(_OrchestratorTestCase):
                     f"{label}: Schedule B says {sch_b[sch_b_key]}, the 1040 "
                     f"says {results[f1040_key]}. They would ship in the same "
                     "packet, with Schedule B itemizing the very payers the "
-                    "1040 line totals. This fixture is whole-dollar, so the "
-                    "known 1099-leg rounding split (follow-up unit (n)) "
-                    "cannot explain a difference here — treat it as a real "
-                    "regression in which total the 1040 publishes.",
+                    "1040 line totals.",
                 )
 
         # Pin the shared figures against the independent derivation, so a

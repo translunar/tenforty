@@ -48,30 +48,33 @@ def _build(year: int, businesses: list[ScheduleCBusiness],
 def _sole_trade_basic(year):
     return _build(year, [ScheduleCBusiness(
         description="Crestline Editing", gross_receipts=52_000.0,
-        advertising=1_200.0, supplies=800.0, office_expense=500.0)])
+        advertising=1_200.0, supplies=800.0, office_expense=500.0,
+        material_participation=True)])
 
 
 def _two_trades(year):
     return _build(year, [
         ScheduleCBusiness(description="Harbor Tutoring",
-                          gross_receipts=31_000.0, supplies=1_000.0),
+                          gross_receipts=31_000.0, supplies=1_000.0,
+                          material_participation=True),
         ScheduleCBusiness(description="Pinewood Crafts",
                           gross_receipts=14_500.0, utilities=500.0,
-                          other_expenses=1_000.0),
+                          other_expenses=1_000.0, material_participation=True),
     ])
 
 
 def _day_job_plus_consulting(year):
     return _build(year, [ScheduleCBusiness(
         description="Juniper Analytics", gross_receipts=90_000.0,
-        legal_professional=2_000.0, travel=3_000.0)],
+        legal_professional=2_000.0, travel=3_000.0,
+        material_participation=True)],
         w2s=[_w2("Larkspur Systems", 105_000.0)])
 
 
 def _base_maxed_day_job(year):
     return _build(year, [ScheduleCBusiness(
         description="Quartz Consulting", gross_receipts=45_000.0,
-        insurance=1_000.0)],
+        insurance=1_000.0, material_participation=True)],
         w2s=[_w2("Granite Peak Labs", 180_000.0)])
 
 
@@ -79,7 +82,8 @@ def _under_threshold_sideline(year):
     # Taxable interest keeps this no-W-2, under-$400-SE filer clear of the
     # EIC routing gate, so the battery keeps its native <$400 SE path.
     scenario = _build(year, [ScheduleCBusiness(
-        description="Side Bakes", gross_receipts=1_100.0, supplies=750.0)])
+        description="Side Bakes", gross_receipts=1_100.0, supplies=750.0,
+        material_participation=True)])
     scenario.form1099_int = [
         Form1099INT(payer="Synthetic Bank", interest=30_000.00)]
     return scenario
@@ -88,13 +92,15 @@ def _under_threshold_sideline(year):
 def _big_sole_trade(year):
     return _build(year, [ScheduleCBusiness(
         description="Meridian Design", gross_receipts=230_000.0,
-        rent_lease=12_000.0, wages=25_000.0, taxes_licenses=3_000.0)])
+        rent_lease=12_000.0, wages=25_000.0, taxes_licenses=3_000.0,
+        material_participation=True)])
 
 
 def _qbi_interplay(year):
     return _build(year, [ScheduleCBusiness(
         description="Cedar Writing", gross_receipts=64_000.0,
-        office_expense=1_500.0, deductible_meals=500.0)])
+        office_expense=1_500.0, deductible_meals=500.0,
+        material_participation=True)])
 
 
 SCENARIOS: dict[str, Callable[[int], Scenario]] = {

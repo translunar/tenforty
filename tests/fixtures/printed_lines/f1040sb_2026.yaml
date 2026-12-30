@@ -1,0 +1,66 @@
+taxpayer_name: {kind: "caption", words: "Name(s) shown on return", side: "above"}
+taxpayer_ssn: {kind: "caption", words: "Your social security number", side: "above"}
+interest_payer_1: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "1"}
+interest_amount_1: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "1"}
+interest_payer_2: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "2"}
+interest_amount_2: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "2"}
+interest_payer_3: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "3"}
+interest_amount_3: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "3"}
+interest_payer_4: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "4"}
+interest_amount_4: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "4"}
+interest_payer_5: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "5"}
+interest_amount_5: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "5"}
+interest_payer_6: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "6"}
+interest_amount_6: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "6"}
+interest_payer_7: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "7"}
+interest_amount_7: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "7"}
+interest_payer_8: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "8"}
+interest_amount_8: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "8"}
+interest_payer_9: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "9"}
+interest_amount_9: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "9"}
+interest_payer_10: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "10"}
+interest_amount_10: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "10"}
+interest_payer_11: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "11"}
+interest_amount_11: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "11"}
+interest_payer_12: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "12"}
+interest_amount_12: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "12"}
+interest_payer_13: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "13"}
+interest_amount_13: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "13"}
+interest_payer_14: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", row: "14"}
+interest_amount_14: {kind: "line", line: "1", words: "List name of payer. If any interest is", part: "Interest", column: "Amount", row: "14"}
+total_interest: {kind: "line", line: "2", words: "Add the amounts on line 1", part: "Interest"}
+excludable_savings_bond: {kind: "line", line: "3", words: "Excludable interest on series EE and I U.S.", part: "Interest"}
+taxable_interest: {kind: "line", line: "4", words: "Subtract line 3 from line 2. Enter the", part: "Interest"}
+dividend_payer_1: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "1"}
+dividend_amount_1: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "1"}
+dividend_payer_2: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "2"}
+dividend_amount_2: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "2"}
+dividend_payer_3: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "3"}
+dividend_amount_3: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "3"}
+dividend_payer_4: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "4"}
+dividend_amount_4: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "4"}
+dividend_payer_5: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "5"}
+dividend_amount_5: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "5"}
+dividend_payer_6: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "6"}
+dividend_amount_6: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "6"}
+dividend_payer_7: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "7"}
+dividend_amount_7: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "7"}
+dividend_payer_8: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "8"}
+dividend_amount_8: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "8"}
+dividend_payer_9: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "9"}
+dividend_amount_9: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "9"}
+dividend_payer_10: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "10"}
+dividend_amount_10: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "10"}
+dividend_payer_11: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "11"}
+dividend_amount_11: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "11"}
+dividend_payer_12: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "12"}
+dividend_amount_12: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "12"}
+dividend_payer_13: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "13"}
+dividend_amount_13: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "13"}
+dividend_payer_14: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "14"}
+dividend_amount_14: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "14"}
+dividend_payer_15: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", row: "15"}
+dividend_amount_15: {kind: "line", line: "5", words: "List name of payer:", part: "Ordinary Dividends", column: "Amount", row: "15"}
+total_ordinary_dividends: {kind: "line", line: "6", words: "Add the amounts on line 5. Enter the", part: "Ordinary Dividends"}
+foreign_accounts_no: {kind: "line", line: "7a", words: "At any time during 2026, did you have", part: "Foreign Accounts and Trusts", column: "No", row: "1"}
+foreign_trust_no: {kind: "line", line: "8", words: "During 2026, did you receive a distribution from,", part: "Foreign Accounts and Trusts", column: "No"}

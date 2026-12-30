@@ -513,6 +513,7 @@ class InventoryProvenanceTests(unittest.TestCase):
         # Drift guard: a form tenforty emits with no inventory fails, by
         # name. (Tests may read the catalog; inventory.py never does.)
         from tenforty import years
+        from tenforty.declarations import registry
         from tenforty.mappings.catalog import CATALOG
         expected = {}
         for (jurisdiction, form), entry in CATALOG.items():
@@ -524,7 +525,10 @@ class InventoryProvenanceTests(unittest.TestCase):
                 form_years = years.FEDERAL_YEARS
             else:
                 form_years = years.CALIFORNIA_YEARS
-            for year in form_years:
+            # A year is declared, form by form, before it is switched on.
+            declared = {key for f, key in registry.declared_forms()
+                        if f == (jurisdiction, form)}
+            for year in sorted({*form_years, *declared}):
                 expected[(form, str(year))] = (
                     f"pdfs/{jurisdiction}/{year}/{entry.template_stem}.pdf")
         for form, revision in years.AMENDMENT_TEMPLATE_REVISIONS.items():

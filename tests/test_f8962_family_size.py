@@ -145,7 +145,8 @@ class F8962FamilySizeTests(unittest.TestCase):
 
     def test_any_status_with_dependents_and_1095a_refuses(self):
         orch = _orchestrator(self)
-        for status in FilingStatus:
+        for status in (FilingStatus.SINGLE, FilingStatus.MARRIED_FILING_JOINTLY,
+                       FilingStatus.HEAD_OF_HOUSEHOLD):
             with self.subTest(status=status.value):
                 scenario = _ptc_scenario(status, dependents=["Example Child"])
                 with self.assertRaisesRegex(

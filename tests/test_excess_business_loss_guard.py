@@ -49,7 +49,8 @@ def _scenario(year=2025, businesses=(), k1s=(), rentals=()):
 
 def _sch_c_loss(amount):
     return ScheduleCBusiness(description="Synthetic Loss Shop",
-                             gross_receipts=0.0, supplies=float(amount))
+                             gross_receipts=0.0, supplies=float(amount),
+                             material_participation=True)
 
 
 def _k1_loss(amount, entity_type="s_corp"):
@@ -74,7 +75,8 @@ class AggregateBusinessLossTests(unittest.TestCase):
 
     def test_business_income_is_not_netted_against_the_losses(self):
         profit_biz = ScheduleCBusiness(description="Synthetic Profit",
-                                       gross_receipts=50_000.0)
+                                       gross_receipts=50_000.0,
+                                       material_participation=True)
         profit_k1 = dataclasses.replace(
             _k1_loss(0), ordinary_business_income=80_000.0, qbi_amount=0.0)
         scn = _scenario(businesses=[_sch_c_loss(100), profit_biz],
@@ -87,7 +89,8 @@ class AggregateBusinessLossTests(unittest.TestCase):
         # 1,001 + 2,001 - 1 = 3,001 on line 31.
         biz = ScheduleCBusiness(description="Synthetic Loss Shop",
                                 gross_receipts=1.0, supplies=1_000.5,
-                                advertising=2_000.5)
+                                advertising=2_000.5,
+                                material_participation=True)
         self.assertEqual(
             orchestrator.aggregate_business_losses(_scenario(businesses=[biz])),
             3_001)
@@ -178,42 +181,40 @@ class ExcessBusinessLossGuardTests(unittest.TestCase):
         limit = _threshold(2025)
         biz = ScheduleCBusiness(
             description="Synthetic Loss Shop", gross_receipts=1.0,
-            supplies=limit - 1_000 + 0.5, advertising=1_000.5)
+            supplies=limit - 1_000 + 0.5, advertising=1_000.5,
+            material_participation=True)
         # Raw arithmetic lands exactly ON the threshold ...
         self.assertEqual(biz.supplies + biz.advertising - biz.gross_receipts,
                          limit)
         # ... but line 31 prints one dollar over it.
         self._assert_refused(_scenario(businesses=[biz]))
 
+    def _off_the_spine(self):
+        return mock.patch.object(
+            self.orch, "_scenario_in_spine_scope", return_value=False)
+
     def test_guard_fires_before_the_workbook_route(self):
-        """A married-filing-separately return routes to the workbook path,
-        not the native spine (MFS is never declared on the native grid). The
-        guard must refuse it too -- BEFORE the workbook is evaluated."""
-        scn = _scenario(rentals=[_rental_loss(
-            _threshold(2025, "married_filing_separately") + 1)])
-        mfs = dataclasses.replace(scn, config=dataclasses.replace(
-            scn.config, filing_status="married_filing_separately"))
-        self.assertFalse(self.orch._scenario_in_spine_scope(mfs))
-        with mock.patch.object(
+        """The guard refuses BEFORE a return off the native spine reaches the
+        workbook. No production return is off it, so the split is forced."""
+        scn = _scenario(rentals=[_rental_loss(_threshold(2025) + 1)])
+        with self._off_the_spine(), mock.patch.object(
                 self.orch, "_compute_1040_via_workbook",
                 side_effect=AssertionError("workbook route was reached"),
         ) as workbook:
             with self.assertRaises(NotImplementedError) as ctx:
-                self.orch._compute_1040_pipeline(mfs)
+                self.orch._compute_1040_pipeline(scn)
         workbook.assert_not_called()
         self.assertIn("461(l)", str(ctx.exception))
 
     def test_workbook_route_under_the_threshold_reaches_the_workbook(self):
-        # Reachability of the route the test above protects: the same MFS
-        # return UNDER the threshold does go to the workbook.
+        # Reachability of the route the test above protects: the same return
+        # UNDER the threshold does go to the workbook.
         scn = _scenario(rentals=[_rental_loss(1_000)])
-        mfs = dataclasses.replace(scn, config=dataclasses.replace(
-            scn.config, filing_status="married_filing_separately"))
-        with mock.patch.object(
+        with self._off_the_spine(), mock.patch.object(
                 self.orch, "_compute_1040_via_workbook",
                 return_value={"taxable_income": 0}) as workbook:
             try:
-                self.orch._compute_1040_pipeline(mfs)
+                self.orch._compute_1040_pipeline(scn)
             except Exception:
                 pass  # downstream of the mocked workbook is not under test
         workbook.assert_called_once()

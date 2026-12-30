@@ -14,6 +14,7 @@ instrument from the decimal arithmetic under test.
 """
 
 import functools
+import math
 import unittest
 from datetime import date
 from decimal import Decimal
@@ -264,7 +265,8 @@ class TableWideSweepTests(unittest.TestCase):
                         100 * SCALE) != 50 * SCALE:
                     continue
                 on_the_half[family] = on_the_half.get(family, 0) + 1
-                if irs_round(basis_cents / 100 * rate) != _expected(
+                # Plain half-up, without irs_round's own correction.
+                if math.floor(basis_cents / 100 * rate + 0.5) != _expected(
                         basis_cents, rate):
                     float_wrong[family] = float_wrong.get(family, 0) + 1
         for family in ("A-1", "mid-quarter", "A-6", "A-7a"):

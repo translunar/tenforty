@@ -27,7 +27,11 @@ V1 scope notes (read before extending):
      a floor on gifts, so a year with one leaves them out.
 """
 
+import dataclasses
+
+from tenforty import charitable, mortgage_insurance
 from tenforty.attestations import enforce_named_refusal
+from tenforty.forms.f1040_spine import standard_deduction_for
 from tenforty.params.federal import load as load_federal_params
 from tenforty.models import ItemizedDeductions, Scenario
 from tenforty.rounding import irs_round
@@ -78,7 +82,7 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     it = scenario.itemized_deductions or ItemizedDeductions()
 
     medical_gross = irs_round(it.medical_expenses)
-    medical_floor = irs_round(agi * params.medical_agi_floor_pct)
+    medical_floor = irs_round(max(0, agi) * params.medical_agi_floor_pct)
     medical_deductible = max(0, medical_gross - medical_floor)
 
     # Line 5a — state and local income taxes. Sourced primarily from W-2
@@ -104,21 +108,30 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     line_7_taxes_total = line_5e_salt_capped + other_taxes_line_6
 
     mortgage_interest_line_8a = irs_round(it.mortgage_interest)
-    line_10_interest_total = mortgage_interest_line_8a
+    premiums = irs_round(it.mortgage_insurance_premiums)
+    insurance_line_8d = 0
+    if premiums:
+        enforce_named_refusal(
+            "mortgage_insurance_premiums_not_deductible_this_year", scenario)
+        insurance_line_8d = mortgage_insurance.deductible_premium(
+            premiums, agi, view)
+    mortgage_line_8e = mortgage_interest_line_8a + insurance_line_8d
+    line_10_interest_total = mortgage_line_8e
 
-    charity_cash_line_11 = irs_round(it.charitable_contributions)
-    charity_noncash_line_12 = 0
-    charity_carryover_line_13 = 0
-    line_14_charity_total = (
-        charity_cash_line_11
-        + charity_noncash_line_12
-        + charity_carryover_line_13
+    line_15_casualty = 0
+    line_16_other = 0
+    without_gifts = (
+        medical_deductible
+        + line_7_taxes_total
+        + line_10_interest_total
+        + line_15_casualty
+        + line_16_other
     )
 
     # The floor on gifts, 26 U.S.C. 170(b)(1)(I): a share of AGI, zero before
-    # 2026. Gifts over the percentage limit carry to later years, and gifts the
-    # floor disallows then carry too (170(d)(1)(C)), which is not modeled. That
-    # limit is not applied to a year without a floor (issue 50).
+    # 2026. In a year with one, gifts over the percentage limit carry to later
+    # years, and gifts the floor disallows then carry too (170(d)(1)(C)),
+    # which is not modeled.
     contribution_base = max(0, agi)
     has_gift_floor = params.charitable_agi_floor_pct > 0
     if has_gift_floor:
@@ -129,23 +142,30 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
                 {"sch_a": {"gifts_over_limit": [
                     (it.charitable_contributions, limit)]}})
     gift_floor = irs_round(contribution_base * params.charitable_agi_floor_pct)
-    deductible_gifts = max(0, line_14_charity_total - gift_floor)
 
-    line_15_casualty = 0
-    line_16_other = 0
+    def total_with(gifts: int) -> int:
+        return without_gifts + max(0, gifts - gift_floor)
 
-    schedule_a_total = (
-        medical_deductible
-        + line_7_taxes_total
-        + line_10_interest_total
-        + deductible_gifts
-        + line_15_casualty
-        + line_16_other
+    gifts = charitable.deductible_gifts(
+        dataclasses.replace(scenario, itemized_deductions=it), params, agi,
+        lambda amount: total_with(amount) >= standard_deduction_for(
+            scenario.config, params))
+    charity_cash_line_11 = gifts.amount
+    charity_noncash_line_12 = 0
+    charity_carryover_line_13 = 0
+    line_14_charity_total = (
+        charity_cash_line_11
+        + charity_noncash_line_12
+        + charity_carryover_line_13
     )
+    schedule_a_total = total_with(line_14_charity_total)
     earlier_form_totals = {} if has_gift_floor else {
         "sch_a_line_14_charity_total": line_14_charity_total,
         "sch_a_line_17_total": schedule_a_total,
     }
+    mortgage_insurance_lines = {
+        "sch_a_line_8d_mortgage_insurance": insurance_line_8d,
+    } if insurance_line_8d else {}
 
     return {
         **scenario.config.pdf_header(),
@@ -178,11 +198,14 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
         "sch_a_line_6_other_taxes": other_taxes_line_6,
         "sch_a_line_7_taxes_total": line_7_taxes_total,
         "sch_a_line_8a_mortgage_interest": mortgage_interest_line_8a,
+        **mortgage_insurance_lines,
+        "sch_a_line_8e_mortgage_total": mortgage_line_8e,
         "sch_a_line_10_interest_total": line_10_interest_total,
         "sch_a_line_11_charity_cash": charity_cash_line_11,
         "sch_a_line_12_charity_noncash": charity_noncash_line_12,
         "sch_a_line_15_casualty": line_15_casualty,
         "sch_a_line_16_other": line_16_other,
         "schedule_a_total": schedule_a_total,
+        **gifts.result_keys(),
         **earlier_form_totals,
     }

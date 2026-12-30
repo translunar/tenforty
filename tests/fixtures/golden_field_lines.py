@@ -125,6 +125,10 @@ GOLDEN_FIELD_LINES: dict = {
             "sch_a_line_6_other_taxes": (line_6, "6"),
             "sch_a_line_7_taxes_total": (line_7, "7"),
             "sch_a_line_8a_mortgage_interest": (line_8a, "8a"),
+            **({"sch_a_line_8d_mortgage_insurance": ("f1_21", "8d")}
+               if year == 2021 else {}),
+            "sch_a_line_8e_mortgage_total": (
+                "f1_20" if year == 2025 else "f1_22", "8e"),
             "sch_a_line_10_interest_total": (line_10, "10"),
             "sch_a_line_11_charity_cash": (line_11, "11"),
             "sch_a_line_12_charity_noncash": (line_12, "12"),

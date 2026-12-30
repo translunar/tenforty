@@ -18,7 +18,7 @@ import importlib.resources
 import re
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, NoReturn
 
 import yaml
 
@@ -41,6 +41,11 @@ _RESOURCE_PACKAGE = "tenforty.params.california.divergences"
 # Capital-gains divergences route to Schedule D 540 / Schedule D-1, which the
 # CA return does not yet consume — see the guard in materialize_user_divergence.
 SCH_D_ROUTED_LINES: frozenset[str] = frozenset({"Sch D 540", "Schedule D-1"})
+
+# Schedule CA Part II lines whose adjustment `forms.sch_ca.compute_part_ii`
+# always makes: state income tax out (5a), no federal SALT cap (5e), and 2021
+# mortgage insurance premiums out (8d).
+_AUTOMATIC_PART_II_LINES: frozenset[str] = frozenset({"5a", "5e", "8d"})
 
 
 class CatalogDirection(str, Enum):
@@ -364,6 +369,30 @@ def resolve_divergence_id(year: int, divergence_id: str) -> CatalogEntry:
     )
 
 
+def is_part_ii_line(sch_ca_line: object) -> bool:
+    """True for a Schedule CA Part II (itemized deductions) line."""
+    return (isinstance(sch_ca_line, str)
+            and sch_ca_line.startswith("Part II "))
+
+
+def refuse_part_ii_divergence(
+        sch_ca_line: str, catalog_id: str | None = None) -> NoReturn:
+    """Refuse a user's Part II row. Part II feeds the itemized deduction
+    (Form 540 line 18), never California AGI, and tenforty has no path that
+    applies such a row."""
+    name = f" {catalog_id!r}" if catalog_id else ""
+    if sch_ca_line.split()[-1] in _AUTOMATIC_PART_II_LINES:
+        raise ValueError(
+            f"divergence{name} ({sch_ca_line}): tenforty already makes this "
+            f"adjustment. Remove the entry from `divergences:`.")
+    raise ValueError(
+        f"divergence{name} ({sch_ca_line}) adjusts California itemized "
+        f"deductions, which tenforty cannot apply yet. If it applies to this "
+        f"filer, prepare this California return outside tenforty. Move its id "
+        f"to the `reviewed:` list only if it does not apply: a reviewed item "
+        f"is left out of the return.")
+
+
 def materialize_user_divergence(
     entry: CatalogEntry, amount: float, direction: str | None
 ) -> CASchCAAdjustment:
@@ -383,12 +412,14 @@ def materialize_user_divergence(
     """
     if entry.sch_ca_line in SCH_D_ROUTED_LINES:
         raise ValueError(
-            f"divergence {entry.id!r} routes to {entry.sch_ca_line} (capital gains): "
-            f"these divergences are surfaced for the CPA packet but are not yet "
-            f"compute-supported — that is a future follow-up. Move this id to the "
-            f"`reviewed:` list to acknowledge it without affecting the return, or "
-            f"remove it from `divergences:`."
+            f"divergence {entry.id!r} routes to {entry.sch_ca_line} (capital "
+            f"gains), which tenforty cannot apply yet. If it applies to this "
+            f"filer, prepare this California return outside tenforty. Move its "
+            f"id to the `reviewed:` list only if it does not apply: a reviewed "
+            f"item is left out of the return."
         )
+    if is_part_ii_line(entry.sch_ca_line):
+        refuse_part_ii_divergence(entry.sch_ca_line, entry.id)
 
     if amount <= 0:
         raise ValueError(

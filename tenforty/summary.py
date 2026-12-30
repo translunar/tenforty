@@ -473,6 +473,10 @@ _VOCABULARY: tuple[tuple[str, str, Callable[[Mapping], _Cell | None], bool], ...
     ("California", "CA taxable", _key("f540_taxable_income"), False),
     ("California", "CA tax", _key("f540_ca_tax"), False),
     ("California", "CA bottom line", _ca_bottom_line, True),
+    ("Before you mail", "Write by hand on Schedule A line 11, dotted line",
+     _key("qualified_contributions_elected"), True),
+    ("Next year", "Gifts carried to later years",
+     _key("charitable_carryforward"), False),
     ("Amendment", "1040-X bottom line", _f1040x_bottom_line, True),
     ("Amendment", "Schedule X bottom line", _schedule_x_bottom_line, True),
 )

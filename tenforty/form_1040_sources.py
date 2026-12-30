@@ -22,13 +22,19 @@ def _over_schedule_b_amount(key: str) -> Callable[[Scenario, dict], bool]:
         (results.get(key) or 0) > _SCHEDULE_B_OVER)
 
 
+def needs_schedule_d(scenario: Scenario) -> bool:
+    """Whether the return has a sale or a K-1 gain or loss, in any year. Those
+    need Schedule D even when they net to zero or a capital gain distribution
+    hides them. Distributions alone do not."""
+    return bool(scenario.form1099_b) or any(
+        k1.net_short_term_capital_gain or k1.net_long_term_capital_gain
+        or k1.section_1231_gain for k1 in scenario.schedule_k1s)
+
+
 def _more_than_fund_distributions(scenario: Scenario, results: dict) -> bool:
     """Line 7a goes without a Schedule D only when capital gain distributions
-    are its one source. Sales and K-1 gains need it even when they net to zero
-    or a distribution hides them."""
-    if scenario.form1099_b or any(
-            k1.net_short_term_capital_gain or k1.net_long_term_capital_gain
-            or k1.section_1231_gain for k1 in scenario.schedule_k1s):
+    are its one source."""
+    if needs_schedule_d(scenario):
         return True
     distributions = sum(
         d.capital_gain_distributions for d in scenario.form1099_div)

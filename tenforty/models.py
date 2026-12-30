@@ -324,9 +324,9 @@ class ScheduleCBusiness:
     depreciable_assets: tuple[DepreciableAsset, ...] = ()
     acknowledges_depreciation_stated_outside_macrs: bool = False
     depreciation_override: DepreciationOverride | None = None
-    # Line G, "Did you materially participate". None = unanswered, and the
-    # line still prints "Yes" (issue 52). False is refused: see attestations,
-    # `schedule_c_not_materially_participating`.
+    # Line G, "Did you materially participate". None = unanswered: the
+    # form does not print and a loss is refused. False is refused at load.
+    # See attestations, `_PARTICIPATION_REFUSALS`.
     material_participation: bool | None = None
 
 
@@ -662,6 +662,10 @@ class TaxReturnConfig:
     # S-corp Schedule B answers of the same names under s_corp_return.)
     payments_requiring_1099s: bool | None = None
     filed_required_1099s: bool | None = None
+    # Schedule D, above Part I: "Did you dispose of any investment(s) in a
+    # qualified opportunity fund during the tax year?" None = unstated (boxes
+    # left blank, with a warning). True is refused: see attestations.
+    disposed_of_qualified_opportunity_fund: bool | None = None
     # CA Form 540 line 92 "you and your household had full-year health care
     # coverage" box (the individual-mandate attestation). None means UNSTATED.
     # Like digital_assets it is NOT required at load time or by the compute
@@ -689,6 +693,10 @@ class TaxReturnConfig:
     # Sch B Part III (FBAR) scope-out attestation. None → scenario omitted it
     # and load_scenario raises; True → raises NotImplementedError; False → OK.
     has_foreign_accounts: bool | None = None
+    # Schedule B line 8: a distribution from, or being grantor of or transferor
+    # to, a foreign trust. True refuses; False prints "No". Unanswered refuses
+    # every return from 2026, and in earlier years only a printed Schedule B.
+    has_foreign_trust: bool | None = None
     # Sch A line 5a scope-out attestation. None → load_scenario raises. True →
     # scenario accepts the state-income-tax-only 5a path (sch_a.compute logs
     # INFO if state is in the no-income-tax set). False → sch_a.compute raises
@@ -1018,6 +1026,9 @@ class ItemizedDeductions:
     property_tax: float = 0.0
     mortgage_interest: float = 0.0
     charitable_contributions: float = 0.0
+    # Schedule A line 8d, before the income limit. Only some years allow it;
+    # see tenforty/mortgage_insurance.py.
+    mortgage_insurance_premiums: float = 0.0
 
 
 _MONTH_KEYS = ("jan", "feb", "mar", "apr", "may", "jun",
@@ -1040,12 +1051,13 @@ class Form1095A:
     # existing scenario files state it.
     tax_exempt_interest: float = 0.0
     # Eligibility answers, stated by the filer. None = unanswered. Each is
-    # asked only when it matters (forms/f8962.compute), and only from its
-    # first year (tenforty.years).
+    # asked only when it matters (forms/f8962.compute), the first only from
+    # its first year (tenforty.years).
     # True: no month's coverage came from an income-based special enrollment.
     ptc_no_income_based_enrollment: bool | None = None
     # True: income is below the poverty line, and the filer meets every
-    # condition of the exception in the Form 8962 instructions.
+    # condition of the exception in the Form 8962 instructions. False: no
+    # credit, and the advance is repaid.
     ptc_below_poverty_line_exception_met: bool | None = None
 
 
@@ -1758,6 +1770,15 @@ class Scenario:
     # asset model cannot tell a listed asset from any other. Scenario-level,
     # not a config field.
     acknowledges_no_listed_property: bool | None = None
+    # Whether the stated mortgage insurance premiums meet every condition on
+    # Schedule A line 8d. None = unstated; asked only when it matters.
+    mortgage_insurance_premiums_qualify: bool | None = None
+    # Whether every gift in itemized_deductions.charitable_contributions is
+    # this year's cash to a public charity, and the 2021-only election to
+    # deduct those above 60% of AGI. None = unstated; asked only when it
+    # matters (tenforty/charitable.py).
+    charitable_gifts_all_cash_to_public_charities: bool | None = None
+    elects_2021_qualified_charitable_contributions: bool | None = None
     # Accepted but inert: a nonzero net premium tax credit is refused by the
     # 1040 payments-footing guard whether or not this is stated (rulings
     # R-P1, R-S4-2); kept so existing scenarios still load (its removal is a

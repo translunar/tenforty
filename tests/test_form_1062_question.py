@@ -107,9 +107,17 @@ class Form1062Tests(_Case):
 
     def test_yes_computes(self):
         for name, parts in ASKED.items():
+            if name == "section 1250 lot":
+                continue  # gets past this question, to the next test's refusal
             with self.subTest(name):
                 self.assertIsNotNone(self.orch.compute_federal(
                     self._return(parts, True))["total_tax"])
+
+    def test_yes_leaves_section_1250_gain_to_its_own_refusal(self):
+        with self.assertRaisesRegex(
+                NotImplementedError, "Schedule D Tax Worksheet"):
+            self.orch.compute_federal(
+                self._return(ASKED["section 1250 lot"], True))
 
     def test_no_other_return_is_asked(self):
         for name, parts in NOT_ASKED.items():
@@ -142,8 +150,8 @@ class Form1062Tests(_Case):
 
 
 class Section1231ConflictTests(_Case):
-    """From 2026 "no section 1231 gain" cannot stand beside a K-1 that shows
-    one: the tax would leave the gain out."""
+    """"No section 1231 gain" cannot stand beside a K-1 that shows one: the
+    tax would leave the gain out."""
 
     def test_the_two_answers_conflict(self):
         for amount in (9_000.0, -9_000.0):
@@ -168,11 +176,15 @@ class Section1231ConflictTests(_Case):
         self.assertIsNotNone(self.orch.compute_federal(self._return(
             {"schedule_k1s": [_k1(interest_income=50.0)]}))["total_tax"])
 
-    def test_earlier_years_still_compute(self):
+    def test_it_refuses_in_every_year(self):
         for year in years.FEDERAL_YEARS:
-            with self.subTest(year=year):
-                attestations.enforce_scoped_refusals(
-                    self._return(SECTION_1231, year=year), "compute")
+            for amount in (9_000.0, -9_000.0):
+                with self.subTest(year=year, amount=amount):
+                    with self.assertRaisesRegex(
+                            NotImplementedError, f"^{CONFLICT}: "):
+                        self.orch.compute_federal(self._return(
+                            {"schedule_k1s": [_k1(section_1231_gain=amount)]},
+                            year=year))
 
 
 if __name__ == "__main__":

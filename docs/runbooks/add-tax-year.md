@@ -89,11 +89,17 @@ For each form, in this order:
    mapping. Give them a folder holding images and text of the blank form and a
    brief: the compute keys, a plain meaning for each, and the row format. Leave
    the PDF out, because it contains the field names. Someone else checks the
-   brief for leaks. The brief's row format must include these two rules:
+   brief for leaks. The brief's row format must include these rules:
    - For a label on the left of its box (`side: left`), `words` is the last
      words before the box, up to eight, not the first.
    - When a line's number is printed only at the start of the line, and not
      right beside the entry box, add `number_beside_box: no`.
+   - For a list of blank spaces, such as Schedule B's payers, write one row
+     per space, with `row` counting from the top. Give `column` only if a
+     heading is printed over that column.
+   - For a Yes or No box under a column heading, write a `kind: line` row with
+     `column: "Yes"` or `"No"`, not a caption: the heading alone fits every box
+     in the column. Add `row` if the line has more than one box there.
 
    Commit the table to
    `tests/fixtures/printed_lines/<stem>_YYYY.yaml` with every row unchanged.
@@ -102,9 +108,19 @@ For each form, in this order:
    render, read the markers, and write the mapping from what you SEE. Commit
    the probe PDF as evidence. Never type a field name you didn't probe. Share an earlier year's payload only if it then
    passes step 3.
+   A form with a "name(s)" line takes it from
+   `tenforty/filing/names.py::printed_names`, which names both spouses of a
+   joint return and refuses names that do not fit the box.
 3. **Printed-line test.** `tests/test_mapping_printed_lines.py` compares the
    two. If they disagree, neither is presumed right: re-read the form. Never
    edit a row to agree with the mapping.
+
+A form in `tenforty/declarations/forms.py` also needs a declaration for the
+new year, or its emit refuses. Write its line inventory with
+`tenforty.declarations.inventory.write`, derive the year from the last one,
+and run the harness checks on a real print as `tests/test_sch_b_2026.py` does.
+If the person who wrote the mapping also writes the declaration, it is not
+independent evidence of the mapping; the printed-line table is.
 
 The printed-line test covers federal individual forms from 2026. For other
 forms and earlier years, only a rendered-position read is evidence.

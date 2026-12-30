@@ -11,7 +11,9 @@ from tenforty import attestations as _attestations
 from tenforty import years as _years
 from tenforty.attestations import validate_load_time
 from tenforty.ca_divergences import (
+    is_part_ii_line,
     materialize_user_divergence,
+    refuse_part_ii_divergence,
     resolve_divergence_id,
 )
 from tenforty.params.federal import load as load_federal_params
@@ -126,12 +128,18 @@ _MID_QUARTER_ACK_KEY = (
 
 _LISTED_PROPERTY_ACK_KEY = "acknowledges_no_listed_property"
 _SCHEDULE_3_ACK_KEY = "acknowledges_schedule_3_not_produced"
+# Scenario fields of the same name: stated true or false, or left out.
+_OPTIONAL_ANSWER_KEYS = (
+    "mortgage_insurance_premiums_qualify",
+    "charitable_gifts_all_cash_to_public_charities",
+    "elects_2021_qualified_charitable_contributions",
+)
 
 _KNOWN_TOP_LEVEL_KEYS: frozenset[str] = frozenset(
     {"config", "s_corp_return", "ca540", "itemized_deductions", "form_1095a",
      _attestations.FORM_3115_KEY,
      _MID_QUARTER_ACK_KEY, _LISTED_PROPERTY_ACK_KEY, _SCHEDULE_3_ACK_KEY,
-     "positions", "eic_eligibility"}
+     *_OPTIONAL_ANSWER_KEYS, "positions", "eic_eligibility"}
     | set(_FORM_REGISTRY) | set(_DEPRECIATION_ACTIVITY_REGISTRY)
 )
 
@@ -934,6 +942,11 @@ def _load_ca_divergence(data: dict, year: int) -> "CASchCAAdjustment":
     column/line/description from the catalog so a user row can never disagree
     with it. Unknown keys, an unknown id, a non-positive amount, and the
     direction-key rules all fail closed (see ``ca_divergences``)."""
+    if (isinstance(data, dict) and "id" not in data
+            and is_part_ii_line(data.get("sch_ca_line"))):
+        # Copied from a resolved snapshot, or written by hand: asking for an
+        # id would only lead to this refusal.
+        refuse_part_ii_divergence(data["sch_ca_line"], data.get("catalog_id"))
     if not isinstance(data, dict) or "id" not in data:
         raise ValueError(
             "Each ca540.divergences entry must be a mapping with an `id` key "
@@ -2075,10 +2088,14 @@ def load_scenario(path: Path) -> Scenario:
     schedule_3_ack = data.get(_SCHEDULE_3_ACK_KEY)
     if schedule_3_ack is not None:
         schedule_3_ack = _load_stated_bool(schedule_3_ack, _SCHEDULE_3_ACK_KEY)
+    optional_answers = {
+        key: _load_stated_bool(data[key], key)
+        for key in _OPTIONAL_ANSWER_KEYS if data.get(key) is not None}
     scenario = Scenario(
         config=config, s_corp_return=s_corp_return, ca540=ca540,
         acknowledges_no_listed_property=listed_property_ack,
         acknowledges_schedule_3_not_produced=schedule_3_ack,
+        **optional_answers,
         eic_eligibility=_load_eic_eligibility(
             data.get("eic_eligibility"), config),
         itemized_deductions=itemized_deductions, form_1095a=form_1095a,

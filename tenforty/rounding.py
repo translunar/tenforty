@@ -8,14 +8,37 @@ e.g. ``round(20.5) == 20`` while the IRS expects 21.
 """
 
 import math
+from collections.abc import Iterable
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 
 
 def irs_round(amount: float) -> int:
-    """Round to the nearest whole dollar using the IRS half-up convention."""
+    """Round to the nearest whole dollar using the IRS half-up convention.
+
+    The amount is first set to seven decimals, because a sum or product of
+    floats that is exactly on the half dollar can come out a hair under it:
+    1.93 + 515.18 + 380.39 is 897.4999999999999. Seven holds cents times a
+    five-place rate exactly. Fewer would round some amounts twice: at two,
+    100.497 becomes 101.
+    """
+    amount = round(amount, 7)
     if amount >= 0:
         return math.floor(amount + 0.5)
     return -math.floor(-amount + 0.5)
+
+
+def irs_round_total(amounts: Iterable[float]) -> int:
+    """Add amounts with their cents, then round only the total.
+
+    The IRS's instruction, as printed in the 2026 Form 4868's own
+    instructions ("Rounding off to whole dollars"): "If you have to add two or
+    more amounts to figure the amount to enter on a line, include cents when
+    adding the amounts and only round off the total."
+
+    The sum is first set to whole cents, so binary fractions cannot turn an
+    exact half dollar into slightly less.
+    """
+    return irs_round(round(math.fsum(amounts), 2))
 
 
 def round4(amount: float) -> float:
@@ -48,10 +71,12 @@ def irs_round_product(amount: float, rate: float) -> int:
     decimal product.
 
     Use this, never ``irs_round(amount * rate)``, wherever a dollar amount
-    is multiplied by a published decimal rate and the result is rounded. A
+    is multiplied by a published decimal rate and the result is rounded: it
+    is exact at any size and for any number of decimals. A
     binary float cannot hold most decimal fractions exactly, so a product
-    that is truly on the half dollar can come out a hair under it and round
-    DOWN: 25,000 x 0.0197 is 492.50, but as floats it is 492.49999999999994.
+    that is truly on the half dollar can come out a hair under it: 25,000 x
+    0.0197 is 492.50, but as floats it is 492.49999999999994. `irs_round`
+    corrects that only for amounts small enough to hold seven decimals.
 
     Each operand is read as the decimal it was written as (``str`` of a
     float is its shortest round-tripping decimal: 0.0197 -> "0.0197"), the

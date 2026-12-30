@@ -49,14 +49,16 @@ def _scenario(year=2025, businesses=None, base=None, **config_overrides):
 
 _ONE = [ScheduleCBusiness(description="Synthetic Consulting",
                           business_code="541990", gross_receipts=80_000.0,
-                          supplies=5_000.0)]
+                          supplies=5_000.0, material_participation=True)]
 _TWO = [
     ScheduleCBusiness(description="Synthetic Tutoring",
-                      gross_receipts=31_000.0, supplies=1_000.0),
+                      gross_receipts=31_000.0, supplies=1_000.0,
+                      material_participation=True),
     ScheduleCBusiness(description="Synthetic Crafts",
                       gross_receipts=14_500.0, utilities=500.0,
                       other_expenses=1_000.0,
-                      other_expenses_description="Synthetic booth fees"),
+                      other_expenses_description="Synthetic booth fees",
+                      material_participation=True),
 ]
 
 
@@ -143,7 +145,8 @@ class SchCEmitTests(unittest.TestCase):
 
     def test_form_8959_spec_values_equal_native(self):
         big = [ScheduleCBusiness(description="Synthetic Consulting",
-                                 gross_receipts=200_000.0, supplies=5_000.0)]
+                                 gross_receipts=200_000.0, supplies=5_000.0,
+                                 material_participation=True)]
         # acknowledges_qbi_below_threshold=True is set SOLELY to get past the
         # Form 8995 threshold gate so the Form 8959 -> Schedule 2 threading
         # can be exercised end-to-end. It is NOT an endorsement of the
@@ -263,7 +266,8 @@ class SchCEmitTests(unittest.TestCase):
 
     def test_under_400_net_earnings_emits_schedule_c_only(self):
         tiny = [ScheduleCBusiness(description="Synthetic Sideline",
-                                  gross_receipts=1_100.0, supplies=750.0)]
+                                  gross_receipts=1_100.0, supplies=750.0,
+                                  material_participation=True)]
         scn = _scenario(businesses=tiny)
         results = self.orch.compute_federal(scn)
         self.assertEqual(results["sch_se_line_12_se_tax"], 0)
@@ -293,7 +297,8 @@ class SchCEmitTests(unittest.TestCase):
     def test_compute_layer_refusal_reaches_the_emit_caller(self):
         bad = [ScheduleCBusiness(description="Synthetic Retail",
                                  gross_receipts=50_000.0,
-                                 cost_of_goods_sold=10_000.0)]
+                                 cost_of_goods_sold=10_000.0,
+                                 material_participation=True)]
         scn = _scenario(businesses=bad)
         out = self.tmp / "refused"
         with self.assertRaises(NotImplementedError) as ctx:
@@ -346,7 +351,8 @@ class SchCPrintedChainTests(unittest.TestCase):
         # printed 2,240 - 16 = 2,224). Printed chain: 2240 - 16 = 2224.
         biz = ScheduleCBusiness(
             description="Synthetic Consulting", gross_receipts=2239.61,
-            other_expenses=16.15, other_expenses_description="Software")
+            other_expenses=16.15, other_expenses_description="Software",
+            material_participation=True)
         scn = _scenario()
         scn.schedule_c_businesses = [biz]
         line = form_sch_c.compute(scn, {})["sch_c_businesses"][0]
@@ -363,7 +369,8 @@ class SchCPrintedChainTests(unittest.TestCase):
         # 10.40 + 10.40 + 10.40 = 31.20 -> old 31; printed 10+10+10 = 30.
         biz = ScheduleCBusiness(
             description="Synthetic Consulting", gross_receipts=1000.0,
-            advertising=10.40, supplies=10.40, utilities=10.40)
+            advertising=10.40, supplies=10.40, utilities=10.40,
+            material_participation=True)
         scn = _scenario()
         scn.schedule_c_businesses = [biz]
         line = form_sch_c.compute(scn, {})["sch_c_businesses"][0]

@@ -38,7 +38,7 @@ def _equipment(basis: float = 10_000.0) -> DepreciableAsset:
 def _biz(*, gross: float = 50_000.0, assets=(), **extra) -> ScheduleCBusiness:
     return ScheduleCBusiness(
         description="Consulting", gross_receipts=gross,
-        depreciable_assets=tuple(assets), **extra)
+        depreciable_assets=tuple(assets), **extra, material_participation=True)
 
 
 def _scenario(*businesses, at_risk: bool | None = None):
@@ -230,10 +230,10 @@ class WorkbookPathGuardTests(unittest.TestCase):
         s.config.filing_status = "married_filing_separately"
         with tempfile.TemporaryDirectory() as tmp:
             orchestrator = ReturnOrchestrator(
-                spreadsheets_dir=SPREADSHEETS_DIR, work_dir=Path(tmp))
+                spreadsheets_dir=Path(tmp), work_dir=Path(tmp))
             self.assertFalse(orchestrator._scenario_in_spine_scope(s))
             with self.assertRaisesRegex(NotImplementedError, "Schedule C"):
-                orchestrator._compute_1040_pipeline(s)
+                orchestrator._compute_1040_via_workbook(s)
 
 
 if __name__ == "__main__":

@@ -116,8 +116,13 @@ def compute(scenario: Scenario, upstream: UpstreamState) -> dict:
     # Aggregate-path lots cannot carry adjustment-trigger flags by
     # construction (any flag would route the lot to the 8949-path),
     # so these aggregates are over the 8949-path population only.
-    result["f8949_total_28_rate_gain"] = sum(lot.gain for lot in lots if lot.is_28_rate)
-    result["f8949_total_unrecap_1250"] = sum(lot.gain for lot in lots if lot.is_section_1250)
+    # Part II (long-term) only, as the two Schedule D worksheets read it.
+    # Collectibles net gains with losses; section 1250 counts only gains.
+    long_term = [lot for lot in lots if lot.box in ("d", "e", "f")]
+    result["f8949_total_28_rate_gain"] = sum(
+        lot.gain for lot in long_term if lot.is_28_rate)
+    result["f8949_total_unrecap_1250"] = sum(
+        max(0, lot.gain) for lot in long_term if lot.is_section_1250)
     result["f8949_net_short_term"] = sum(
         lot.gain for lot in lots if lot.box in ("a", "b", "c")
     )

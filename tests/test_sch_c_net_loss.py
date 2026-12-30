@@ -57,7 +57,7 @@ def _scenario(*businesses, at_risk=True, year=2025, rentals=()):
 
 
 def _loss_biz():
-    return ScheduleCBusiness(**_LOSS_BIZ)
+    return ScheduleCBusiness(**_LOSS_BIZ, material_participation=True)
 
 
 def _fanout(qbi_aggregate=0.0):
@@ -116,7 +116,8 @@ class SchCNetLossComputeTests(unittest.TestCase):
 
     def test_profit_business_carries_no_line_32_mark(self):
         profit = ScheduleCBusiness(description="Synthetic Profit",
-                                   gross_receipts=5_000.0, supplies=1_000.0)
+                                   gross_receipts=5_000.0, supplies=1_000.0,
+                                   material_participation=True)
         out = sch_c.compute(_scenario(profit, at_risk=False), upstream={})
         self.assertNotIn("sch_c_line_32a_all_investment_at_risk",
                          out["sch_c_businesses"][0])
@@ -124,7 +125,8 @@ class SchCNetLossComputeTests(unittest.TestCase):
 
     def test_profit_and_loss_businesses_net_in_the_total(self):
         profit = ScheduleCBusiness(description="Synthetic Profit",
-                                   gross_receipts=5_000.0, supplies=1_000.0)
+                                   gross_receipts=5_000.0, supplies=1_000.0,
+                                   material_participation=True)
         out = sch_c.compute(_scenario(profit, _loss_biz()), upstream={})
         self.assertEqual(out["sch_c_line_31_net_profit_total"], 4_000 + _LOSS)
         first, second = out["sch_c_businesses"]
@@ -141,7 +143,8 @@ class SchCNetLossSelfEmploymentTests(unittest.TestCase):
 
     def test_se_tax_is_figured_on_the_net_of_profit_and_loss(self):
         profit = ScheduleCBusiness(description="Synthetic Profit",
-                                   gross_receipts=5_000.0, supplies=1_000.0)
+                                   gross_receipts=5_000.0, supplies=1_000.0,
+                                   material_participation=True)
         scn = _scenario(profit, _loss_biz())
         out = sch_se.compute(scn, {"sch_c": sch_c.compute(scn, upstream={})})
         self.assertEqual(out["sch_se_line_2_net_profit"], 4_000 + _LOSS)
@@ -249,7 +252,8 @@ class SchCNetLossReturnTests(unittest.TestCase):
     def test_a_profit_business_leaves_both_line_32_boxes_blank(self):
         profit = ScheduleCBusiness(
             description="Synthetic Profit", business_code="541990",
-            gross_receipts=5_000.0, supplies=1_000.0)
+            gross_receipts=5_000.0, supplies=1_000.0,
+            material_participation=True)
         scn = _scenario(profit)
         emitted = self.orch.emit_pdfs(
             scn, self.orch.compute_federal(scn), self.tmp / "out_profit")
@@ -282,7 +286,7 @@ class SchCLossEicRoutingTests(unittest.TestCase):
         wages = ceiling + 1_000.0
         big_loss = ScheduleCBusiness(
             description="Synthetic Loss Shop", gross_receipts=0.0,
-            supplies=5_000.0)
+            supplies=5_000.0, material_participation=True)
         from tenforty.orchestrator import eic_possible
         # Ruling R-S6-2. The subject: the Schedule C loss counts in the
         # estimate — wages alone clear the ceiling, wages less the loss do

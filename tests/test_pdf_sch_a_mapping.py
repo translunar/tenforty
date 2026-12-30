@@ -34,10 +34,16 @@ class PdfSchAMappingTests(unittest.TestCase):
     def test_has_empty_repeaters_in_v1(self):
         self.assertEqual(PdfSchA.get_mapping(2025)["repeaters"], {})
 
-    def test_2021_inherits_2022_payload(self):
-        # 2021 field tree is diff_pdf_fields-IDENTICAL to 2022; the mapping
-        # inherits the 2022 payload by reference.
-        self.assertIs(PdfSchA.get_mapping(2021), PdfSchA.get_mapping(2022))
+    def test_2021_is_2022_plus_line_8d(self):
+        # The field trees are identical, but only 2021 deducts mortgage
+        # insurance premiums.
+        key = "sch_a_line_8d_mortgage_insurance"
+        scalars = dict(PdfSchA.get_mapping(2021)["scalars"])
+        del scalars[key]
+        for year in (2022, 2023, 2024, 2025):
+            with self.subTest(year=year):
+                self.assertNotIn(key, PdfSchA.get_mapping(year)["scalars"])
+        self.assertEqual(scalars, PdfSchA.get_mapping(2022)["scalars"])
 
 
 _TEMPLATE_2021 = REPO_ROOT / "pdfs" / "federal" / "2021" / "f1040sa.pdf"
@@ -57,6 +63,8 @@ class PdfSchA2021EmitRoundTripTests(unittest.TestCase):
             "sch_a_line_1_medical_gross": 11_111,
             "sch_a_line_5b_property_tax": 22_222,
             "sch_a_line_8a_mortgage_interest": 33_333,
+            "sch_a_line_8d_mortgage_insurance": 5_555,
+            "sch_a_line_8e_mortgage_total": 38_888,
             "sch_a_line_17_total": 44_444,
         }
         with tempfile.TemporaryDirectory() as tmp:
@@ -115,6 +123,7 @@ _MONEY_KEYS_IN_PAGE_ORDER = (
     "sch_a_line_6_other_taxes",
     "sch_a_line_7_taxes_total",
     "sch_a_line_8a_mortgage_interest",
+    "sch_a_line_8e_mortgage_total",
     "sch_a_line_10_interest_total",
     "sch_a_line_11_charity_cash",
     "sch_a_line_12_charity_noncash",
@@ -123,6 +132,17 @@ _MONEY_KEYS_IN_PAGE_ORDER = (
     "sch_a_line_16_other",
     "sch_a_line_17_total",
 )
+
+
+def _money_keys(year):
+    if year != 2021:
+        return _MONEY_KEYS_IN_PAGE_ORDER
+    at_8e = _MONEY_KEYS_IN_PAGE_ORDER.index("sch_a_line_8e_mortgage_total")
+    return (_MONEY_KEYS_IN_PAGE_ORDER[:at_8e]
+            + ("sch_a_line_8d_mortgage_insurance",)
+            + _MONEY_KEYS_IN_PAGE_ORDER[at_8e:])
+
+
 _FAR_RIGHT_KEYS = frozenset({
     "sch_a_line_4_medical_deductible",
     "sch_a_line_7_taxes_total",
@@ -150,7 +170,7 @@ class PdfSchAAmountColumnGeometryTests(unittest.TestCase):
         template = REPO_ROOT / "pdfs" / "federal" / str(year) / "f1040sa.pdf"
         rects = _widget_rects(template)
         scalars = PdfSchA.get_mapping(year)["scalars"]
-        return {key: rects[scalars[key]] for key in _MONEY_KEYS_IN_PAGE_ORDER}
+        return {key: rects[scalars[key]] for key in _money_keys(year)}
 
     def test_money_keys_sit_in_amount_columns(self):
         for year in self.YEARS:
@@ -171,17 +191,17 @@ class PdfSchAAmountColumnGeometryTests(unittest.TestCase):
     def test_money_keys_descend_the_page_in_line_order(self):
         for year in self.YEARS:
             rects = self._rects_for(year)
-            tops = [rects[key][3] for key in _MONEY_KEYS_IN_PAGE_ORDER]
+            keys = _money_keys(year)
+            tops = [rects[key][3] for key in keys]
             for upper, lower, upper_top, lower_top in zip(
-                    _MONEY_KEYS_IN_PAGE_ORDER, _MONEY_KEYS_IN_PAGE_ORDER[1:],
-                    tops, tops[1:]):
+                    keys, keys[1:], tops, tops[1:]):
                 with self.subTest(year=year, upper=upper, lower=lower):
                     self.assertGreater(upper_top, lower_top)
 
     def test_no_two_money_keys_share_a_field(self):
         for year in self.YEARS:
             scalars = PdfSchA.get_mapping(year)["scalars"]
-            paths = [scalars[key] for key in _MONEY_KEYS_IN_PAGE_ORDER]
+            paths = [scalars[key] for key in _money_keys(year)]
             with self.subTest(year=year):
                 self.assertEqual(len(paths), len(set(paths)))
 

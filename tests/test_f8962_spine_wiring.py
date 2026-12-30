@@ -121,13 +121,16 @@ class F8962SpineWiringTests(unittest.TestCase):
         self.assertEqual(with_block["total_tax"], without["total_tax"])
 
     def test_c_out_of_grid_1095a_scenario_refuses_workbook_fallback(self):
-        # MFS is outside the native grid. With a 1095-A present, silent
-        # workbook fallback would drop the PTC, so the orchestrator must refuse
-        # rather than route to the (8962-less) workbook.
+        # Off the native spine with a 1095-A present, silent workbook fallback
+        # would drop the PTC, so the orchestrator must refuse rather than route
+        # to the (8962-less) workbook. No production return is off the spine,
+        # so the split is forced.
+        from unittest import mock
         block = Form1095A(months=_months(premium=500, slcsp=500, aptc=0))
-        scenario = _scenario(10_000, 500, block,
-                             filing_status="married_filing_separately")
-        with self.assertRaisesRegex(
+        scenario = _scenario(30_000, 500, block)
+        with mock.patch.object(
+            self.orch, "_scenario_in_spine_scope", return_value=False,
+        ), self.assertRaisesRegex(
             NotImplementedError, "out of native-1040-spine scope",
         ):
             self.orch.compute_federal(scenario)
@@ -176,19 +179,20 @@ class CarveOutMessageTests(unittest.TestCase):
         )
 
     def _message(self):
-        # Outside the native grid; see test_c above.
+        # The split is forced; see test_c above.
+        from unittest import mock
         block = Form1095A(months=_months(premium=500, slcsp=500, aptc=0))
-        with self.assertRaises(NotImplementedError) as ctx:
-            self.orch.compute_federal(_scenario(
-                10_000, 500, block,
-                filing_status="married_filing_separately"))
+        with mock.patch.object(
+            self.orch, "_scenario_in_spine_scope", return_value=False,
+        ), self.assertRaises(NotImplementedError) as ctx:
+            self.orch.compute_federal(_scenario(30_000, 500, block))
         return str(ctx.exception)
 
     def test_message_names_the_declared_native_grid(self):
         message = self._message()
         self.assertIn("out of native-1040-spine scope", message)
         self.assertIn("years.NATIVE_SPINE_STATUSES", message)
-        self.assertIn("(2025, 'married_filing_separately')", message)
+        self.assertIn("(2025, 'single')", message)
 
     def test_message_does_not_blame_the_eic(self):
         # Ruling R-S8-22: no on-grid EIC-possible return reaches this refusal.
@@ -228,7 +232,8 @@ class NativeEicWithPtcTests(unittest.TestCase):
             config=_battery_config(2025),
             w2s=[_w2(2025, "Synthetic Employer P", 10_000.0, 500.0)],
             form_1095a=Form1095A(months=_months(
-                premium=500, slcsp=500, aptc=aptc)),
+                premium=500, slcsp=500, aptc=aptc),
+                ptc_below_poverty_line_exception_met=True),
             eic_eligibility=favorable_eligibility() if eligibility else None)
 
     def test_computes_natively_with_the_credit_and_form_8962(self):

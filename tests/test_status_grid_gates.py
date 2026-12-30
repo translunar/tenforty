@@ -372,8 +372,22 @@ class YearScopedFieldGateTests(unittest.TestCase):
         self.assertEqual(prior_salt_floor_gaps([prior, wrong]), [2026])
 
 
+def _mortgage_insurance_partly_set(params) -> bool:
+    return len({getattr(params, f"mortgage_insurance_phaseout_{part}") is None
+                for part in ("start", "step", "rate_per_step")}) > 1
+
+
 class ItemizedRuleGateTests(unittest.TestCase):
     _YEARS = years.FEDERAL_YEARS + years.FEDERAL_COMPUTE_ONLY_YEARS
+
+    def test_mortgage_insurance_fields_are_all_present_or_all_none(self):
+        for year in self._YEARS:
+            with self.subTest(year=year):
+                self.assertFalse(
+                    _mortgage_insurance_partly_set(load_federal(year)))
+        self.assertTrue(_mortgage_insurance_partly_set(dataclasses.replace(
+            load_federal(2025),
+            mortgage_insurance_phaseout_rate_per_step=0.5)))
 
     @staticmethod
     def _statuses(year):
@@ -692,12 +706,13 @@ class SpineGateTests(unittest.TestCase):
             qdcgt_tax(150_000.0, 1_000.0, 1_000.0, load_federal(2025),
                       self.MFS)
 
-    def test_undeclared_mfs_with_1095a_still_refuses(self):  # carve-out holds
+    def test_undeclared_mfs_with_1095a_still_refuses(self):
         scenario = dataclasses.replace(
             _high_income(2025, self.MFS),
             form_1095a=Form1095A(months=tuple(
                 Form1095AMonth(premium=500, slcsp=500, aptc=0)
                 for _ in range(12))))
-        with self.assertRaisesRegex(NotImplementedError,
-                                    "out of native-1040-spine scope"):
+        with self.assertRaisesRegex(
+                NotImplementedError,
+                "cannot prepare a married filing separately return yet"):
             _orchestrator(self).compute_federal(scenario)

@@ -29,6 +29,7 @@ from decimal import Decimal
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
+from tenforty import mortgage_insurance
 from tenforty import years as _years
 from tenforty.models import (
     FORM_3115_ASSET_ACCOUNTS, PERSONAL_PROPERTY_CLASSES,
@@ -446,8 +447,9 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
         compute_error=(
             "A 1099-B lot is flagged is_28_rate_collectible=True but "
             "`acknowledges_no_28_rate_gain` is false. The 28%-rate gain "
-            "worksheet feeds Sch D's preferential-rate tax computation; "
-            "set the attestation to true to affirm awareness."
+            "worksheet feeds Sch D's preferential-rate tax computation. "
+            "Set the attestation to true to affirm awareness. A return whose "
+            "tax needs that worksheet is refused either way."
         ),
     ),
     Attestation(
@@ -464,7 +466,8 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
             "A 1099-B lot is flagged is_section_1250=True but "
             "`acknowledges_no_unrecaptured_section_1250` is false. The "
             "Unrecaptured §1250 Gain Worksheet feeds Sch D line 19; set "
-            "the attestation to true to affirm awareness."
+            "the attestation to true to affirm awareness. A return whose tax "
+            "needs that worksheet is refused either way."
         ),
     ),
     # --- 1120-S scope-out attestations (Sub-plan 2) ---
@@ -913,14 +916,7 @@ _ALWAYS_TAIL: tuple[Attestation, ...] = (
             "would be UNDERSTATED — the penalty-and-interest direction, not "
             "the safe one. Note the direction is the OPPOSITE of the "
             "capital-loss-carryforward gate above, which drops a DEDUCTION "
-            "and therefore OVERSTATES. THE ALTERNATIVE AVAILABLE TODAY: the "
-            "vendor-workbook path does compute Form 6251, and the figures "
-            "tenforty harvests from it (Schedule 2 line 3 via `Schedule2_Tax`, "
-            "1040 line 18 via `Tax`, line 24 via `Tot_Tax`) carry that AMT "
-            "inside them, so the workbook path can produce a return the native "
-            "path cannot. Scoped, not absolute: that path's AMT figure is "
-            "distrusted on MFJ/MFS returns (see `forms/f1040.py`), and those "
-            "returns are refused at harvest today anyway."
+            "and therefore OVERSTATES. Prepare this return another way."
         ),
         # applies_in_years=None (ALL years): IRC §55 imposes AMT on individuals
         # in every year tenforty supports. The exemption amounts and phaseout
@@ -2737,8 +2733,7 @@ _WORK_AUTHORIZATION_REFUSALS: tuple[ScopedRefusal, ...] = (
 # --- Section 1231: the answer and the K-1 disagree -------------------------
 
 def _k1s_against_no_section_1231_gain(s: Scenario) -> list[str]:
-    if (s.config.year < _years.SECTION_1231_CONFLICT_FIRST_YEAR
-            or s.config.acknowledges_no_section_1231_gain is not True):
+    if s.config.acknowledges_no_section_1231_gain is not True:
         return []
     return [f"{k1.entity_name!r} ({k1.section_1231_gain:,.2f})"
             for k1 in s.schedule_k1s if k1.section_1231_gain]
@@ -2809,6 +2804,72 @@ _FORM_1062_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Schedule B line 8: foreign trusts -------------------------------------
+
+def _foreign_trust_question(year: int) -> str:
+    return (f"Schedule B line 8 asks: 'During {year}, did you receive a "
+            "distribution from, or were you the grantor of, or transferor to, "
+            "a foreign trust?'")
+
+
+def _unusable_foreign_trust_answer(s: Scenario) -> list[str]:
+    answer = s.config.has_foreign_trust
+    if answer is None or isinstance(answer, bool):
+        return []
+    return [f"config.has_foreign_trust must be true or false; got {answer!r}. "
+            f"{_foreign_trust_question(s.config.year)}"]
+
+
+def _unanswered_foreign_trust(s: Scenario) -> list[str]:
+    # A year with no Form 1040 yet refuses for that reason instead.
+    computable = (*_years.FEDERAL_YEARS, *_years.FEDERAL_COMPUTE_ONLY_YEARS)
+    if (s.config.year < _years.FOREIGN_TRUST_QUESTION_FIRST_YEAR
+            or s.config.year not in computable
+            or s.config.has_foreign_trust is not None):
+        return []
+    return [_foreign_trust_question(s.config.year)]
+
+
+def _foreign_trust(s: Scenario) -> list[str]:
+    if s.config.has_foreign_trust is not True:
+        return []
+    return [_foreign_trust_question(s.config.year)]
+
+
+_FOREIGN_TRUST_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="foreign_trust_answer_unusable",
+        stage="load",
+        offenders=_unusable_foreign_trust_answer,
+        message=lambda o: f"{'; '.join(o)}.",
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        # At compute, not load: an S corporation file loads through the same
+        # config and has no Schedule B.
+        name="foreign_trust_not_answered",
+        stage="compute",
+        offenders=_unanswered_foreign_trust,
+        message=lambda o: (
+            f"foreign_trust_not_answered: {o[0]} A foreign trust requires "
+            f"Part III at any amount of income, so this return must answer. "
+            f"Set config.has_foreign_trust to true or false."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="foreign_trust_not_supported",
+        stage="load",
+        offenders=_foreign_trust,
+        message=lambda o: (
+            f"{o[0]} This return answers yes (config.has_foreign_trust: "
+            f"true). tenforty does not support foreign trusts or Form 3520, "
+            f"so it cannot produce this return."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 # --- Premium tax credit: who may claim it ----------------------------------
 
 @dataclass(frozen=True)
@@ -2823,27 +2884,23 @@ class PremiumCreditFacts:
 
 
 def _ptc_answers_before_their_first_year(s: Scenario) -> list[str]:
-    if s.form_1095a is None:
+    first_year = _years.PTC_ENROLLMENT_QUESTION_FIRST_YEAR
+    if (s.form_1095a is None or s.config.year >= first_year
+            or s.form_1095a.ptc_no_income_based_enrollment is None):
         return []
     return [
-        f"form_1095a.{key} is stated on a tax year {s.config.year} return, "
-        f"but tenforty reads it only from tax year {first_year} on"
-        for key, first_year in (
-            ("ptc_no_income_based_enrollment",
-             _years.PTC_ENROLLMENT_QUESTION_FIRST_YEAR),
-            ("ptc_below_poverty_line_exception_met",
-             _years.PTC_POVERTY_LINE_QUESTION_FIRST_YEAR))
-        if getattr(s.form_1095a, key) is not None
-        and s.config.year < first_year]
+        f"form_1095a.ptc_no_income_based_enrollment is stated on a tax year "
+        f"{s.config.year} return, but tenforty reads it only from tax year "
+        f"{first_year} on"]
 
 
 def _below_poverty_line(subject) -> list:
     if (not isinstance(subject, PremiumCreditFacts)
-            or subject.year < _years.PTC_POVERTY_LINE_QUESTION_FIRST_YEAR
             or subject.percent_of_poverty_line >= 100
-            or subject.block.ptc_below_poverty_line_exception_met is True):
+            or subject.credit <= 0
+            or subject.block.ptc_below_poverty_line_exception_met is not None):
         return []
-    return [subject.block.ptc_below_poverty_line_exception_met]
+    return [subject.percent_of_poverty_line]
 
 
 def _income_based_enrollment(subject) -> list:
@@ -2868,18 +2925,15 @@ _PREMIUM_CREDIT_REFUSALS: tuple[ScopedRefusal, ...] = (
         stage="schedules",
         offenders=_below_poverty_line,
         message=lambda o: (
-            "Household income on Form 8962 line 5 is below 100% of the "
-            "federal poverty line, where the premium tax credit is allowed "
-            "only under an exception. "
-            + ("`form_1095a.ptc_below_poverty_line_exception_met` is false, "
-               "so no credit is allowed and any advance payments must be "
-               "worked out by hand: tenforty does not yet support this case."
-               if o[0] is False else
-               "`form_1095a.ptc_below_poverty_line_exception_met` is not "
-               "answered. The exception's conditions are in the Form 8962 "
-               "instructions, under household income below 100% of the "
-               "federal poverty line. Answer true if you meet all of them, "
-               "or false if you do not.")),
+            f"Household income on Form 8962 line 5 is {o[0]}% of the federal "
+            f"poverty line. Below 100%, the premium tax credit is allowed "
+            f"only under an exception, and "
+            f"`form_1095a.ptc_below_poverty_line_exception_met` is not "
+            f"answered. The exception's conditions are in the Form 8962 "
+            f"instructions, under household income below 100% of the federal "
+            f"poverty line. Answer true if you meet all of them. Answer false "
+            f"if you do not: no credit is then allowed, and advance payments "
+            f"are repaid up to the form's limit."),
         exception=NotImplementedError,
         whole_return=True,
     ),
@@ -2975,11 +3029,60 @@ _STATE_REFUND_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Schedule D: qualified opportunity funds -------------------------------
+
+_OPPORTUNITY_FUND_KEY = "config.disposed_of_qualified_opportunity_fund"
+
+_OPPORTUNITY_FUND_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="opportunity_fund_answer_unusable",
+        stage="load",
+        offenders=lambda s: [
+            answer for answer in
+            (s.config.disposed_of_qualified_opportunity_fund,)
+            if answer is not None and not isinstance(answer, bool)],
+        message=lambda o: (
+            f"{_OPPORTUNITY_FUND_KEY} must be true, false, or null "
+            f"(unanswered); got {o[0]!r}."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="opportunity_fund_disposition",
+        stage="load",
+        offenders=lambda s: [
+            s.config.year] if s.config.disposed_of_qualified_opportunity_fund
+        is True else [],
+        message=lambda o: (
+            f"{_OPPORTUNITY_FUND_KEY} is true. Disposing of an investment in "
+            f"a qualified opportunity fund during {o[0]} needs entries on "
+            f"Form 8949 that tenforty does not support, so it cannot produce "
+            f"this return."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 # --- Material participation ------------------------------------------------
 
 def _passive_schedule_c_businesses(s: Scenario) -> list[str]:
     return [repr(biz.description) for biz in s.schedule_c_businesses
             if biz.material_participation is False]
+
+
+def _unanswered_schedule_c_businesses(s: Scenario) -> list[str]:
+    return [repr(biz.description) for biz in s.schedule_c_businesses
+            if biz.material_participation is None]
+
+
+def _say_participation(names: Sequence[str]) -> str:
+    """How to answer, for `names` of Schedule C businesses."""
+    return (
+        f"Add this line to the `schedule_c_businesses` entry for "
+        f"{_join(names)}: `material_participation: true`. Add it only if you "
+        f"did materially participate during the year; the tests are in the "
+        f"Schedule C instructions for line G. If you did not, answer false. "
+        f"tenforty cannot prepare that return.")
 
 
 _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
@@ -2996,6 +3099,26 @@ _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
             f"answer to get past this."),
         exception=NotImplementedError,
     ),
+    ScopedRefusal(
+        name="schedule_c_participation_unanswered",
+        stage="emit",
+        offenders=_unanswered_schedule_c_businesses,
+        message=lambda o: (
+            f"Schedule C line G asks whether you materially participated in "
+            f"the business, and the return does not say. "
+            f"{_say_participation(o)}"),
+    ),
+    # Asked by name from forms/sch_c, before a result exists.
+    ScopedRefusal(
+        name="schedule_c_loss_participation_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_c", {}).get(
+            "loss_participation_unanswered", []),
+        message=lambda o: (
+            f"A Schedule C loss can be deducted in full only if you "
+            f"materially participated in the business, and the return does "
+            f"not say. {_say_participation(o)}"),
+    ),
     # Asked by name from forms/f8995, which alone knows when an answer would
     # change the deduction; a finished Form 8995 has no such question left.
     ScopedRefusal(
@@ -3007,6 +3130,36 @@ _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
             f"This return may be owed the minimum qualified business income "
             f"deduction, which depends on whether you materially participate "
             f"in {_join(o)}. State true or false for each."),
+    ),
+)
+
+
+# --- Sales taxed at special rates ------------------------------------------
+
+def _special_rate_message(sales: Sequence[tuple[str, bool]]) -> str:
+    message = (
+        f"This return has a gain taxed at a special rate: form1099_b "
+        f"{_join([repr(name) for name, _ in sales])}. Its tax comes from the "
+        f"Schedule D Tax Worksheet, which tenforty does not calculate, so the "
+        f"tax could be too low. ")
+    if any(is_1250 for _, is_1250 in sales):
+        message += (
+            "Section 1250 gain should also come from Form 4797, which "
+            "tenforty does not support. ")
+    return message + (
+        "Prepare this return another way. Do not remove a true flag to get "
+        "past this.")
+
+
+# Asked by name from forms/sch_d, before a result exists.
+_SPECIAL_RATE_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="schedule_d_special_rate_gain",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_d", {}).get("special_rate_sales", []),
+        message=_special_rate_message,
+        exception=NotImplementedError,
+        whole_return=True,
     ),
 )
 
@@ -3051,6 +3204,77 @@ _ITEMIZED_DEDUCTION_REFUSALS: tuple[ScopedRefusal, ...] = (
         whole_return=True,
     ),
     ScopedRefusal(
+        name="charitable_gift_kinds_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_a", {}).get(
+            "gifts_over_lowest_limit", []),
+        message=lambda o: (
+            f"Your charitable gifts of ${o[0]:,.2f} are more than 20% of your "
+            f"adjusted gross income, so the limits in IRS Publication 526 may "
+            f"apply. Set the top-level field "
+            f"`charitable_gifts_all_cash_to_public_charities` to true only if "
+            f"every gift was made this year, by cash or check, to a public "
+            f"charity (one of Publication 526's \"50% limit "
+            f"organizations\"), and was given to it, not held in trust \"for "
+            f"the use of\" it. Otherwise set it to false."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="charitable_gifts_not_all_cash",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_a", {}).get(
+            "gifts_over_lowest_limit", []),
+        message=lambda o: (
+            f"Your charitable gifts of ${o[0]:,.2f} are more than 20% of your "
+            f"adjusted gross income, and not all of them were this year's "
+            f"cash to public charities. Several limits may then apply, "
+            f"depending on what you gave and to whom, and tenforty does not "
+            f"work them out. See IRS Publication 526 and prepare this return "
+            f"another way."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="charitable_2021_election_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_a", {}).get(
+            "gifts_election_would_change", []),
+        message=lambda o: (
+            f"Your cash gifts of ${o[0][0]:,} are more than ${o[0][1]:,}, the "
+            f"usual limit of 60% of your adjusted gross income. For 2021 you "
+            f"may elect to deduct them up to 100% of it, unless any went to a "
+            f"donor advised fund or a supporting organization (Internal "
+            f"Revenue Code section 509(a)(3)). Set the top-level field "
+            f"`elects_2021_qualified_charitable_contributions` to true to "
+            f"make the election for all of them, or to false to deduct up to "
+            f"60% now and carry the rest to later years."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="charitable_2021_election_wrong_year",
+        stage="load",
+        offenders=lambda s: [s.config.year] if (
+            s.elects_2021_qualified_charitable_contributions is not None
+            and s.config.year != _years.QUALIFIED_CONTRIBUTIONS_YEAR) else [],
+        message=lambda o: (
+            f"`elects_2021_qualified_charitable_contributions` applies only "
+            f"to tax year 2021, and this return is for {o[0]}. Remove it."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="california_charitable_limit",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_ca", {}).get("gifts_over_limit", []),
+        message=lambda o: (
+            f"Your charitable gifts of ${o[0][0]:,.2f} are more than "
+            f"${o[0][1]:,.2f}, California's limit of 50% of your federal "
+            f"adjusted gross income. tenforty does not yet work out the "
+            f"smaller California deduction. Prepare the California return "
+            f"another way."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
         name="nonitemizer_gift_exceeds_itemized_gifts",
         stage="schedules",
         offenders=lambda r: r.get("f1040", {}).get(
@@ -3086,6 +3310,108 @@ _ITEMIZED_DEDUCTION_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Mortgage insurance premiums -------------------------------------------
+
+def _stated_premiums(s: Scenario, *, deductible: bool) -> list[float]:
+    """The premiums the return would use, when stated and when the year's
+    deduction for them exists (or, with ``deductible=False``, does not)."""
+    stated = mortgage_insurance.stated_premiums(s)
+    if not stated or (mortgage_insurance.deduction_allowed(s.config.year)
+                      is not deductible):
+        return []
+    return [stated]
+
+
+def _negative_premiums(s: Scenario) -> list[float]:
+    block = s.itemized_deductions
+    negative = [p for p in (
+        *(f.mortgage_insurance_premiums for f in s.form1098s),
+        *([block.mortgage_insurance_premiums] if block else [])) if p < 0]
+    if negative and mortgage_insurance.deduction_allowed(s.config.year):
+        return negative
+    return []
+
+
+def _premiums_missing_from_block(s: Scenario) -> list[float]:
+    if (s.itemized_deductions is None
+            or s.itemized_deductions.mortgage_insurance_premiums):
+        return []
+    on_1098s = mortgage_insurance.form_1098_premiums(s)
+    if on_1098s and mortgage_insurance.deduction_allowed(s.config.year):
+        return [on_1098s]
+    return []
+
+
+_MORTGAGE_INSURANCE_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="negative_mortgage_insurance_premium",
+        stage="load",
+        offenders=_negative_premiums,
+        message=lambda o: (
+            f"A `mortgage_insurance_premiums` amount is negative "
+            f"({_join([f'{p:,.2f}' for p in o])}). Enter the amount you "
+            f"actually paid."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="mortgage_insurance_premiums_not_in_block",
+        stage="load",
+        offenders=_premiums_missing_from_block,
+        message=lambda o: (
+            f"Your Form 1098 entries state ${o[0]:,.2f} of mortgage insurance "
+            f"premiums, but the `itemized_deductions` block has none, and "
+            f"tenforty uses only the block when there is one. Copy the amount "
+            f"to `itemized_deductions.mortgage_insurance_premiums`, or remove "
+            f"it from the Form 1098 entry if it is not yours to deduct."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="mortgage_insurance_premiums_not_deductible_this_year",
+        stage="load",
+        offenders=lambda s: [
+            (p, s.config.year) for p in _stated_premiums(s, deductible=False)
+        ] if s.itemized_deductions is not None else [],
+        message=lambda o: (
+            f"Mortgage insurance premiums are not deductible for tax year "
+            f"{o[0][1]}. Remove the ${o[0][0]:,.2f} in `itemized_deductions."
+            f"mortgage_insurance_premiums`."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="mortgage_insurance_premiums_unanswered",
+        stage="load",
+        offenders=lambda s: [
+            (p, s.config.year) for p in _stated_premiums(s, deductible=True)
+        ] if s.mortgage_insurance_premiums_qualify is None else [],
+        message=lambda o: (
+            f"You stated ${o[0][0]:,.2f} of mortgage insurance premiums. Set "
+            f"the top-level field `mortgage_insurance_premiums_qualify` to "
+            f"true only if all of these are true, and to false otherwise: "
+            f"(1) the insurance contract was issued after December 31, 2006; "
+            f"(2) the loan was to buy, build or substantially improve your "
+            f"main home or second home, and is secured by it; (3) the amount "
+            f"is only your share, if someone other than a spouse filing "
+            f"jointly with you also paid; and (4) no part of it was prepaid "
+            f"for a period after {o[0][1]}, unless the Department of Veterans "
+            f"Affairs or the Rural Housing Service provided the insurance."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="mortgage_insurance_premiums_not_qualifying",
+        stage="load",
+        offenders=lambda s: _stated_premiums(s, deductible=True)
+        if s.mortgage_insurance_premiums_qualify is False else [],
+        message=lambda o: (
+            f"You answered that the ${o[0]:,.2f} of mortgage insurance "
+            f"premiums does not meet every condition. Either remove the "
+            f"premiums, or enter only the part that qualifies and answer "
+            f"true. If the amount came from a Form 1098 entry, change it "
+            f"there."),
+        whole_return=True,
+    ),
+)
+
+
 _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     _DEPRECIATION_SHAPE_REFUSALS + _DEPRECIATION_RESOLVER_REFUSALS
     + _DEPRECIATION_CONVENTION_REFUSALS + _DEPRECIATION_FORM_TRIGGER_REFUSALS
@@ -3094,12 +3420,16 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
     + _EIC_REFUSALS
     + _WORK_AUTHORIZATION_REFUSALS
+    + _FOREIGN_TRUST_REFUSALS
     + _SECTION_1231_REFUSALS
     + _FORM_1062_REFUSALS
     + _PREMIUM_CREDIT_REFUSALS
     + _STATE_REFUND_REFUSALS
+    + _OPPORTUNITY_FUND_REFUSALS
     + _PARTICIPATION_REFUSALS
+    + _SPECIAL_RATE_REFUSALS
     + _ITEMIZED_DEDUCTION_REFUSALS
+    + _MORTGAGE_INSURANCE_REFUSALS
 )
 
 

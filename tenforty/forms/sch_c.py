@@ -27,6 +27,7 @@ loss refuses. A loss owes no self-employment tax (forms/sch_se.py), enters
 Form 8995 as a negative QBI component (forms/f8995.py), and is counted by the
 excess-business-loss guard in the orchestrator.
 """
+from tenforty.attestations import enforce_named_refusal
 from tenforty.forms.depreciation.resolver import mid_quarter_applies, resolve
 from tenforty.models import Scenario, ScheduleCBusiness
 from tenforty.rounding import irs_round
@@ -168,8 +169,9 @@ def _compute_business(
         "sch_c_line_f_cash_method": True,
         # Line G, "Did you materially participate": Yes. A modeled-SCOPE
         # constant: material participation is universal in what tenforty
-        # models (a stated "no" refuses; unanswered prints Yes, issue 52). A
-        # passive-activity feature must change this key, not the mapping.
+        # models: a stated "no" refuses at load, and an unanswered business
+        # refuses before the form prints. A passive-activity feature must
+        # change this key, not the mapping.
         "sch_c_line_g_material_participation": True,
         # Line 32a is answered only on a loss; a profit business leaves line
         # 32 blank, so the key is ABSENT (not False) for it.
@@ -186,6 +188,12 @@ def compute(scenario: Scenario, upstream: dict) -> dict:
     per_business = [
         _compute_business(b, i, at_risk, scenario.config.year, mid_quarter)
         for i, b in enumerate(businesses)]
+    enforce_named_refusal("schedule_c_loss_participation_unanswered", {
+        "sch_c": {"loss_participation_unanswered": [
+            repr(biz.description)
+            for biz, lines in zip(businesses, per_business)
+            if biz.material_participation is None
+            and lines["sch_c_line_31_net_profit"] < 0]}})
     total = sum(b["sch_c_line_31_net_profit"] for b in per_business)
     return {
         "sch_c_businesses": per_business,

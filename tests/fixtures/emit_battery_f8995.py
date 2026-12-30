@@ -44,7 +44,7 @@ def _five_sources(year):
                  federal_tax_withheld=8_000.0)],
         schedule_c_businesses=[ScheduleCBusiness(
             description="Example Map Studio", gross_receipts=12_000.0,
-            supplies=2_000.0)],
+            supplies=2_000.0, material_participation=True)],
         schedule_k1s=[_k1("Example Orchard Inc", 3_000.0),
                       _k1("Example Foundry Inc", 2_000.0),
                       _k1("Example Ferry Inc", 1_500.0),

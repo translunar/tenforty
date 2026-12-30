@@ -91,7 +91,8 @@ def _scenario(case):
     wages = case["w2_box3_social_security_wages"]
     return _build(year, [ScheduleCBusiness(
         description="Example Oracle Sideline",
-        gross_receipts=float(case["schedule_c_line_31_net_profit"]))],
+        gross_receipts=float(case["schedule_c_line_31_net_profit"]),
+        material_participation=True)],
         w2s=[_w2(f"Example Employer {i + 1}", float(w),
                  _ELECTIVE_DEFERRAL_LIMIT[year] if i == 0 else 0.0)
              for i, w in enumerate(wages)])

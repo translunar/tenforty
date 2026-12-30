@@ -118,6 +118,11 @@ PARAMS = FederalParams(
     # Former 26 U.S.C. 68 was suspended for 2018-2025 (section 68(f)); its
     # replacement begins in 2026 (P.L. 119-21 section 70111).
     itemized_limitation_threshold=None,
+    # 26 U.S.C. 163(h)(3)(E)(iv): no deduction for premiums paid after December
+    # 31, 2021. P.L. 119-21 section 70108 lifts that from tax year 2026.
+    mortgage_insurance_phaseout_start=None,
+    mortgage_insurance_phaseout_step=None,
+    mortgage_insurance_phaseout_rate_per_step=None,
     # Prior-year SALT cap: a 2024 return looks back at 2023 (also $10k/$5k).
     prior_year_salt_cap={
         _S: 10_000, _MFJ: 10_000, _HOH: 10_000, _QW: 10_000, _MFS: 5_000,

@@ -77,14 +77,18 @@ class FederalParams:
     # 170(b)(1)(I)). Zero = the year has no such floor.
     charitable_agi_floor_pct: float
     # The largest share of AGI deductible as cash gifts to public charities
-    # (26 U.S.C. 170(b)(1)(G)(i)). Read only in a year with a floor or a
-    # nonitemizer_gift_cap: tenforty does not apply it to 2021-2025 yet (issue
-    # 50). A temporary 2021 rule outside section 170(b) let filers elect a
-    # higher limit; that issue has to settle it.
+    # (26 U.S.C. 170(b)(1)(G)(i)). A 2021 filer can elect a higher limit
+    # (years.QUALIFIED_CONTRIBUTIONS_YEAR; tenforty/charitable.py).
     charitable_cash_agi_limit_pct: float
     # Income above which itemized deductions are reduced (26 U.S.C. 68(a)(2)).
     # None = the year has no reduction. Only a refusal reads it.
     itemized_limitation_threshold: dict[str, int] | None
+    # Mortgage insurance premiums (26 U.S.C. 163(h)(3)(E)): the AGI above which
+    # the deduction shrinks, and the share of it lost for each step of AGI, or
+    # part of one, over that. All None = the year allows no deduction.
+    mortgage_insurance_phaseout_start: dict[str, int] | None
+    mortgage_insurance_phaseout_step: dict[str, int] | None
+    mortgage_insurance_phaseout_rate_per_step: float | None
     # IRC §1211(b) net-capital-loss limitation: the maximum net capital loss
     # deductible against ordinary income in a single year (Schedule D line
     # 21). $3,000 for all statuses except $1,500 for married filing
@@ -184,6 +188,8 @@ EIC_SCALAR_FIELDS: tuple[str, ...] = (
 # the year has no such provision; otherwise every filing status has a column.
 PER_STATUS_YEAR_SCOPED_FIELDS: tuple[str, ...] = (
     "itemized_limitation_threshold",
+    "mortgage_insurance_phaseout_start",
+    "mortgage_insurance_phaseout_step",
     "nonitemizer_gift_cap",
     "prior_year_salt_cap_floor",
 )

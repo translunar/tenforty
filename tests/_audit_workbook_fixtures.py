@@ -68,7 +68,8 @@ def scenario(*, rental_assets=(BUILDING, APPLIANCE, FURNITURE),
         businesses = [ScheduleCBusiness(
             description="Consulting", business_code="541990",
             gross_receipts=50_000.0,
-            depreciable_assets=tuple(business_assets))]
+            depreciable_assets=tuple(business_assets),
+            material_participation=True)]
     return dataclasses.replace(
         base, config=config, acknowledges_no_listed_property=True,
         form_3115=form_3115,
@@ -100,7 +101,7 @@ def business(*assets, stated: float = 0.0, description: str = "Consulting",
         description=description, business_code="541990",
         gross_receipts=gross_receipts, depreciation=stated,
         acknowledges_depreciation_stated_outside_macrs=bool(stated),
-        depreciable_assets=tuple(assets))
+        depreciable_assets=tuple(assets), material_participation=True)
 
 
 def multi_scenario(*, rental_assets, businesses,

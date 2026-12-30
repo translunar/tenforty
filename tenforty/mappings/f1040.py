@@ -1868,6 +1868,9 @@ def _wire_2021() -> None:
         # named range exists ONLY in the 2021 workbook (provision expired), so this
         # input is 2021-scoped here and deliberately NOT inherited into later years.
         "charitable_nonitemizer": "Charitable",
+        # Schedule A line 8d, before the sheet's own income limit. 2022-2025
+        # allow no deduction.
+        "mortgage_insurance_premiums": "S46",
     }, source="inputs")
     outputs = F1040.inherit(2022, {  # Sch.A M30 unchanged
         "total_other_payments": "AC82",  # 1040 line 32 (2022 AC86)
@@ -1878,6 +1881,7 @@ def _wire_2021() -> None:
     F1040.SHEET_MAP[2021] = {
         **{k: v for k, v in F1040.SHEET_MAP[2022].items() if k not in excluded},
         "f8962_ui_checkbox": "8962",
+        "mortgage_insurance_premiums": "Sch. A",
     }
 
 

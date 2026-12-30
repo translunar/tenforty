@@ -56,6 +56,9 @@ def _params(**fields):
         yield
 
 
+ALL_CASH = {"charitable_gifts_all_cash_to_public_charities": True}
+
+
 class _TestCase(unittest.TestCase):
 
     def setUp(self):
@@ -90,7 +93,8 @@ def _schedule_a(gifts, agi, **itemized):
     scenario = Scenario(
         config=_battery_config(YEAR), w2s=[],
         itemized_deductions=ItemizedDeductions(
-            charitable_contributions=gifts, **itemized))
+            charitable_contributions=gifts, **itemized),
+        charitable_gifts_all_cash_to_public_charities=True)
     return sch_a.compute(scenario, {"f1040": {"agi": agi, "magi": agi}})
 
 
@@ -122,6 +126,7 @@ class GiftFloorTests(_TestCase):
     def test_the_refusal_fires_from_a_loaded_return(self):
         with _params(**FLOOR):
             self.orch.compute_federal(self._load(
+                **ALL_CASH,
                 itemized_deductions={"charitable_contributions": 25_000.0}))
             with self.assertRaises(NotImplementedError) as ctx:
                 self.orch.compute_federal(self._load(
@@ -144,7 +149,7 @@ class GiftFloorTests(_TestCase):
         gifts = {"charitable_contributions": 20_000.0}
         with _params(**FLOOR):
             result = self.orch.compute_federal(
-                self._load(itemized_deductions=gifts))
+                self._load(**ALL_CASH, itemized_deductions=gifts))
         self.assertEqual(result["schedule_a_total"], 19_500)
         self.assertEqual(result["total_deductions"], 19_500)
         self.assertEqual(result["taxable_income"], 30_500)
@@ -154,7 +159,7 @@ class GiftFloorTests(_TestCase):
         std = load(YEAR).standard_deduction["single"]
         upstream = {"f1040": {"agi": 50_000, "magi": 50_000}}
         for gifts, prints in ((std + 500, False), (std + 501, True)):
-            scenario = self._load(itemized_deductions={
+            scenario = self._load(**ALL_CASH, itemized_deductions={
                 "charitable_contributions": float(gifts)})
             with self.subTest(gifts=gifts), _params(**FLOOR):
                 self.assertIs(
@@ -170,15 +175,14 @@ class GiftFloorTests(_TestCase):
 
 class GiftFloorEarlierYearsTests(_TestCase):
 
-    def test_no_earlier_year_has_a_floor_or_applies_the_limit(self):
-        # Applying the limit to these years is issue 50.
+    def test_no_earlier_year_has_a_floor(self):
         for year in years.FEDERAL_YEARS:
             with self.subTest(year=year):
                 self.assertEqual(load(year).charitable_agi_floor_pct, 0.0)
                 result = self.orch.compute_federal(self._load(
-                    year=year, itemized_deductions={
-                        "charitable_contributions": 45_000.0}))
-                self.assertEqual(result["schedule_a_total"], 45_000)
+                    year=year, **ALL_CASH, itemized_deductions={
+                        "charitable_contributions": 30_000.0}))
+                self.assertEqual(result["schedule_a_total"], 30_000)
 
     def test_the_total_is_line_17(self):
         for year in years.FEDERAL_YEARS:

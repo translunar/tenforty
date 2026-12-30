@@ -59,7 +59,7 @@ from tenforty.models import (
 )
 from tenforty.params import f8962 as params_f8962
 from tenforty.params.federal import FederalParams
-from tenforty.rounding import irs_round
+from tenforty.rounding import irs_round, irs_round_total
 from tenforty.tax_exempt_interest import tax_exempt_interest_total
 from tenforty.scenario import (
     qp_on_qualifying_child_path, validate_head_of_household)
@@ -177,18 +177,19 @@ class IncomePreamble:
         taxable_interest_k1: 1040 line 2b component from the K-1s' interest
             (IRC 1366(b) conduit treatment), consumed from the fanout.
         taxable_interest_total: 1040 line 2b authoritative TOTAL
-            (taxable_interest + taxable_interest_k1).
+            (the same amounts added with their cents and rounded once, so the
+            two components may not add up to it).
         ordinary_divs:       1040 line 3b component from 1099-DIV box 1a only.
             NOT the authoritative line 3b — see ordinary_divs_total.
         ordinary_divs_k1:    1040 line 3b component from the K-1s' ordinary
             dividends (IRC 1366(b)), consumed from the fanout.
         ordinary_divs_total: 1040 line 3b authoritative TOTAL
-            (ordinary_divs + ordinary_divs_k1).
+            (rounded once, as line 2b is).
         qualified_divs:      1040 line 3a component from 1099-DIV box 1b only.
         qualified_divs_k1:   1040 line 3a component from K-1 box 5b
             (IRC 1366(b) conduit treatment), consumed from the fanout.
         qualified_divs_total: 1040 line 3a authoritative TOTAL
-            (qualified_divs + qualified_divs_k1).
+            (rounded once, as line 2b is).
         schd_line16:         Schedule D line 16 net capital gain/loss (TRUE
             uncapped total — this is what Schedule D itself reports; it is
             NOT what reaches 1040 line 7/line 9, see schd_line21_allowed).
@@ -294,7 +295,6 @@ def compute_income_preamble(
     # never re-summed here, so each component is aggregated exactly once.
     _fanout = k1_fanout if k1_fanout is not None else K1FanoutData.empty()
     qualified_divs_k1 = irs_round(_fanout.qualified_dividends_aggregate)
-    qualified_divs_total = irs_round(qualified_divs + qualified_divs_k1)
     # 1040 lines 2b and 3b are likewise TOTALS across every source. A 1099-INT
     # / 1099-DIV is one component; a K-1's interest / ordinary dividends is
     # another (IRC 1366(b) conduit treatment — S-corp items keep their
@@ -302,21 +302,24 @@ def compute_income_preamble(
     # from the fanout, never re-summed here, so each is aggregated exactly
     # once.
     #
-    # Rounding: each payer's amount is rounded to whole dollars and the
-    # ROUNDED figures are summed, matching how Schedule B totals the very
-    # same fanout additions (see tenforty/forms/sch_b.py — each addition is
-    # appended as irs_round(pa.amount), then total_interest sums those). One
-    # round at the end over the raw amounts is a different function once
-    # cents are involved, and would leave the 1040 and its own Schedule B a
-    # dollar apart on the same return.
+    # The totals add every amount with its cents and round once, as Schedule B
+    # does (forms/sch_b.py). Line 3a must too, or it could exceed 3b. The
+    # rounded components may not add up to the totals.
     taxable_interest_k1 = sum(
         irs_round(pa.amount) for pa in _fanout.sch_b_interest_additions
     )
-    taxable_interest_total = irs_round(taxable_interest + taxable_interest_k1)
     ordinary_divs_k1 = sum(
         irs_round(pa.amount) for pa in _fanout.sch_b_dividend_additions
     )
-    ordinary_divs_total = irs_round(ordinary_divs + ordinary_divs_k1)
+    qualified_divs_total = irs_round_total([
+        *(f.qualified_dividends for f in scenario.form1099_div),
+        _fanout.qualified_dividends_aggregate])
+    taxable_interest_total = irs_round_total([
+        *(f.interest for f in scenario.form1099_int),
+        *(pa.amount for pa in _fanout.sch_b_interest_additions)])
+    ordinary_divs_total = irs_round_total([
+        *(f.ordinary_dividends for f in scenario.form1099_div),
+        *(pa.amount for pa in _fanout.sch_b_dividend_additions)])
     schd_line15 = sch_d.get("sch_d_line_15_net_long", 0)
     schd_line16 = sch_d.get("sch_d_line_16_total", 0)
     # IRC §1211(b): the net capital LOSS deductible against ordinary income
@@ -1109,10 +1112,19 @@ def compute_spine(
     # visit: the deduction cannot change the credit, nothing feeds back, and the
     # deduction is a plain passthrough with the real 8962 computed as usual.
     # Any nonzero probe PTC keeps the refusal below — fail closed.
+    #
+    # Income below the poverty line without the exception allows no credit at
+    # any of those MAGIs, so nothing feeds back either.
+    #
+    # LINE 28. A zero credit does not settle the repayment. The Form 8962
+    # instructions take the line 28 limit from Pub. 974, not Table 5, when this
+    # deduction is claimed, so a return that fills in line 28 refuses. At 400%
+    # or more they say there is no limit, and line 28 is blank.
     # Pointer (other direction): the Form 8962 wiring that this guards lives in
     # orchestrator._compute_native_schedules Step 7b, and the f8962_net_ptc /
     # f8962_repayment payment seams are above in this function.
-    if sch_1_line_17_se_health and scenario.form_1095a is not None:
+    if (sch_1_line_17_se_health and scenario.form_1095a is not None
+            and f8962.get(form_f8962.NOT_ELIGIBLE_KEY) is None):
         _block = scenario.form_1095a
         _total_premiums = sum(m.premium for m in _block.months)
         _probe_magi = (
@@ -1136,6 +1148,14 @@ def compute_spine(
                 "Proc. 2014-41); that iterative reconciliation is not "
                 "implemented."
             )
+    if (sch_1_line_17_se_health
+            and f8962.get("f8962_line_28_printed") is not None):
+        raise NotImplementedError(
+            "This return repays advance premium tax credit and takes the "
+            "self-employed health insurance deduction (Schedule 1 line 17). "
+            "The Form 8962 instructions then take the line 28 repayment "
+            "limit from Pub. 974, which tenforty does not calculate. File "
+            "this return by hand.")
     sch_1_line_20_ira = sch_1.get("sch_1_line_20_ira", 0)
     sch_1_line_21_student_loan_interest = sch_1.get(
         "sch_1_line_21_student_loan_interest", 0
@@ -1217,6 +1237,13 @@ def compute_spine(
         "sch_a_line_5e_salt_capped": sch_a_line_5e_salt_capped,
         "total_deductions": total_deductions,
         "charitable_nonitemizer": charitable_nonitemizer,  # line 12b in 2021, 12f in 2026
+        **({"charitable_carryforward": sch_a["charitable_carryforward"]}
+           if "charitable_carryforward" in sch_a else {}),
+        # The election is made on Schedule A, so only an itemizer makes it.
+        **({"qualified_contributions_elected":
+            sch_a["qualified_contributions_elected"]}
+           if "qualified_contributions_elected" in sch_a
+           and not _ded.standard_deduction_applied else {}),
         # Form 1040 line 12 — the deduction actually applied (std or itemized),
         # without the gift above. Taken from the route chosen: a gift can make
         # the standard route win although Schedule A's total is larger.

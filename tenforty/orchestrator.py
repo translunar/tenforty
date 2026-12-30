@@ -1,5 +1,6 @@
 import dataclasses
 import datetime
+import logging
 import math
 import re
 from collections.abc import Mapping
@@ -7,6 +8,7 @@ from pathlib import Path
 
 import yaml
 
+from tenforty import charitable, mortgage_insurance
 from tenforty.attestations import (
     enforce_compute_time, enforce_form_3115_refusals,
     enforce_named_refusal, enforce_scoped_refusals, refund_direct_deposit,
@@ -17,6 +19,8 @@ from tenforty.forms.depreciation.resolver import (
     resolve as resolve_depreciation,
 )
 from tenforty.oracle.engine import SpreadsheetEngine
+from tenforty.pdf_packet import (
+    FEDERAL_INDIVIDUAL, STANDALONE_KEYS, ordered_members)
 from tenforty.rounding import irs_round, irs_round_product
 from tenforty.tax_exempt_interest import tax_exempt_interest_total
 from tenforty.forms import f1040 as form_1040
@@ -56,10 +60,12 @@ from tenforty.models import (
 from tenforty.forms import sch_d_540 as form_sch_d_540
 from tenforty.forms import f540 as form_f540
 from tenforty.forms import ftb3532 as form_ftb3532
+from tenforty.filing.names import names_on_return, printed_names
 from tenforty.filing.pdf import PdfFiller
 from tenforty.form_1040_sources import (
     FIRST_YEAR as FORM_1040_SOURCES_FIRST_YEAR)
-from tenforty.form_1040_sources import LineSource, forms_owed_to_lines
+from tenforty.form_1040_sources import (
+    LineSource, forms_owed_to_lines, needs_schedule_d)
 from tenforty.verification.fill import (
     FillSpec, fill as chokepoint_fill, fill_spec_for)
 from tenforty.verification.record import (
@@ -128,6 +134,8 @@ from tenforty.models import (
 )
 from tenforty.types import UpstreamState
 
+log = logging.getLogger(__name__)
+
 _PDFS_ROOT = Path(__file__).parent.parent / "pdfs"
 
 
@@ -183,6 +191,32 @@ def _flatten_sch_b_rows(sch_b_values: dict) -> dict:
         flat[f"dividend_payer_{i}"] = row["payer"]
         flat[f"dividend_amount_{i}"] = row["amount"]
     return flat
+
+
+def _schedule_b_total_mismatch(
+        sch_b_values: dict, results: dict) -> str | None:
+    """The refusal for a Schedule B whose totals are not the Form 1040 lines
+    they are carried to, or None."""
+    wrong = [
+        f"Schedule B line {line} is {sch_b_values[key]}, but Form 1040 line "
+        f"{f1040_line} is {results.get(f1040_key)}"
+        for line, key, f1040_line, f1040_key in (
+            ("4", "taxable_interest", "2b", "taxable_interest"),
+            ("6", "total_ordinary_dividends", "3b", "ordinary_dividends"))
+        if sch_b_values[key] != results.get(f1040_key)]
+    if not wrong:
+        return None
+    return (f"schedule_b_total_mismatch: {'; '.join(wrong)}. The two must "
+            f"agree, so this is an error in tenforty, not in your scenario.")
+
+
+def _names_or_refusal(config: TaxReturnConfig, template: Path,
+                      field_path: str, form: str) -> tuple[str, str | None]:
+    """The name line, and the refusal when the names do not fit its box."""
+    try:
+        return printed_names(config, template, field_path, form), None
+    except NotImplementedError as refusal:
+        return " & ".join(names_on_return(config)), str(refusal)
 
 
 def _make_k1_from_1120s_allocation(alloc: K1Allocation) -> ScheduleK1:
@@ -320,6 +354,31 @@ def refuse_unanswered_work_authorization(config: TaxReturnConfig) -> None:
             "filing jointly, a U.S. citizen, U.S. national, or an alien "
             "lawfully authorized to work in the U.S.? (see instructions)'. "
             "Either answer prints; tenforty never answers it for you.")
+
+
+def _foreign_answers_not_no(config: TaxReturnConfig) -> str | None:
+    """The refusal for a return whose foreign account or foreign trust
+    question is not answered "no", or None. The loader asks first; this covers
+    a return built in code, and a 2021-2025 file with no trust answer."""
+    not_no = [key for key in ("has_foreign_accounts", "has_foreign_trust")
+              if getattr(config, key) is not False]
+    if not not_no:
+        return None
+    return ("foreign_questions_not_no: Schedule B lines 7a and 8 ask about "
+            "foreign accounts and foreign trusts, and tenforty supports only "
+            "a return that answers no to both. Not answered false in the "
+            "scenario config: " + ", ".join(f"`{key}`" for key in not_no)
+            + ".")
+
+
+def refuse_unless_foreign_answers_are_no(config: TaxReturnConfig) -> None:
+    """From the year every return must answer, refuse to print any form
+    without both. Earlier years refuse only Schedule B itself."""
+    from tenforty import years
+    if config.year < years.FOREIGN_TRUST_QUESTION_FIRST_YEAR:
+        return
+    if refusal := _foreign_answers_not_no(config):
+        raise NotImplementedError(refusal)
 
 
 # First tax year with the Schedule 1-A seniors deduction, which tenforty
@@ -531,6 +590,23 @@ def _ca540_to_yaml_dict(ca540: CA540Return) -> dict:
     }
 
 
+def _w2_state_tax_could_itemize(scenario: Scenario) -> bool:
+    """Whether state tax withheld on W-2s, up to the SALT cap, beats the
+    standard deduction by itself. Only then does a filer who entered no
+    itemized amounts need a Schedule A. Computing one for any state tax would
+    refuse returns that are right today: its refusals cover the SALT phase-out
+    and states without an income tax."""
+    state_tax = irs_round(sum(w.state_tax_withheld for w in scenario.w2s))
+    if not state_tax:
+        return False
+    from tenforty.forms.f1040_spine import standard_deduction_for
+    from tenforty.params.federal import load as _load_federal_params
+    params = _load_federal_params(scenario.config.year)
+    cap = params.for_status(scenario.config.filing_status).salt_cap_starting
+    return min(state_tax, cap) > standard_deduction_for(
+        scenario.config, params)
+
+
 def _scenario_with_effective_itemized(scenario: Scenario) -> Scenario:
     """Return a Scenario whose itemized_deductions field is populated.
 
@@ -545,20 +621,28 @@ def _scenario_with_effective_itemized(scenario: Scenario) -> Scenario:
       unchanged (direct itemized_deductions takes precedence; callers that set
       both are already signalling their intent).
     - If ``scenario.form1098s`` is non-empty, synthesize an ItemizedDeductions
-      from the summed mortgage_interest and property_tax across all 1098s.
+      from the summed mortgage_interest and property_tax across all 1098s,
+      and their mortgage insurance premiums in a year that deducts them.
       Other ItemizedDeductions fields (medical, state income tax, charity) are
       left at 0.0 — they are not carried on Form 1098.
-    - If neither is set, return the scenario unchanged (no itemized deductions).
+    - If neither is set, W-2 state tax alone can still itemize: synthesize an
+      all-zero ItemizedDeductions, to which forms.sch_a adds that tax
+      (``_w2_state_tax_could_itemize``).
+    - Otherwise return the scenario unchanged (no itemized deductions).
     """
     if scenario.itemized_deductions is not None:
         return scenario
-    if not scenario.form1098s:
+    if not scenario.form1098s and not _w2_state_tax_could_itemize(scenario):
         return scenario
     total_mortgage = sum(f.mortgage_interest for f in scenario.form1098s)
     total_property_tax = sum(f.property_tax for f in scenario.form1098s)
     effective_itemized = ItemizedDeductions(
         mortgage_interest=total_mortgage,
         property_tax=total_property_tax,
+        mortgage_insurance_premiums=(
+            mortgage_insurance.form_1098_premiums(scenario)
+            if mortgage_insurance.deduction_allowed(scenario.config.year)
+            else 0.0),
     )
     return dataclasses.replace(scenario, itemized_deductions=effective_itemized)
 
@@ -858,11 +942,14 @@ _ERRONEOUS_INCLUSION_CAVEAT: str = (
     "here — preparer must confirm."
 )
 
+# Why the corrected Form 1040 is in every packet, changed or not.
+_FORM_1040_REQUIRED: str = "required by the Form 1040-X instructions"
+
 # Federal compute-only year (years.FEDERAL_COMPUTE_ONLY_YEARS): the 1040-X
 # emits, but no year-keyed individual-form PDFs exist to attach.
 _FEDERAL_COMPUTE_ONLY_NOTE: str = (
     "compute-only year: individual-form attachment emit unavailable; "
-    "preparer supplies changed forms."
+    "preparer supplies the corrected Form 1040 and the changed forms."
 )
 
 # CA compute-only year (years.CALIFORNIA_COMPUTE_ONLY_YEARS): Schedule X emits
@@ -891,7 +978,7 @@ _CA_SCORP_100X_NOTE: str = (
 class MailedFile:
     """One file in the amendment mailing packet: its filename, a short
     human description, and WHY it is included ("changed" / "new" /
-    "amendment form" / "complete amended return")."""
+    "amendment form" / "complete amended return" / ``_FORM_1040_REQUIRED``)."""
 
     filename: str
     description: str
@@ -1103,6 +1190,26 @@ def refuse_joint_schedule_c(scenario: Scenario) -> None:
             "so the self-employment tax (and the half-SE deduction and QBI "
             "that follow from it) cannot be computed correctly. File this "
             "return by hand.")
+
+
+# Not on the native grid in any year, and never will be routed elsewhere: the
+# vendor workbook refuses both itself, and is only a cross-check in tests.
+_UNSUPPORTED_STATUSES = {
+    FilingStatus.MARRIED_FILING_SEPARATELY: "married filing separately",
+    FilingStatus.QUALIFYING_WIDOW: "qualifying surviving spouse",
+}
+
+
+def refuse_unsupported_filing_status(scenario: Scenario) -> None:
+    """FAIL-CLOSED, before anything else is asked or calculated."""
+    label = _UNSUPPORTED_STATUSES.get(
+        parse_filing_status(scenario.config.filing_status))
+    if label is not None:
+        raise NotImplementedError(
+            f"tenforty cannot prepare a {label} return yet, for any tax "
+            f"year. No part of this return was calculated. Prepare it "
+            f"another way. Do not pick a different filing status to get past "
+            f"this.")
 
 
 # The dependents refusal, ONE string: later lanes extend it here (e.g. a
@@ -1870,13 +1977,15 @@ class ReturnOrchestrator:
     def _compute_1040_pipeline_core(
         self, effective_scenario: Scenario,
     ) -> dict[str, object]:
-        """Native 1040 spine for in-scope scenarios; XLSX oracle otherwise.
+        """The native 1040 spine (gather native schedule computes →
+        compute_spine), after the refusals that apply to every return.
 
-        Runs the native spine (gather native schedule computes → compute_spine)
-        only when ``_scenario_in_spine_scope`` holds (a (year, filing status)
-        declared in years.NATIVE_SPINE_STATUSES). Out-of-scope scenarios (the
-        undeclared filer classes) fall back to ``_compute_1040_via_workbook``
-        until the spine is extended."""
+        The branch to ``_compute_1040_via_workbook`` below is unreachable in
+        production: both filing statuses off the native grid refuse on the
+        first line, and the EIC-possible returns
+        ``_scenario_in_spine_scope`` holds back refuse before it. Pinned by
+        tests/test_filing_status_refusal.py."""
+        refuse_unsupported_filing_status(effective_scenario)
         from tenforty.params.federal import load as load_params
         from tenforty.forms import f1040_spine
         params = load_params(effective_scenario.config.year)
@@ -2289,8 +2398,7 @@ class ReturnOrchestrator:
         spreadsheet evaluation step, the 1099-G withholding supplement, and
         the form_1040.compute step.
 
-        In production only filer classes outside the declared native grid
-        reach it; tests also drive it directly as an oracle.
+        A test cross-check only: no production return reaches it.
         """
         # The oracle-only EIC answer adapter (tests/eic_oracle_adapter.py,
         # the sole writer of the workbook's EIC answers) marks the
@@ -2370,6 +2478,19 @@ class ReturnOrchestrator:
                 "computed until the deferred workbook input wiring (ticket "
                 "(dd)) lands. Use the native path, which supports the field."
             )
+
+        # FAIL-CLOSED: the workbook is never handed the itemized_deductions
+        # block, so premiums stated there would vanish.
+        block = effective_scenario.itemized_deductions
+        if block is not None and block.mortgage_insurance_premiums:
+            raise NotImplementedError(
+                f"You stated ${block.mortgage_insurance_premiums:,.2f} of "
+                f"mortgage insurance premiums in `itemized_deductions`. For "
+                f"your filing status, tenforty reads them only from "
+                f"`form1098s`, and it would leave these off the return. If "
+                f"your Form 1098 and W-2 entries hold every itemized amount, "
+                f"remove the `itemized_deductions` block. Otherwise prepare "
+                f"this return another way.")
 
         # FAIL-CLOSED: the workbook is never handed Form 1040 line 2a, and
         # its handling of the line (its own EIC test included) is unconfirmed.
@@ -2460,6 +2581,7 @@ class ReturnOrchestrator:
         Delegates to `_build_effective_scenario` and `_compute_1040_pipeline`
         — see those for waterfall and pipeline contracts.
         """
+        refuse_unsupported_filing_status(scenario)
         effective_scenario, corp_results = self._build_effective_scenario(scenario)
         results_1040 = self._compute_1040_pipeline(effective_scenario)
         return {**corp_results, **results_1040}
@@ -2806,6 +2928,7 @@ class ReturnOrchestrator:
                 "(null) in this scenario."
             )
         refuse_unanswered_work_authorization(scenario.config)
+        refuse_unless_foreign_answers_are_no(scenario.config)
         # Joint return with a blank spouse name/SSN: refuse before any form
         # is prepared (shared chokepoint for emit_pdfs and amendments).
         refuse_blank_mfj_spouse_identity(scenario.config, "Form 1040")
@@ -2853,32 +2976,57 @@ class ReturnOrchestrator:
             specs.append(self._form_1040_spec(scenario, results))
 
         if _prepare("4868"):
+            f4868_values = form_4868.compute(scenario, upstream=upstream)
+            f4868_values["full_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f4868.pdf"),
+                Pdf4868.get_mapping(year)["full_name"], "Form 4868")
             specs.append(_FederalFormSpec(
                 name="4868", template=_fed("f4868.pdf"),
                 output_name=f"f4868_{year}.pdf",
                 form=("federal", "4868"), key=year,
                 fill_spec=fill_spec_for(Pdf4868, year),
-                values=form_4868.compute(scenario, upstream=upstream),
+                values=f4868_values,
+                refusal=names_refusal,
             ))
 
         if self._should_emit_sch_b(scenario, results) and _prepare("sch_b"):
             sch_b_values = form_sch_b.compute(scenario, upstream=upstream)
+            sch_b_values["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f1040sb.pdf"),
+                PdfSchB.get_mapping(year)["taxpayer_name"], "Schedule B")
             specs.append(_FederalFormSpec(
                 name="sch_b", template=_fed("f1040sb.pdf"),
                 output_name=f"f1040sb_{year}.pdf",
                 form=("federal", "sch_b"), key=year,
                 fill_spec=fill_spec_for(PdfSchB, year),
                 values=_flatten_sch_b_rows(sch_b_values),
+                refusal=(_foreign_answers_not_no(scenario.config)
+                         or _schedule_b_total_mismatch(sch_b_values, results)
+                         or names_refusal),
             ))
 
         if self._should_emit_sch_d(scenario) and _prepare("sch_d"):
+            sch_d_values = form_sch_d.compute(scenario, upstream=upstream)
+            fund = scenario.config.disposed_of_qualified_opportunity_fund
+            if fund is None:
+                log.warning(
+                    "Schedule D's question about disposing of an investment "
+                    "in a qualified opportunity fund is not answered, so its "
+                    "boxes print blank. If you did not, add "
+                    "config.disposed_of_qualified_opportunity_fund: false. "
+                    "Otherwise answer it by hand before you file.")
             specs.append(_FederalFormSpec(
                 name="sch_d", template=_fed("f1040sd.pdf"),
                 output_name=f"f1040sd_{year}.pdf",
                 form=("federal", "sch_d"), key=year,
-                fill_spec=fill_spec_for(PdfSchD, year),
-                values=PdfSchD.presentation_values(
-                    form_sch_d.compute(scenario, upstream=upstream)),
+                fill_spec=fill_spec_for(PdfSchD, year).flattened(),
+                values={
+                    **PdfSchD.presentation_values(sch_d_values),
+                    **PdfSchD.answer_values({
+                        "sch_d_opportunity_fund": fund,
+                        **form_sch_d.routing_answers(
+                            sch_d_values,
+                            results.get("qualified_dividends") or 0)})},
             ))
 
         if self._should_emit_8949_pdf(scenario, upstream) and _prepare("f8949"):
@@ -2978,7 +3126,9 @@ class ReturnOrchestrator:
                 output_name=f"f1040sa_{year}.pdf",
                 form=("federal", "sch_a"), key=year,
                 fill_spec=fill_spec_for(PdfSchA, year),
-                values=form_sch_a.compute(scenario, upstream=upstream),
+                values=form_sch_a.compute(
+                    _scenario_with_effective_itemized(scenario),
+                    upstream=upstream),
             ))
 
         if (self._should_emit_sch_1(scenario, {"f1040": results})
@@ -3086,7 +3236,7 @@ class ReturnOrchestrator:
                 values=form_8959.compute(scenario, upstream=upstream),
             ))
 
-        if self._should_emit_8962(scenario) and _prepare("f8962"):
+        if self._should_emit_8962(scenario, results) and _prepare("f8962"):
             # values = the f1040 results dict: the spine splats the full
             # f8962 detail-key family (f8962_line_*, f8962_month_*,
             # f8962_ui_box_checked) into it when a 1095-A is computed, so no
@@ -3738,6 +3888,7 @@ class ReturnOrchestrator:
         Returns a tuple of (results, emitted) where results is the merged
         1040+corp output dict and emitted maps form names to PDF paths.
         """
+        refuse_unsupported_filing_status(scenario)
         self._refuse_missing_source_documents(scenario)
         effective_scenario, corp_results = self._build_effective_scenario(scenario)
         results_1040 = self._compute_1040_pipeline(effective_scenario)
@@ -3907,6 +4058,8 @@ class ReturnOrchestrator:
                 _scenario_with_effective_itemized(scenario),
                 {"f1040": federal_results},
             )
+            charitable.refuse_over_california_limit(
+                scenario, federal_results["agi"])
             ca_part_ii = form_sch_ca.compute_part_ii_itemized(sch_a_full)
         # Attribution guard for CA 540 line 71. There are TWO CA-return entry
         # points and this covers the one __post_init__ CANNOT:
@@ -3944,7 +4097,7 @@ class ReturnOrchestrator:
             num_seniors=form_f540.ca_senior_count(
                 scenario.config, params_california.load(scenario.config.year)),
             ca_itemized=ca_part_ii.get("ca_itemized_total"),
-            ca_withholding=int(ca_withholding),
+            ca_withholding=ca_withholding,
         )
         header_keys = {
             "f540_taxpayer_name": scenario.config.full_name,
@@ -3988,9 +4141,10 @@ class ReturnOrchestrator:
         Emits, into ``output_dir``:
           * ``f1040x_<year>.pdf`` — Form 1040-X (Column A from ``filed_path``,
             Column C from the corrected run; assembler guards propagate).
-          * each SELECTED changed federal individual form (machine-derived by
-            comparing the as-filed run's per-form emit payloads to the corrected
-            run's) — and ONLY those. Full-emit federal years only; a federal
+          * the corrected Form 1040, always, then each SELECTED changed
+            federal individual form (machine-derived by comparing the as-filed
+            run's per-form emit payloads to the corrected run's) — and ONLY
+            those — by Attachment Sequence No. Full-emit federal years only; a federal
             compute-only year (e.g. 2021) emits the 1040-X alone and the
             manifest notes attachments are unavailable.
           * when the amended scenario has a CA side: ``schedule_x_<year>.pdf``
@@ -4062,11 +4216,16 @@ class ReturnOrchestrator:
 
         # --- Federal changed-form attachments (full-emit federal years only) ---
         if year in years.FEDERAL_YEARS:
-            filed_specs = self._federal_individual_emit_specs(
-                eff_original, original_federal)
+            # A form filed on its own (Form 4868, an extension request) is no
+            # part of a return, so it is neither attached nor listed.
+            filed_specs = [
+                s for s in self._federal_individual_emit_specs(
+                    eff_original, original_federal)
+                if s.name not in STANDALONE_KEYS]
             corrected_specs = {
                 s.name: s for s in self._federal_individual_emit_specs(
-                    eff_amended, corrected_federal)}
+                    eff_amended, corrected_federal)
+                if s.name not in STANDALONE_KEYS}
             filed_payloads = {
                 s.name: self._federal_spec_payload(s) for s in filed_specs}
             corrected_payloads = {
@@ -4077,8 +4236,19 @@ class ReturnOrchestrator:
                 [corrected_specs[cf.form] for cf in changed])
             dropped = tuple(
                 selector.dropped_forms(filed_payloads, corrected_payloads))
-            for cf in changed:
-                spec = corrected_specs[cf.form]
+            # Instructions for Form 1040-X (Rev. December 2025): the corrected
+            # Form 1040 always goes behind the 1040-X (p. 1), then the new or
+            # changed forms by Attachment Sequence No. (p. 11).
+            reasons = {cf.form: cf.reason for cf in changed}
+            reasons["1040"] = _FORM_1040_REQUIRED
+            attached = ordered_members(
+                {name: name for name in reasons}, FEDERAL_INDIVIDUAL)
+            if len(attached) != len(reasons):
+                raise ValueError(
+                    f"No place in the packet order for "
+                    f"{sorted(set(reasons) - set(attached))}.")
+            for name in attached:
+                spec = corrected_specs[name]
                 if spec.refusal is not None:
                     # The 1040-X is already on disk: name the partial
                     # packet (the line 8z guard's precedent).
@@ -4090,11 +4260,12 @@ class ReturnOrchestrator:
                 self._render_federal_spec(filler, spec, output_dir, recorder)
                 mailed.append(MailedFile(
                     spec.output_name,
-                    f"changed federal form ({cf.form})", cf.reason))
+                    "corrected Form 1040" if name == "1040"
+                    else f"changed federal form ({name})", reasons[name]))
             if not changed:
                 caveats.append(
-                    "Changed-forms selection is empty; no federal "
-                    "individual-form attachments mail.")
+                    "Changed-forms selection is empty; only the corrected "
+                    "Form 1040 is attached to the Form 1040-X.")
         else:
             caveats.append(_FEDERAL_COMPUTE_ONLY_NOTE)
 
@@ -4161,6 +4332,7 @@ class ReturnOrchestrator:
         # Required attachments tenforty does not produce (e.g. Form 7203 for
         # an S corporation K-1 loss) are named so the preparer adds them.
         caveats.extend(form_sch_e_part_ii.hand_attachment_notes(eff_amended))
+        caveats.extend(charitable.notes(corrected_federal))
         manifest = PacketManifest(
             year=year, mailed_files=tuple(mailed),
             dropped=dropped, caveats=tuple(caveats),
@@ -4331,13 +4503,19 @@ class ReturnOrchestrator:
         standard deduction for the filing status. ``results`` must carry
         ``{"f1040": {...}}`` with ``agi`` (and ideally ``magi``) set, so
         the sales-tax gate and phaseout scope-out fire correctly.
+
+        Schedule A's own figures come from the effective scenario, as on the
+        compute path. ``resolve_deductions`` gets the scenario as stated: it
+        judges what the filer entered, and a block made from Form 1098s would
+        look like one that left out a stated gift.
         """
-        if scenario.itemized_deductions is None:
+        sch_a_scenario = _scenario_with_effective_itemized(scenario)
+        if sch_a_scenario.itemized_deductions is None:
             return False
         f1040 = results.get("f1040") or {}
         if "agi" not in f1040:
             return False
-        sch_a = form_sch_a.compute(scenario, upstream={"f1040": f1040})
+        sch_a = form_sch_a.compute(sch_a_scenario, upstream={"f1040": f1040})
         total = sch_a["schedule_a_total"]
         from tenforty.forms import f1040_spine
         from tenforty.params.federal import load as _load_federal_params
@@ -4374,43 +4552,9 @@ class ReturnOrchestrator:
         sch_e_part_ii's per-entity-type classification of which K-1s
         contribute -- a copy that rots the moment that classification changes.
 
-        "The lines it gates" is the whole of the claim, and it is deliberately
-        NOT "the figure Schedule B prints". Those CAN be different numbers,
-        because the two are rounded by different conventions: Schedule B
-        rounds each payer and sums the rounded figures, while the 1099 leg of
-        compute_income_preamble rounds once over the raw sum.
-
-        This docstring deliberately states NO rule for when the two agree.
-        That condition carries caveats, and it lives in exactly ONE place --
-        ``K1ScheduleBEmitPathAgreesWith1040Tests`` in
-        tests/test_k1_ordinary_income_totals.py. Read it there; do not
-        reconstruct it here from the two rows below. (Every earlier attempt to
-        state the rule in two places produced two texts that disagreed.)
-
-        Two measured examples, native path, single filer, two 1099-INTs,
-        no K-1:
-
-            2 x 749.60   line 2b = 1499   Sch B line 4 = 1500   gate declines
-            2 x 750.25   line 2b = 1501   Sch B line 4 = 1500   gate fires
-
-        The gate follows line 2b, so in the first row it declines while the
-        Schedule B that would have printed totals 1,500. Judged against the
-        predicate this method actually implements -- ``>= 1500.0`` applied to
-        line 2b -- that is the predicate answering correctly: line 2b is
-        1,499, which is below 1,500. Note the basis matters here, because
-        ``>=`` is inclusive: measured, a return whose line 2b is exactly 1,500
-        (two 1099-INTs at 750.00) makes this gate FIRE. So "1,499.20 is not
-        over $1,500" would be the wrong justification -- it reasons from the
-        IRS's "over $1,500" wording, which is not the predicate below.
-        Whether ``>=`` or "over" is correct is a PRE-EXISTING question this
-        method's change neither created nor settles; it is chartered as
-        follow-up unit (p), which owns it.
-
-        The 1040-vs-Schedule-B rounding split is likewise real and
-        pre-existing, chartered as follow-up unit (n) -- the 1099 leg's
-        round-once-over-the-raw-sum convention. Whichever convention
-        (n) settles on, this gate keeps tracking lines 2b/3b by reference and
-        needs no edit -- which is the actual value of reading by reference.
+        Schedule B's own totals are the same figures: both forms add the
+        cents and round once, and a printed Schedule B that disagrees with
+        the 1040 refuses (``_schedule_b_total_mismatch``).
 
         ⚠️ SCOPE -- the no-drift guarantee above is NATIVE-PATH ONLY. It does
         NOT hold on the XLSX workbook path, which _compute_1040_pipeline uses
@@ -4420,9 +4564,9 @@ class ReturnOrchestrator:
         and ..._ordinary_dividends, but F1040.INPUTS carries no such keys, and
         oracle.engine drops unmapped input keys silently. So for that filer
         class this gate reads a value NAMED like a total that is in fact the
-        1099 slice, while the Schedule B emitted in the same packet DOES carry
-        the K-1 payers (form_sch_b.compute receives the fanout regardless of
-        which 1040 path ran). The $1,400-on-a-1099 + $1,400-on-a-K-1 case is
+        1099 slice, while Schedule B itself DOES carry the K-1 payers
+        (form_sch_b.compute receives the fanout regardless of which 1040 path
+        ran), so when the gate fires the mismatch check refuses the return. The $1,400-on-a-1099 + $1,400-on-a-K-1 case is
         therefore still unfixed for a filer outside that grid, and their
         K-1 interest/dividends are still outside AGI.
 
@@ -4566,8 +4710,9 @@ class ReturnOrchestrator:
         }
 
     def _should_emit_sch_d(self, scenario: Scenario) -> bool:
-        """Emit Sch D whenever any 1099-B transactions exist in the scenario."""
-        return bool(scenario.form1099_b)
+        """Emit Sch D for any sale or K-1 capital gain or loss, whatever the
+        total. The 1040's "Schedule D not required" box reads this too."""
+        return needs_schedule_d(scenario)
 
     def _should_emit_sch_e(self, scenario: Scenario) -> bool:
         """Emit Sch E whenever any rental property (Part I) OR any K-1 (Part II)."""
@@ -4669,9 +4814,10 @@ class ReturnOrchestrator:
         12 and attach no form; no business yields {}."""
         return bool(sch_se_results.get("sch_se_line_12_se_tax"))
 
-    def _should_emit_8962(self, scenario: Scenario) -> bool:
+    def _should_emit_8962(self, scenario: Scenario, results: dict) -> bool:
         """Emit Form 8962 (PTC) iff the scenario carries a Form 1095-A block
-        with at least one month reporting a nonzero premium, SLCSP, or APTC.
+        with at least one month reporting a nonzero premium, SLCSP, or APTC,
+        unless forms.f8962.compute found that the form is not filed.
 
         Mirrors forms.f8962.compute's own per-month emit predicate (a month
         with all three zero produces no grid row) — so a 1095-A whose every
@@ -4679,7 +4825,7 @@ class ReturnOrchestrator:
         computes f8962 at all when form_1095a is present, so the detail keys
         the spec reads are guaranteed available whenever this returns True."""
         block = scenario.form_1095a
-        if block is None:
+        if block is None or results.get(form_f8962.NOT_ELIGIBLE_KEY) is False:
             return False
         return any(
             m.premium or m.slcsp or m.aptc for m in block.months
