@@ -136,6 +136,16 @@ SOURCES: tuple[str, ...] = (
     'https://www.law.cornell.edu/uscode/text/26/164',
     '26 U.S.C. 199A(i) '
     'https://www.law.cornell.edu/uscode/text/26/199A',
+    '26 U.S.C. 170(b)(1)(I) as added by P.L. 119-21 sec. 70425(a), with '
+    'effective-date note sec. 70425(c); '
+    'https://www.law.cornell.edu/uscode/text/26/170',
+    '26 U.S.C. 170(b)(1)(G)(i)(I), taxable years beginning after December '
+    '31, 2017; https://www.law.cornell.edu/uscode/text/26/170',
+    'P.L. 119-21 sec. 70424(b) (effective-date note under 26 U.S.C. 170); '
+    'https://www.law.cornell.edu/uscode/text/26/170',
+    '26 U.S.C. 68(f) before its 2025 amendment, quoted in the Amendments '
+    'note, and P.L. 119-21 sec. 70111(c); '
+    'https://www.law.cornell.edu/uscode/text/26/68',
 )
 
 # The only deliberately not-applicable field for 2025 is
@@ -144,6 +154,16 @@ SOURCES: tuple[str, ...] = (
 # no such cap exists for 2025. OBBBA gives 2025 a real SALT phaseout
 # (threshold, rate, floor all attested); ss_wage_base is human-verified.
 NOT_APPLICABLE: dict[str, str] = {
+    "nonitemizer_gift_cap": (
+        'Sec. 70424(b) applies the amendment only to taxable years '
+        'beginning after December 31, 2025, so it does not apply to 2025.'
+    ),
+    "itemized_limitation_threshold": (
+        'Prior sec. 68(f) says the section does not apply to taxable years '
+        'beginning after December 31, 2017 and before January 1, 2026, and '
+        'the 2025 amendment applies only to years beginning after December '
+        '31, 2025, so 2025 has no reduction.'
+    ),
     "prior_year_salt_cap_floor": (
         'The limit for 2024 was a flat $10,000 ($5,000 MFS) with no '
         'income dependence; the income phasedown applies only to '
@@ -188,8 +208,8 @@ ATTESTED: dict[str, object] = {
     # TY2025 (see NOT_APPLICABLE). The 2020-2021 line-12b provision expired and
     # OBBBA's replacement (IRC §170(p)) does not begin until TY2026.
     "nonitemizer_charitable_cap": None,
-    "charitable_agi_floor_pct": None,
-    "charitable_cash_agi_limit_pct": None,
+    "charitable_agi_floor_pct": 0.0,
+    "charitable_cash_agi_limit_pct": 0.6,
     "nonitemizer_gift_cap": None,
     "itemized_limitation_threshold": None,
 
@@ -458,9 +478,4 @@ ATTESTED: dict[str, object] = {
     "aged_born_before": datetime.date(1961, 1, 2),
 }
 
-PENDING_TRANSCRIPTION: dict[str, str] = {
-    "charitable_agi_floor_pct": "awaiting independent transcription",
-    "charitable_cash_agi_limit_pct": "awaiting independent transcription",
-    "nonitemizer_gift_cap": "awaiting independent transcription",
-    "itemized_limitation_threshold": "awaiting independent transcription",
-}
+PENDING_TRANSCRIPTION: dict[str, str] = {}

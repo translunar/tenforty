@@ -162,6 +162,10 @@ PARAMS = FederalParams(
     charitable_agi_floor_pct=0.0,
     # 26 U.S.C. 170(b)(1)(G)(i): 60 percent of the contribution base, for tax
     # years from 2018 (P.L. 115-97 section 11023).
+    # Not reflected here: for 2021 a filer could elect a limit of 100 percent
+    # for cash gifts paid that year, except to supporting organizations and
+    # donor advised funds (P.L. 116-136 section 2205, as amended by P.L.
+    # 116-260 section 213). Issue 50 has to settle it.
     charitable_cash_agi_limit_pct=0.60,
     # The amended 26 U.S.C. 170(p) begins in 2026 (P.L. 119-21 section
     # 70424(b)).
