@@ -20,7 +20,7 @@ sub-dict (the orchestrator is responsible for providing these keys):
         per-line breakdown keys (see OUTPUTS[2025])
 
     schedule_results["sch_a"]  — Schedule A itemized total
-        "sch_a_line_17_total"  — line 17 total itemized deductions
+        "schedule_a_total"  — total itemized deductions, every year
         "sch_a_line_5e_salt_capped"
 
     schedule_results["sch_d"]  — Schedule D cap-gain/loss
@@ -425,7 +425,7 @@ def resolve_deductions(
     ``compute_spine``. ``taxable_income_before_qbi`` is floored at 0.
     """
     std_deduction = standard_deduction_for(scenario.config, params)
-    schedule_a_total = sch_a.get("sch_a_line_17_total", 0)
+    schedule_a_total = sch_a["schedule_a_total"] if sch_a else 0
 
     if schedule_a_total >= std_deduction:
         standard_deduction_amount = 0

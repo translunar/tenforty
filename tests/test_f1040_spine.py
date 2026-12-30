@@ -12,8 +12,8 @@ class SpineAssemblyTests(unittest.TestCase):
     def test_standard_deduction_selected_when_larger(self):
         scenario = make_simple_scenario()  # synthetic single W-2 only
         params = load(2025)
-        # No itemized inputs -> sch_a_line_17_total small -> standard applied.
-        schedule_results = {"sch_a": {"sch_a_line_17_total": 0}}
+        # No itemized inputs -> schedule_a_total small -> standard applied.
+        schedule_results = {"sch_a": {"schedule_a_total": 0}}
         out = compute_spine(scenario, params, schedule_results)
         self.assertEqual(out["standard_deduction"], 15_750)
         self.assertEqual(out["total_deductions"], 15_750)
@@ -29,7 +29,7 @@ class SpineAssemblyTests(unittest.TestCase):
         params = load(2025)
         qbi_deduction = 1500
         out = compute_spine(scenario, params,
-                            {"sch_a": {"sch_a_line_17_total": 0},
+                            {"sch_a": {"schedule_a_total": 0},
                              "f8995": {"qbi_deduction": qbi_deduction}})
         self.assertEqual(
             out["taxable_income_before_qbi_deduction"],
@@ -106,7 +106,7 @@ class QdcgtNetCapitalGainBugTests(unittest.TestCase):
 
         out = compute_spine(
             scenario, self.params,
-            {**schedule_results, "sch_a": {"sch_a_line_17_total": 0}},
+            {**schedule_results, "sch_a": {"schedule_a_total": 0}},
         )
         self.assertEqual(out["net_capital_gain"], 2_000)
 
@@ -173,7 +173,7 @@ class QdcgtNetCapitalGainBugTests(unittest.TestCase):
 
         out = compute_spine(
             scenario, self.params,
-            {**schedule_results, "sch_a": {"sch_a_line_17_total": 0}},
+            {**schedule_results, "sch_a": {"schedule_a_total": 0}},
         )
         self.assertEqual(out["net_capital_gain"], 1_200)
 
@@ -211,7 +211,7 @@ class Line10AdjustmentsPrintTests(unittest.TestCase):
                 out = compute_spine(
                     make_simple_scenario(), load(year),
                     {"sch_1": {"sch_1_line_26_total_adjustments": 158},
-                     "sch_a": {"sch_a_line_17_total": 0}})
+                     "sch_a": {"schedule_a_total": 0}})
                 self.assertEqual(out["adjustments"], 158)
                 self.assertEqual(
                     out["total_income"] - out["adjustments"], out["agi"])
@@ -226,7 +226,7 @@ class Line10AdjustmentsPrintTests(unittest.TestCase):
             with self.subTest(year=year):
                 out = compute_spine(
                     make_simple_scenario(), load(year),
-                    {"sch_a": {"sch_a_line_17_total": 0}})
+                    {"sch_a": {"schedule_a_total": 0}})
                 self.assertEqual(out["adjustments"], 0)
                 printed = self._filled_line_10(year, out)
                 self.assertEqual(printed["adjustments"], "0")

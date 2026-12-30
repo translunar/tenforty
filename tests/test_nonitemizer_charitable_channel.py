@@ -32,7 +32,7 @@ class NonitemizerCharitableChannelTests(unittest.TestCase):
         scenario = make_simple_scenario()
         scenario.config.year = 2021
         scenario.config.charitable_cash_nonitemizer = charitable
-        schedule_results = {"sch_a": {"sch_a_line_17_total": 0}}
+        schedule_results = {"sch_a": {"schedule_a_total": 0}}
 
         out = compute_spine(scenario, params, schedule_results)
 
@@ -41,7 +41,7 @@ class NonitemizerCharitableChannelTests(unittest.TestCase):
 
     def test_zero_field_byte_identical(self):
         params = load(2021)
-        schedule_results = {"sch_a": {"sch_a_line_17_total": 0}}
+        schedule_results = {"sch_a": {"schedule_a_total": 0}}
 
         scenario_default = make_simple_scenario()
         scenario_default.config.year = 2021
@@ -66,7 +66,7 @@ class NonitemizerCharitableChannelTests(unittest.TestCase):
         std_single = params.standard_deduction["single"]
         # Itemized total ABOVE the standard deduction -> itemizing selected.
         schedule_results = {
-            "sch_a": {"sch_a_line_17_total": std_single + 1000}
+            "sch_a": {"schedule_a_total": std_single + 1000}
         }
 
         scenario = make_simple_scenario()
@@ -84,7 +84,7 @@ class NonitemizerCharitableChannelTests(unittest.TestCase):
 
     def test_single_over_cap_refused(self):
         params = load(2021)
-        schedule_results = {"sch_a": {"sch_a_line_17_total": 0}}
+        schedule_results = {"sch_a": {"schedule_a_total": 0}}
 
         scenario = make_simple_scenario()
         scenario.config.year = 2021

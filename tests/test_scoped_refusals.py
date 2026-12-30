@@ -32,6 +32,8 @@ from tests.helpers import (
 
 # refusal name -> "tests.module::Class::test_method" that makes it fire.
 FIRING_PROOFS: dict[str, str] = {
+    "charitable_carryover_not_modeled":
+        "tests.test_itemized_rules_2026::GiftFloorTests::test_the_refusal_fires_from_a_loaded_return",
     "declines_eic_wrong_year":
         "tests.test_eic_2026_refusal::OtherYearsTests::test_the_answer_refuses_at_load_in_another_year",
     "ptc_answer_wrong_year":
@@ -526,6 +528,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "prior_year_salt_cap_reduced",
                 "schedule_c_not_materially_participating",
                 "qbi_minimum_participation_unanswered",
+                "charitable_carryover_not_modeled",
             ])
 
     def test_whole_return_entries_are_exactly_the_return_wide_ones(self):
@@ -541,7 +544,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "ptc_below_poverty_line",
              "ptc_income_based_enrollment",
              "prior_year_salt_cap_answer_wrong_year",
-             "prior_year_salt_cap_reduced"])
+             "prior_year_salt_cap_reduced",
+             "charitable_carryover_not_modeled"])
 
     def test_names_are_unique(self):
         names = [r.name for r in attestations._SCOPED_REFUSALS]

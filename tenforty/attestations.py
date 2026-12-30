@@ -2899,6 +2899,27 @@ _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Itemized deductions ---------------------------------------------------
+
+# Asked by name from the code that has the figures; no finished form records
+# these questions, so the stage passes never find an offender.
+_ITEMIZED_DEDUCTION_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="charitable_carryover_not_modeled",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_a", {}).get("gifts_over_limit", []),
+        message=lambda o: (
+            f"Your charitable gifts of ${o[0][0]:,.2f} are more than the "
+            f"${o[0][1]:,.2f} that can be deducted this year. The rest carry "
+            f"to later years, and so can gifts below this year's floor. "
+            f"tenforty does not work out that carryover. Prepare the return "
+            f"another way."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     _DEPRECIATION_SHAPE_REFUSALS + _DEPRECIATION_RESOLVER_REFUSALS
     + _DEPRECIATION_CONVENTION_REFUSALS + _DEPRECIATION_FORM_TRIGGER_REFUSALS
@@ -2909,6 +2930,7 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _PREMIUM_CREDIT_REFUSALS
     + _STATE_REFUND_REFUSALS
     + _PARTICIPATION_REFUSALS
+    + _ITEMIZED_DEDUCTION_REFUSALS
 )
 
 

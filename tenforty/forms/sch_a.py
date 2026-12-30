@@ -21,8 +21,13 @@ V1 scope notes (read before extending):
   3. Lines 15 (casualty) and 16 (other) are hardcoded to 0. Line 17's
      sum references them by variable, so wiring a future scenario field
      is a one-line edit.
+
+  4. ``schedule_a_total`` is the deduction, in every year. The line-numbered
+     keys belong to the 2021-2025 form. Its lines 14 and 17 have no place for
+     a floor on gifts, so a year with one leaves them out.
 """
 
+from tenforty.attestations import enforce_named_refusal
 from tenforty.params.federal import load as load_federal_params
 from tenforty.models import ItemizedDeductions, Scenario
 from tenforty.rounding import irs_round
@@ -110,17 +115,37 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
         + charity_carryover_line_13
     )
 
+    # The floor on gifts, 26 U.S.C. 170(b)(1)(I): a share of AGI, zero before
+    # 2026. Gifts over the percentage limit carry to later years, and gifts the
+    # floor disallows then carry too (170(d)(1)(C)), which is not modeled. That
+    # limit is not applied to a year without a floor (issue 50).
+    contribution_base = max(0, agi)
+    has_gift_floor = params.charitable_agi_floor_pct > 0
+    if has_gift_floor:
+        limit = contribution_base * params.charitable_cash_agi_limit_pct
+        if it.charitable_contributions > limit:
+            enforce_named_refusal(
+                "charitable_carryover_not_modeled",
+                {"sch_a": {"gifts_over_limit": [
+                    (it.charitable_contributions, limit)]}})
+    gift_floor = irs_round(contribution_base * params.charitable_agi_floor_pct)
+    deductible_gifts = max(0, line_14_charity_total - gift_floor)
+
     line_15_casualty = 0
     line_16_other = 0
 
-    line_17_total = (
+    schedule_a_total = (
         medical_deductible
         + line_7_taxes_total
         + line_10_interest_total
-        + line_14_charity_total
+        + deductible_gifts
         + line_15_casualty
         + line_16_other
     )
+    earlier_form_totals = {} if has_gift_floor else {
+        "sch_a_line_14_charity_total": line_14_charity_total,
+        "sch_a_line_17_total": schedule_a_total,
+    }
 
     return {
         **scenario.config.pdf_header(),
@@ -156,8 +181,8 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
         "sch_a_line_10_interest_total": line_10_interest_total,
         "sch_a_line_11_charity_cash": charity_cash_line_11,
         "sch_a_line_12_charity_noncash": charity_noncash_line_12,
-        "sch_a_line_14_charity_total": line_14_charity_total,
         "sch_a_line_15_casualty": line_15_casualty,
         "sch_a_line_16_other": line_16_other,
-        "sch_a_line_17_total": line_17_total,
+        "schedule_a_total": schedule_a_total,
+        **earlier_form_totals,
     }

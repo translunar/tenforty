@@ -50,7 +50,7 @@ class SeHealthComputeFlowTests(unittest.TestCase):
         sch_1_out = form_sch_1.compute(scenario, upstream={})
         schedule_results = {
             "sch_1": sch_1_out,
-            "sch_a": {"sch_a_line_17_total": 0},
+            "sch_a": {"schedule_a_total": 0},
         }
         spine = compute_spine(scenario, params, schedule_results)
         return sch_1_out, spine
@@ -149,7 +149,7 @@ class SeHealthCaPassthroughTests(unittest.TestCase):
         sch_1_out = form_sch_1.compute(scenario, upstream={})
         schedule_results = {
             "sch_1": sch_1_out,
-            "sch_a": {"sch_a_line_17_total": 0},
+            "sch_a": {"schedule_a_total": 0},
         }
         return compute_spine(scenario, params, schedule_results)
 
@@ -261,7 +261,7 @@ class SeHealthPtcGuardTests(unittest.TestCase):
         sch_1_out = form_sch_1.compute(scenario, upstream={})
         schedule_results = {
             "sch_1": sch_1_out,
-            "sch_a": {"sch_a_line_17_total": 0},
+            "sch_a": {"schedule_a_total": 0},
         }
         spine = compute_spine(scenario, params, schedule_results)
         return sch_1_out, spine
@@ -287,7 +287,7 @@ class SeHealthPtcGuardTests(unittest.TestCase):
         sch_1_out = form_sch_1.compute(scenario, upstream={})
         schedule_results = {
             "sch_1": sch_1_out,
-            "sch_a": {"sch_a_line_17_total": 0},
+            "sch_a": {"schedule_a_total": 0},
         }
         return sch_1_out, scenario, params, schedule_results
 

@@ -31,7 +31,7 @@ class ResolveDeductionsTests(unittest.TestCase):
         itemized = std + 40_000
         agi = 200_000
         res = resolve_deductions(
-            s, params, agi, sch_a={"sch_a_line_17_total": itemized},
+            s, params, agi, sch_a={"schedule_a_total": itemized},
         )
         self.assertFalse(res.standard_deduction_applied)
         self.assertEqual(res.total_deductions, itemized)
@@ -53,7 +53,7 @@ class ResolveDeductionsTests(unittest.TestCase):
         std = params.standard_deduction[s.config.filing_status.value]
         agi = 200_000
         res = resolve_deductions(
-            s, params, agi, sch_a={"sch_a_line_17_total": std},
+            s, params, agi, sch_a={"schedule_a_total": std},
         )
         self.assertFalse(res.standard_deduction_applied)
         self.assertEqual(res.standard_deduction_amount, 0)

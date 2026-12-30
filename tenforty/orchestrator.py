@@ -4231,7 +4231,7 @@ class ReturnOrchestrator:
     def _should_emit_sch_a(self, scenario: Scenario, results: dict) -> bool:
         """Emit Sch A when itemizing beats the standard deduction.
 
-        Runs sch_a.compute to get line 17 total and compares to the
+        Runs sch_a.compute to get the Schedule A total and compares to the
         standard deduction for the filing status. ``results`` must carry
         ``{"f1040": {...}}`` with ``agi`` (and ideally ``magi``) set, so
         the sales-tax gate and phaseout scope-out fire correctly.
@@ -4242,7 +4242,7 @@ class ReturnOrchestrator:
         if "agi" not in f1040:
             return False
         sch_a = form_sch_a.compute(scenario, upstream={"f1040": f1040})
-        total = sch_a.get("sch_a_line_17_total", 0)
+        total = sch_a["schedule_a_total"]
         from tenforty.forms import f1040_spine
         from tenforty.params.federal import load as _load_federal_params
         _params = _load_federal_params(scenario.config.year)
