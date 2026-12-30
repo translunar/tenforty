@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING
 
+from tenforty.ca_minimum_tax_items import adjustment_limits
 from tenforty.forms import f540, sch_p_540
 from tenforty.models import FilingStatus
 from tenforty.params import california
@@ -29,6 +30,9 @@ _ADDED_BACK = (
     ("3", "property taxes"),
     ("4", "home equity interest"),
     ("5", "miscellaneous deductions"),
+    ("8", "business depreciation, as an upper limit on line 8"),
+    ("11", "rentals and other passive activities, as an upper limit on line "
+           "11"),
     ("16", "operating loss"),
 )
 
@@ -126,20 +130,37 @@ def _loss_note(lines: Mapping[str, int], params: "StatusView",
 def _attach_note(lines: Mapping[str, int],
                  child_questions: list[str] | None) -> str | None:
     """Who Must File: line 21 is more than line 22, with an entry on line 4 or
-    lines 7 to 13. The other reasons cannot apply here: a return that owes the
-    tax is refused, and tenforty takes at most two credits, neither of them in
-    Part III Section A1, A2 or C."""
-    if lines["21"] <= lines["22"] or not lines["4"]:
+    lines 7 to 13. The other reasons cannot apply here:
+
+    - A return that owes the tax is refused.
+    - tenforty takes at most two credits, neither of them in Part III
+      Section A1, A2 or C.
+    - If the real total of lines 7 to 13 is negative, the tax without it is
+      still nothing: none is owed even with depreciation at its upper limit.
+    """
+    upper_limits = [n for n in ("8", "11") if lines[n]]
+    if lines["21"] <= lines["22"] or not (lines["4"] or upper_limits):
         return None
+    reasons = [text for n, text in (
+        ("4", "home equity interest on line 4"),
+        ("8", "business depreciation on line 8"),
+        ("11", "a rental or other passive activity on line 11")) if lines[n]]
     listed = "\n".join(f"  Line {n}: {amount:,}"
                        for n, amount in lines.items() if amount)
     note = (
         f"Schedule P (540) must be attached to this California return, and "
         f"tenforty does not produce it. No alternative minimum tax is owed. "
         f"The schedule is required because line 21 is more than line 22 and "
-        f"there is home equity interest on line 4. Prepare it by hand and "
-        f"attach it. Lines not listed are zero; Part III (credits) is not "
-        f"worked out here.\n{listed}")
+        f"there is {' and '.join(reasons)}. Prepare it by hand and attach it. "
+        f"Lines not listed are zero; Part III (credits) is not worked out "
+        f"here.\n{listed}")
+    if upper_limits:
+        note += (
+            f"\n  Line {' and line '.join(upper_limits)}: this is an upper "
+            f"limit. Work out the real figure, which can be negative, and "
+            f"then the lines after it. If line 21 is then not more than line "
+            f"22, or the real figure is zero with nothing on line 4, the "
+            f"schedule need not be attached.")
     if child_questions is not None:
         note += ("\n  Line 22 is the lower exemption for some filers under "
                  "24. It counts wages only as earned income.")
@@ -186,12 +207,22 @@ class _Outcome:
 
 
 def _work_out(scenario: "Scenario", ca540: "CA540Return", ca_results: Mapping,
-              params: "StatusView", excluded: int) -> _Outcome:
+              federal_results: Mapping, params: "StatusView",
+              *, exclude_business: bool) -> _Outcome:
     config = scenario.config
-    lines = sch_p_540.compute(
-        ca_results, ca540, params, itemized=_itemized(
-            ca_results, ca540, config.year, config.filing_status),
-        excluded_business_income=excluded)
+    itemized = _itemized(
+        ca_results, ca540, config.year, config.filing_status)
+    income = (_business_income(scenario, ca_results, federal_results)
+              if exclude_business else 0)
+
+    def compute(line_8: int = 0, line_11: int = 0) -> dict[str, int]:
+        return sch_p_540.compute(
+            ca_results, ca540, params, itemized=itemized, depreciation=line_8,
+            passive_activities=line_11, excluded_business_income=income)
+
+    lines = compute(*adjustment_limits(
+        scenario, ca540, federal_results, business_excluded=exclude_business,
+        other_adjustment=bool(compute()["16"])))
     questions = _child_questions(config, ca540, params.status)
     if questions is None or lines["26"]:
         return _Outcome(lines, questions)
@@ -222,16 +253,18 @@ def check(scenario: "Scenario", ca540: "CA540Return", ca_results: Mapping,
                 f"them.")
         under_limit = False
 
-    income = _business_income(scenario, ca_results, federal_results)
-    outcome = _work_out(
-        scenario, ca540, ca_results, params, income if under_limit else 0)
+    def work_out(exclude_business: bool) -> _Outcome:
+        return _work_out(scenario, ca540, ca_results, federal_results, params,
+                         exclude_business=exclude_business)
+
+    outcome = work_out(bool(under_limit))
     lines = outcome.lines
     if not outcome.owed:
         note = _attach_note(lines, outcome.child_questions)
         return {RESULT_KEY: lines, **({ATTACH_KEY: (note,)} if note else {})}
 
-    if under_limit is None and income and not _work_out(
-            scenario, ca540, ca_results, params, income).owed:
+    if (under_limit is None and scenario.schedule_c_businesses
+            and not work_out(True).owed):
         raise NotImplementedError(
             f"{_owed(lines)} A small business can be left out of that tax, "
             f"and then this return would owe none. Answer true or false in "
@@ -242,12 +275,17 @@ def check(scenario: "Scenario", ca540: "CA540Return", ca_results: Mapping,
     message = (_child_refusal(lines, outcome.child_questions)
                if outcome.child_decides else _refusal(lines))
     message += _loss_note(lines, params, outcome.exemption_limit)
+    if lines["8"] or lines["11"]:
+        message += (
+            "\nAn upper limit is the most the adjustment can be, not the real "
+            "figure. With the real one, the tax may not be owed.")
     has_business = (scenario.schedule_c_businesses or scenario.schedule_k1s
-                    or scenario.rental_properties)
+                    or scenario.s_corp_return or scenario.rental_properties)
     if has_business and under_limit is not False:
         message += (
             f"\nThe real tax may be lower. Schedule P leaves out business "
             f"income (line 17) when gross receipts from all your businesses "
             f"are less than ${limit:,}. Of that income, tenforty can count "
-            f"only Schedule C profit, here ${income:,}.")
+            f"only Schedule C profit, here "
+            f"${_business_income(scenario, ca_results, federal_results):,}.")
     raise NotImplementedError(message)

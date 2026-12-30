@@ -1180,6 +1180,11 @@ def compute_spine(
     # Form 8582 line 11 oracle — allowed passive loss.
     # Key: "f8582_line_11_allowed_loss" from forms.f8582.compute.
     f8582_line_11_oracle = f8582.get("f8582_line_11_allowed_loss", 0)
+    # The current-year net passive loss, for California's minimum tax check. A
+    # return with a prior-year loss or a disallowed one is refused earlier.
+    f8582_net_passive_loss = max(
+        0, f8582.get("f8582_line_1b_activities_with_loss", 0)
+        - f8582.get("f8582_line_1a_activities_with_income", 0))
 
     # Form 8959 required gate: True if any f8959 tax was computed.
     f8959_required = bool(f8959_tax_total)
@@ -1357,4 +1362,5 @@ def compute_spine(
         "f8995_line_15_oracle": f8995_line_15_oracle,
         # Form 8582 oracle
         "f8582_line_11_oracle": f8582_line_11_oracle,
+        "f8582_net_passive_loss": f8582_net_passive_loss,
     }

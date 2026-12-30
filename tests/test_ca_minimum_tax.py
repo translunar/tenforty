@@ -6,12 +6,15 @@ instructions and the official tax table before the code ran.
 
 import contextlib
 import dataclasses
+import inspect
 import io
 import unittest
+from unittest import mock
 
 from tenforty import __main__, ca_minimum_tax
+from tenforty.forms import f540
 from tenforty.models import (
-    FilingStatus, Form1099INT, ItemizedDeductions, ScheduleCBusiness)
+    CA540Return, FilingStatus, Form1099INT, ItemizedDeductions, ScheduleCBusiness)
 from tenforty.orchestrator import _ca540_to_yaml_dict
 from tenforty.scenario import _load_ca540
 from tests._ca_emit_helpers import emit_ca, make_ca_scenario
@@ -327,6 +330,32 @@ class SchedulePRequiredTests(unittest.TestCase):
                 with contextlib.redirect_stdout(out):
                     __main__._print_california_notes(results)
                 self.assertEqual("Schedule P (540)" in out.getvalue(), printed)
+
+
+class CreditTests(unittest.TestCase):
+    """"More than two credits" is a reason to attach Schedule P, and so is any
+    credit in its Part III Section A1, A2 or C. The note leaves both out,
+    because a return can claim only the pass-through entity credit (Section B).
+
+    If this fails, a credit was added or turned on: decide whether
+    `ca_minimum_tax._attach_note` must count it before changing the test."""
+
+    def test_the_pass_through_entity_credit_is_the_only_one(self):
+        self.assertEqual({"ptet_credit"}, {
+            f.name for f in dataclasses.fields(CA540Return)
+            if "credit" in f.name})
+        self.assertEqual({"renter_credit_eligible"}, {
+            name for name in inspect.signature(f540.compute).parameters
+            if "credit" in name})
+        with mock.patch.object(
+                f540, "compute", side_effect=f540.compute) as compute:
+            results, _ = emit_ca(filer(2025, 60_000.0))
+        self.assertNotIn("renter_credit_eligible", compute.call_args.kwargs)
+        # The exemption credit (line 32) is not in the schedule's table.
+        self.assertEqual({"f540_renter_credit", "f540_ptet_credit"}, {
+            key for key in results if key.startswith("f540_")
+            and key.endswith("_credit")} - {"f540_exemption_credit"})
+        self.assertEqual(results["f540_renter_credit"], 0)
 
 
 if __name__ == "__main__":

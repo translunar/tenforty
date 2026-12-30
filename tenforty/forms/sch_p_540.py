@@ -58,11 +58,13 @@ def part_ii_lines(amti: int, regular_tax: int, params: "StatusView",
 
 def compute(ca_results: Mapping, ca540: "CA540Return",
             params: "StatusView", *, itemized: bool,
+            depreciation: int = 0, passive_activities: int = 0,
             excluded_business_income: int = 0) -> dict[str, int]:
     """Lines 1 to 26, keyed by line number. Line 26 is the tax owed.
 
     ``ca_results`` holds the finished Schedule CA and Form 540 amounts.
     ``itemized`` is whether Form 540 line 18 is the itemized deduction.
+    ``depreciation`` and ``passive_activities`` are lines 8 and 11.
     ``excluded_business_income`` is what line 17 takes out, as a positive
     amount.
     """
@@ -86,6 +88,7 @@ def compute(ca_results: Mapping, ca540: "CA540Return",
         lines["18"] = part_ii("29") - part_ii("28")
     else:
         lines["1"] = deduction
+    lines["8"], lines["11"] = depreciation, passive_activities
     lines["14"] = sum(lines[str(n)] for n in range(1, 14))
     # Form 540 line 19 stops at zero; Schedule P wants the loss.
     lines["15"] = (ca_results["f540_taxable_income"]
