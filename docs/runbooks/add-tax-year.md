@@ -111,6 +111,12 @@ forms and earlier years, only a rendered-position read is evidence.
 Check: `pytest tests/test_mapping_fields_on_template.py
 tests/test_mapping_printed_lines.py` green.
 
+From 2026, `tenforty/form_1040_sources.py` refuses a Form 1040 line whose
+amount comes from a form that is not in the return. Forms that feed Schedule 1
+or Schedule 2 are not covered yet: they rely on their own emit gates. When a
+year's Schedule 1 or Schedule 2 mapping lands, give its lines the same check
+(for Schedule 2: Forms 8959 and 8962, and Schedule SE).
+
 RENUMBERING TRAP (the reason the marker-probe is mandatory for CHANGED
 forms): the IRS reassigns EXISTING field names to different lines between
 years, so a mapped path can EXIST on the new template at the WRONG line.
