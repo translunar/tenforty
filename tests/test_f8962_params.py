@@ -1,6 +1,15 @@
+import dataclasses
 import unittest
 
 from tenforty.params.f8962 import F8962Params, load
+
+
+def _denies_the_credit_at_exactly_400(params) -> bool:
+    """The law denies the credit only ABOVE 400% of the poverty line, and
+    compute reads that off line 5 being 401. A year whose worksheet also
+    enters 401 at exactly 400% would deny it to a filer who is allowed it."""
+    return (params.credit_income_ceiling_applies
+            and params.line5_400_boundary_inclusive)
 
 
 class F8962ParamsTests(unittest.TestCase):
@@ -29,6 +38,29 @@ class F8962ParamsTests(unittest.TestCase):
         for year in (2022, 2023, 2024, 2025):
             with self.subTest(year=year):
                 self.assertIs(load(year).line5_400_boundary_inclusive, False)
+
+    def test_no_year_denies_the_credit_at_exactly_400(self):
+        from tenforty import years as year_manifest
+        for year in year_manifest.amendable_federal_years():
+            with self.subTest(year=year):
+                self.assertFalse(_denies_the_credit_at_exactly_400(load(year)))
+
+    def test_denying_at_exactly_400_is_caught(self):
+        self.assertTrue(_denies_the_credit_at_exactly_400(dataclasses.replace(
+            load(2025), credit_income_ceiling_applies=True,
+            line5_400_boundary_inclusive=True)))
+
+    def test_repayment_limited_agrees_with_the_bands(self):
+        # An empty table must never be what signals full repayment: it could
+        # also mean "not transcribed".
+        from tenforty import years as year_manifest
+        for year in year_manifest.amendable_federal_years():
+            p = load(year)
+            with self.subTest(year=year):
+                self.assertIs(p.repayment_limited,
+                              all(p.repayment_caps.values()))
+                self.assertIs(p.repayment_limited,
+                              any(p.repayment_caps.values()))
 
     def test_applicable_figure_domain_edges_declared(self):
         for year in (2021, 2022, 2023, 2024, 2025):

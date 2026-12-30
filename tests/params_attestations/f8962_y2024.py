@@ -19,6 +19,15 @@ SOURCES: tuple[str, ...] = (
     "instructions (repayment limitation, single filing status).",
     "https://www.irs.gov/pub/irs-prior/i8962--2024.pdf, Worksheet 2 "
     "(line 5 400%-FPL boundary determination).",
+    '26 U.S.C. 36B(c)(1)(A),(E) '
+    'https://www.law.cornell.edu/uscode/text/26/36B; Instructions for '
+    "Form 8962 (2024), Line 5 (PDF p.9, 'Enter 401 here and on line 5' "
+    'when income is more than 400% of poverty line) '
+    'https://www.irs.gov/pub/irs-prior/i8962--2024.pdf',
+    '26 U.S.C. 36B(f)(2)(B) '
+    'https://www.law.cornell.edu/uscode/text/26/36B; Instructions for '
+    'Form 8962 (2024), Table 5 Repayment Limitation for line 28 (PDF '
+    'p.17) https://www.irs.gov/pub/irs-prior/i8962--2024.pdf',
 )
 
 ATTESTED: dict[str, object] = {
@@ -41,6 +50,8 @@ ATTESTED: dict[str, object] = {
     # the federal poverty line. Enter 401 here and on line 5 of Form
     # 8962." — strict: exactly 400% leaves line 5 at 400.
     "line5_400_boundary_inclusive": False,
+    "credit_income_ceiling_applies": False,
+    "repayment_limited": True,
     # Line 28 repayment limitation table, single filing status:
     # <200% FPL -> $375; <300% -> $950; <400% -> $1,575; >=400% -> no limit.
     "repayment_caps": {

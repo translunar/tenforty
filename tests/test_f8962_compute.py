@@ -19,6 +19,8 @@ def _params(unemployment_rule=False, line5_400_boundary_inclusive=False):
         repayment_caps={"single": ((200, 350), (300, 900), (400, 1500))},
         unemployment_rule=unemployment_rule,
         line5_400_boundary_inclusive=line5_400_boundary_inclusive,
+        credit_income_ceiling_applies=False,
+        repayment_limited=True,
     )
 
 
@@ -156,6 +158,8 @@ class F8962ComputeTests(unittest.TestCase):
             repayment_caps={"single": ((200, 350), (300, 900), (400, 1500))},
             unemployment_rule=False,
             line5_400_boundary_inclusive=False,
+            credit_income_ceiling_applies=False,
+            repayment_limited=True,
         )
         b = _block({i: (250.0, 300.0, 200.0) for i in range(12)})
         r = compute(b, 31_257.0, 2024, params, **_SINGLE)

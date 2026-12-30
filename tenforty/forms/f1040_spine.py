@@ -649,7 +649,8 @@ def compute_spine(
     # value defaults to 0 so no-block scenarios are numerically unperturbed.
     f8962 = schedule_results.get("f8962", {})
     f8962_net_ptc = f8962.get("f8962_line_26_net_ptc", 0)
-    f8962_repayment = f8962.get("f8962_line_29_repayment", 0)
+    f8962_repayment = (
+        f8962["f8962_repayment_to_schedule_2"] if f8962 else 0)
 
     # -----------------------------------------------------------------------
     # Page 1 — Income + Adjustments → AGI (shared preamble)
@@ -1046,7 +1047,9 @@ def compute_spine(
             - max(0, _total_premiums - sch_1_line_17_se_health)
         )
         _year = scenario.config.year
-        _probe = form_f8962.compute(
+        # `figures`, not `compute`: this income is a trial value, so it must
+        # not pose the eligibility questions.
+        _probe = form_f8962.figures(
             block=_block, magi=_probe_magi, year=_year,
             params=params_f8962.load(_year),
             filing_status=scenario.config.filing_status,

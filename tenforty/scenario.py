@@ -137,7 +137,9 @@ _KNOWN_TOP_LEVEL_KEYS: frozenset[str] = frozenset(
 
 # Keys recognized inside the form_1095a block and inside each month row.
 _KNOWN_FORM_1095A_KEYS: frozenset[str] = frozenset(
-    {"months", "received_unemployment_2021", "tax_exempt_interest"})
+    {"months", "received_unemployment_2021", "tax_exempt_interest",
+     "ptc_no_income_based_enrollment",
+     "ptc_below_poverty_line_exception_met"})
 _KNOWN_FORM_1095A_MONTH_KEYS: frozenset[str] = frozenset(
     {"premium", "slcsp", "aptc"})
 
@@ -1164,10 +1166,17 @@ def _load_form_1095a(data: dict | None, config: TaxReturnConfig) -> Form1095A | 
             f"{stated!r}. Remove the key: tax-exempt interest is entered on "
             f"the 1099-INT or 1099-DIV.") from None
 
+    answers = {
+        key: (None if data.get(key) is None
+              else _load_stated_bool(data[key], f"form_1095a.{key}"))
+        for key in ("ptc_no_income_based_enrollment",
+                    "ptc_below_poverty_line_exception_met")}
+
     return Form1095A(
         months=months,
         received_unemployment_2021=received_unemployment_2021,
         tax_exempt_interest=tax_exempt_interest,
+        **answers,
     )
 
 

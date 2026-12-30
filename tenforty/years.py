@@ -50,6 +50,14 @@ NATIVE_SPINE_STATUSES: dict[int, tuple[str, ...]] = {
 FORM_1040_LIVED_APART_BOX_FIRST_YEAR: int = 2025
 
 
+# First tax year tenforty asks each Form 8962 eligibility question. Kept here
+# because they decide what is asked, not an amount. The first follows P.L.
+# 119-21 section 71304. The poverty-line rule is older than 2026; only asking
+# about it is new, and issue 51 lowers this year for the earlier returns.
+PTC_ENROLLMENT_QUESTION_FIRST_YEAR: int = 2026
+PTC_POVERTY_LINE_QUESTION_FIRST_YEAR: int = 2026
+
+
 def form_1040_prints_lived_apart_box(year: int) -> bool:
     """True iff that year's Form 1040 prints the MFS/HOH lived-apart box."""
     return year >= FORM_1040_LIVED_APART_BOX_FIRST_YEAR
