@@ -293,6 +293,32 @@ class NegativeControl8959Tests(unittest.TestCase):
                          "Additional Medicare Tax on Self-Employment Income")
 
 
+class ShiftedTextTests(unittest.TestCase):
+    """Another poppler version may report text a little higher or lower."""
+
+    def test_two_points_in_any_direction_change_no_result(self):
+        real = engine._read
+        for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2), (0, -1)):
+            def shifted(template, mtime, dx=dx, dy=dy):
+                form = real(template, mtime)
+                return engine.Form(tuple(tuple(
+                    dataclasses.replace(w, x0=w.x0 + dx, x1=w.x1 + dx,
+                                        y0=w.y0 + dy, y1=w.y1 + dy)
+                    for w in page) for page in form.words), form.fields)
+
+            result = unittest.TestResult()
+            suite = unittest.TestSuite()
+            for case in (PrintedLineGateTests, NegativeControl1040Tests,
+                         NegativeControl8959Tests):
+                suite.addTests(
+                    unittest.TestLoader().loadTestsFromTestCase(case))
+            with mock.patch.object(engine, "_read", shifted):
+                suite.run(result)
+            with self.subTest(dx=dx, dy=dy):
+                self.assertEqual(result.testsRun, 3)
+                self.assertEqual(result.failures + result.errors, [])
+
+
 class MissingToolTests(unittest.TestCase):
     def test_the_gate_fails_and_never_skips_without_pdftotext(self):
         engine._read.cache_clear()

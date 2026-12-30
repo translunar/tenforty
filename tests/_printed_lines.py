@@ -37,7 +37,7 @@ _LEADER = re.compile(r"^[.\s]*$")
 _BESIDE_AMOUNT = {"(", ")", "$"}      # printed between a number and its field
 _EDGE = 3.0           # pt: text and field edges that touch may overlap this far
 _SAME_COLUMN = 5.0    # pt: fields or labels whose left edges differ by less
-_SAME_ROW = 3.0       # pt: words whose bottoms differ by less share a row
+_SAME_ROW = 4.0       # pt: words whose bottoms differ by less share a row
 _WRAP_ROWS = 3        # rows a caption may wrap over
 _WORD_GAP = 8.0       # pt: a wider gap ends a run of caption words
 
@@ -241,9 +241,12 @@ def _rows(words) -> list[list[Word]]:
 
 
 def _left_of(form: Form, field: Field) -> list[Word]:
-    return sorted((w for w in form.words[field.page]
-                   if _on_row(w, field.middle) and w.x1 <= field.x0 + _EDGE),
-                  key=lambda w: w.x0)
+    """The words left of a field in reading order. A wrapped caption can put
+    two rows level with one field."""
+    return [w for row in _rows(
+        w for w in form.words[field.page]
+        if _on_row(w, field.middle) and w.x1 <= field.x0 + _EDGE)
+        for w in row]
 
 
 def _field_between(form: Form, field: Field, x0: float, x1: float) -> bool:
@@ -255,7 +258,8 @@ def _field_between(form: Form, field: Field, x0: float, x1: float) -> bool:
 def _number_beside(form: Form, field: Field) -> Word | None:
     """The line number printed beside a field: the nearest thing on its
     left, with nothing but "(" or "$" between them."""
-    left = [w for w in _left_of(form, field) if w.text not in _BESIDE_AMOUNT]
+    left = sorted((w for w in _left_of(form, field)
+                   if w.text not in _BESIDE_AMOUNT), key=lambda w: w.x0)
     if not left or not _LINE.match(left[-1].text):
         return None
     if _field_between(form, field, left[-1].x1, field.x0):
@@ -424,19 +428,20 @@ def _caption(form: Form, field: Field, side: str) -> list[list[Word]]:
                       and row[0].x0 - _EDGE <= w.x0 < stop)
         return [row + [w for r in below[:n] for w in r]
                 for n in range(_WRAP_ROWS)]
-    row = _left_of(form, field)
-    if not row:
-        return []
-    run = [row[-1]]
-    for word in reversed(row[:-1]):
-        if run[0].x0 - word.x1 > _WORD_GAP and not _field_between(
-                form, field, word.x1, run[0].x0):
-            break
-        run.insert(0, word)
-    above = _rows(w for w in page if w.y0 >= run[0].y1 - _EDGE
-                  and run[0].x0 - _EDGE <= w.x0 < field.x0)
-    return [row] + [[w for r in above[len(above) - n:] for w in r] + run
-                    for n in range(1, _WRAP_ROWS)]
+    readings = []
+    for row in reversed(_rows(_left_of(form, field))):
+        run = [row[-1]]
+        for word in reversed(row[:-1]):
+            if run[0].x0 - word.x1 > _WORD_GAP and not _field_between(
+                    form, field, word.x1, run[0].x0):
+                break
+            run.insert(0, word)
+        above = _rows(w for w in page if w.y0 >= run[0].y1 - _EDGE
+                      and run[0].x0 - _EDGE <= w.x0 < field.x0)
+        readings += [row] + [
+            [w for r in above[len(above) - n:] for w in r] + run
+            for n in range(1, _WRAP_ROWS)]
+    return readings
 
 
 def _caption_matches(form: Form, field: Field, words: str, side: str) -> bool:
