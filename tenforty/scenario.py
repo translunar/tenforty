@@ -1822,6 +1822,10 @@ def _validate_scenario_config(
     validate_load_time(cfg)
     validate_sche_1099_answers(cfg)
     validate_third_party_designee(cfg)
+    if cfg.declines_eic is not None and not isinstance(cfg.declines_eic, bool):
+        raise ValueError(
+            f"config.declines_eic must be true, false, or null; got "
+            f"{cfg.declines_eic!r}")
 
     # has_foreign_accounts=True is an immediate NotImplementedError regardless
     # of trigger predicate — there is no scenario context that makes a foreign

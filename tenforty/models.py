@@ -627,6 +627,12 @@ class TaxReturnConfig:
     # designee name / phone / PIN cells are unmodeled. The CA 540 already
     # hardwires "No" in its presentation layer; this field only gates True.
     third_party_designee: bool | None = None
+    # Form 1040 line 27c (TY2026), "If you do not want to claim the EIC, check
+    # here". True = the filer does not want the credit, or knows they do not
+    # qualify. None = unstated. Only the filer sets this: declining can give up
+    # money they are owed, so nothing may default or infer it. California's own
+    # earned income credit is separate and never reads it.
+    declines_eic: bool | None = None
     # Schedule E page 1 lines A and B (federal TY2022+): "Did you make any
     # payments that would require you to file Form(s) 1099?" and "If 'Yes,' did
     # you or will you file required Form(s) 1099?". None = UNSTATED (boxes left

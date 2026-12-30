@@ -29,6 +29,7 @@ from decimal import Decimal
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
+from tenforty import years as _years
 from tenforty.models import (
     FORM_3115_ASSET_ACCOUNTS, PERSONAL_PROPERTY_CLASSES,
     REAL_PROPERTY_CLASSES, SUPPORTED_RECOVERY_CLASSES, EntityType,
@@ -2672,12 +2673,37 @@ _TAX_EXEMPT_INTEREST_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Declining the earned income credit ------------------------------------
+
+def _declines_eic_in_another_year(s: Scenario) -> list[int]:
+    if (s.config.declines_eic is None
+            or s.config.year in _years.EIC_DECLINABLE_YEARS):
+        return []
+    return [s.config.year]
+
+
+_EIC_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="declines_eic_wrong_year",
+        stage="load",
+        offenders=_declines_eic_in_another_year,
+        message=lambda o: (
+            f"config.declines_eic is stated on a tax year {_join(o)} return, "
+            f"but tenforty supports declining the Earned Income Credit only "
+            f"for tax year {_years.describe(_years.EIC_DECLINABLE_YEARS)}. "
+            f"Remove declines_eic."),
+        whole_return=True,
+    ),
+)
+
+
 _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     _DEPRECIATION_SHAPE_REFUSALS + _DEPRECIATION_RESOLVER_REFUSALS
     + _DEPRECIATION_CONVENTION_REFUSALS + _DEPRECIATION_FORM_TRIGGER_REFUSALS
     + _PASSIVE_LOSS_REFUSALS + _SCHEDULE_E_PRINT_REFUSALS
     + _FORM_3115_REFUSALS + _DIRECT_DEPOSIT_REFUSALS
     + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
+    + _EIC_REFUSALS
 )
 
 

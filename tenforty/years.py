@@ -85,6 +85,12 @@ def native_eic_supports(year: int, status_value: str) -> bool:
     return status_value in NATIVE_EIC_STATUSES.get(year, ())
 
 
+# Tax years in which a filer may state `declines_eic`, which checks the Form
+# 1040 box for not claiming the credit (line 27c) and lifts that year's
+# refusal of returns that may qualify for it.
+EIC_DECLINABLE_YEARS: tuple[int, ...] = (2026,)
+
+
 # Full California pipeline: 540 compute + PDF emit + divergence catalog.
 CALIFORNIA_YEARS: tuple[int, ...] = (2021, 2022, 2023, 2024, 2025)
 

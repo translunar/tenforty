@@ -1373,7 +1373,25 @@ _EIC_NOT_MODELED: dict[int, str] = {
         "are permanently out of scope. Computing without the credit could "
         "understate the refund, so this return is refused. File this return "
         "by hand."),
+    2026: (
+        "eic_2026_schedule_3a_not_modeled: this return may qualify for the "
+        "Earned Income Credit (EIC). For 2026 the credit requires Schedule "
+        "3-A, which is not final and which tenforty does not support. This "
+        "test is deliberately broad, so you may not qualify. You have two "
+        "choices. (1) If you may want the credit, wait until tenforty "
+        "supports Schedule 3-A. (2) If you do not want the credit, or know "
+        "that you do not qualify, set `declines_eic: true` under `config` in "
+        "the scenario. That checks Form 1040 line 27c and claims no credit. "
+        "If you do qualify, declining may give up money you are owed."),
 }
+
+
+def declines_eic(config: TaxReturnConfig) -> bool:
+    """The filer declined the EIC, in a year whose Form 1040 lets them.
+    Exactly True: a scenario built in code skips the loader's type check."""
+    from tenforty import years as year_manifest
+    return (config.declines_eic is True
+            and config.year in year_manifest.EIC_DECLINABLE_YEARS)
 
 
 def refuse_eic_not_modeled(scenario: Scenario) -> None:
@@ -1383,9 +1401,10 @@ def refuse_eic_not_modeled(scenario: Scenario) -> None:
     ``eic_possible``, which leans toward refusing. Runs after
     ``refuse_dependents`` and ``refuse_eic_with_child_candidate`` in the
     compute core and the emit chokepoint, so a return those refuse names that
-    year-independent cause."""
+    year-independent cause. A filer who declined the credit is let through."""
     message = _EIC_NOT_MODELED.get(scenario.config.year)
-    if message is None or not eic_possible(scenario):
+    if (message is None or declines_eic(scenario.config)
+            or not eic_possible(scenario)):
         return
     raise NotImplementedError(message)
 
@@ -1624,7 +1643,10 @@ class ReturnOrchestrator:
         # empty for good (ruling R-S8-21): those returns refuse ahead of this
         # predicate (refuse_eic_not_modeled), so that row is
         # refusal-terminal, never native, and takes no workbook route.
+        # A declined credit needs no native EIC. This replaces the EIC clause
+        # only: the status check above still decides who is on the spine.
         return (year_manifest.native_eic_supports(year, status)
+                or declines_eic(effective_scenario.config)
                 or not eic_possible(effective_scenario))
 
 
@@ -4398,6 +4420,9 @@ class ReturnOrchestrator:
         # upstream); unstated leaves the pair blank.
         if scenario.config.third_party_designee is False:
             values["third_party_designee_no"] = True
+        # Line 27c. Absent unless the filer declined the credit.
+        if declines_eic(scenario.config):
+            values["eic_declined"] = True
         if aged_born_before is not None:
             values.update(form_1040_age_box_values(
                 scenario.config, aged_born_before))
