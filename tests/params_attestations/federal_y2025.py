@@ -132,6 +132,8 @@ SOURCES: tuple[str, ...] = (
     "(irs.gov/pub/irs-pdf/p596.pdf): Rules 1, 6, 11, 15, EIC Eligibility "
     "Checklist (p. 24), EIC Table (pp. 29-40) — cross-check of the eic_* "
     "zero-children fields.",
+    '26 U.S.C. 164(b)(6) '
+    'https://www.law.cornell.edu/uscode/text/26/164',
 )
 
 # The only deliberately not-applicable field for 2025 is
@@ -140,6 +142,11 @@ SOURCES: tuple[str, ...] = (
 # no such cap exists for 2025. OBBBA gives 2025 a real SALT phaseout
 # (threshold, rate, floor all attested); ss_wage_base is human-verified.
 NOT_APPLICABLE: dict[str, str] = {
+    "prior_year_salt_cap_floor": (
+        'The limit for 2024 was a flat $10,000 ($5,000 MFS) with no '
+        'income dependence; the income phasedown applies only to '
+        'years beginning after 12/31/2024.'
+    ),
     "nonitemizer_charitable_cap": (
         "No non-itemizer charitable cash deduction exists for TY2025. The "
         "temporary CARES/TCDTRA provision (Form 1040 line 12b, up to $300 "
@@ -304,6 +311,7 @@ ATTESTED: dict[str, object] = {
 
     # prior_year_salt_cap: a 2025 return looks back to the 2024 SALT cap.
     # TY2024 cap = $10,000 ($5,000 MFS). Source: 2024 Instructions for Sch A.
+    "prior_year_salt_cap_floor": None,
     "prior_year_salt_cap": {
         "single": 10000,
         "married_filing_jointly": 10000,

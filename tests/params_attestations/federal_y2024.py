@@ -71,6 +71,8 @@ SOURCES: tuple[str, ...] = (
     "QSS QBI (§199A) threshold adjudicated by Juno against Rev. Proc. 2023-34 "
     "§3.27 verbatim, 2026-07-11: QSS falls under 'All Other Returns' "
     "($191,950), not the MFJ row — a Layer-1 attestation catch of a params bug.",
+    '26 U.S.C. 164(b)(6) '
+    'https://www.law.cornell.edu/uscode/text/26/164',
 )
 
 # Fields that are None because they are DELIBERATELY NOT APPLICABLE for this
@@ -78,6 +80,11 @@ SOURCES: tuple[str, ...] = (
 # the two. (ss_wage_base was a couldn't-source None; it is now human-verified
 # by Juno and carries a real value.)
 NOT_APPLICABLE: dict[str, str] = {
+    "prior_year_salt_cap_floor": (
+        'The limit for 2023 was a flat $10,000 ($5,000 MFS) with no '
+        'income dependence; the income phasedown applies only to '
+        'years beginning after 12/31/2024.'
+    ),
     "salt_phaseout_threshold": "No SALT phaseout under the 2024 flat cap (IRC §164(b)(6)); the phaseout regime begins with OBBBA in 2025.",
     "salt_phaseout_rate": "No phaseout rate under the 2024 flat cap — no income-based reduction exists to rate-limit.",
     "nonitemizer_charitable_cap": (
@@ -247,6 +254,7 @@ ATTESTED: dict[str, object] = {
 
     # prior_year_salt_cap: a 2024 return looks back to the 2023 SALT cap.
     # TY2023 cap = $10,000 ($5,000 MFS). Source: 2023 Instructions for Sch A.
+    "prior_year_salt_cap_floor": None,
     "prior_year_salt_cap": {
         "single": 10000,
         "married_filing_jointly": 10000,

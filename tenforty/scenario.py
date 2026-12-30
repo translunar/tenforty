@@ -1835,6 +1835,11 @@ def _validate_scenario_config(
         raise ValueError(
             f"config.declines_eic must be true, false, or null; got "
             f"{cfg.declines_eic!r}")
+    reduced = cfg.prior_year_salt_cap_was_reduced
+    if reduced is not None and not isinstance(reduced, bool):
+        raise ValueError(
+            f"config.prior_year_salt_cap_was_reduced must be true, false, or "
+            f"null; got {reduced!r}")
 
     # has_foreign_accounts=True is an immediate NotImplementedError regardless
     # of trigger predicate — there is no scenario context that makes a foreign

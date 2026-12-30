@@ -37,6 +37,7 @@ from tenforty.params.f8962 import PER_STATUS_F8962_FIELDS
 from tenforty.params.federal import (
     PER_STATUS_EIC_FIELDS,
     PER_STATUS_FEDERAL_FIELDS,
+    PER_STATUS_YEAR_SCOPED_FIELDS,
 )
 from tenforty.params.federal import load as load_federal
 from tests.fixtures.spine_battery import (
@@ -105,6 +106,32 @@ def params_gaps(
             for name in PER_STATUS_CALIFORNIA_FIELDS:
                 if status not in getattr(california, name):
                     gaps.append((year, status, CALIFORNIA_GAP_PREFIX + name))
+    return gaps
+
+
+def year_scoped_gaps(params_by_year) -> list[tuple[int, str]]:
+    """(year, field) for every year-scoped per-status field that is neither
+    None nor complete: one column for each filing status, no others."""
+    return [(p.year, name)
+            for p in params_by_year for name in PER_STATUS_YEAR_SCOPED_FIELDS
+            if (column := getattr(p, name)) is not None
+            and set(column) != _STATUS_VALUES]
+
+
+def prior_salt_floor_gaps(params_by_year) -> list[int]:
+    """Years whose ``prior_year_salt_cap_floor`` disagrees with the year
+    before: its own floor if income could reduce that year's cap, else
+    None. A year whose prior year is not loaded is skipped."""
+    by_year = {p.year: p for p in params_by_year}
+    gaps = []
+    for year, params in sorted(by_year.items()):
+        prior = by_year.get(year - 1)
+        if prior is None:
+            continue
+        expected = (None if prior.salt_phaseout_threshold is None
+                    else prior.salt_cap_floor)
+        if params.prior_year_salt_cap_floor != expected:
+            gaps.append(year)
     return gaps
 
 
@@ -267,14 +294,12 @@ class PerStatusFieldRegistryTests(unittest.TestCase):
         expected = _status_keyed_fields(load_federal(y) for y in all_years)
         # The EIC per-status fields are gated over NATIVE_EIC_STATUSES, not
         # this grid (ruling R-P2); together the two registries are exactly
-        # the status-keyed fields, and they never overlap.
-        self.assertEqual(
-            set(PER_STATUS_FEDERAL_FIELDS) & set(PER_STATUS_EIC_FIELDS), set())
-        self.assertEqual(
-            set(PER_STATUS_FEDERAL_FIELDS) | set(PER_STATUS_EIC_FIELDS),
-            expected)
-        self.assertEqual(len(PER_STATUS_FEDERAL_FIELDS),
-                         len(set(PER_STATUS_FEDERAL_FIELDS)))
+        # the status-keyed fields, and they never overlap. The year-scoped
+        # fields are the third registry: None or complete, by year.
+        registered = (PER_STATUS_FEDERAL_FIELDS + PER_STATUS_EIC_FIELDS
+                      + PER_STATUS_YEAR_SCOPED_FIELDS)
+        self.assertEqual(set(registered), expected)
+        self.assertEqual(len(registered), len(set(registered)))
 
     def test_california_registry_equals_status_keyed_dict_fields_every_year(self):
         all_years = years.CALIFORNIA_YEARS + years.CALIFORNIA_COMPUTE_ONLY_YEARS
@@ -289,6 +314,41 @@ class PerStatusFieldRegistryTests(unittest.TestCase):
         self.assertEqual(set(PER_STATUS_F8962_FIELDS), expected)
         self.assertEqual(len(PER_STATUS_F8962_FIELDS),
                          len(set(PER_STATUS_F8962_FIELDS)))
+
+
+class YearScopedFieldGateTests(unittest.TestCase):
+    _YEARS = years.FEDERAL_YEARS + years.FEDERAL_COMPUTE_ONLY_YEARS
+
+    def test_year_scoped_fields_are_none_or_complete(self):
+        self.assertEqual(
+            year_scoped_gaps(load_federal(y) for y in self._YEARS), [])
+
+    def test_year_scoped_gate_catches_a_missing_column(self):
+        for name in PER_STATUS_YEAR_SCOPED_FIELDS:
+            with self.subTest(field=name):
+                full = {s: 1 for s in _STATUS_VALUES}
+                complete = dataclasses.replace(
+                    load_federal(2025), **{name: full})
+                self.assertEqual(year_scoped_gaps([complete]), [])
+                del full["single"]
+                self.assertEqual(year_scoped_gaps([complete]), [(2025, name)])
+
+    def test_prior_salt_floor_agrees_with_the_year_before(self):
+        self.assertEqual(
+            prior_salt_floor_gaps(load_federal(y) for y in self._YEARS), [])
+
+    def test_prior_salt_floor_gate_catches_the_year_after_a_phaseout(self):
+        # 2025 has an income phaseout, so the year after it needs its floor.
+        prior = load_federal(2025)
+        self.assertIsNotNone(prior.salt_phaseout_threshold)
+        after = dataclasses.replace(prior, year=2026)
+        self.assertEqual(prior_salt_floor_gaps([prior, after]), [2026])
+        right = dataclasses.replace(
+            after, prior_year_salt_cap_floor=prior.salt_cap_floor)
+        self.assertEqual(prior_salt_floor_gaps([prior, right]), [])
+        wrong = dataclasses.replace(
+            after, prior_year_salt_cap_floor=prior.salt_cap_starting)
+        self.assertEqual(prior_salt_floor_gaps([prior, wrong]), [2026])
 
 
 class ParamsCompletenessGateTests(unittest.TestCase):

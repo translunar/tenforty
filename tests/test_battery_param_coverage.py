@@ -72,6 +72,9 @@ WAIVED: dict[str, str] = {
                              "add one when a medical itemizer enters scope",
     "prior_year_salt_cap": "battery pins prior_year_itemized=False, "
                            "short-circuiting the Sch 1 tax-benefit rule",
+    "prior_year_salt_cap_floor":
+        "None in every declared year; a refusal trip-wire, driven at its "
+        "boundary in tests/test_state_refund_salt_phase_down.py",
     "eic_income_ceiling": "exercised as the routing guard (scope gate), "
                           "not as a computed value",
     "excess_business_loss_threshold":

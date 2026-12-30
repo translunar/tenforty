@@ -34,6 +34,8 @@ NO_OP_SENTINELS: dict[str, object] = {
     # int|None field: in a year without a non-itemizer charitable deduction the
     # params hold None (no cap), so the documented no-op sentinel is None.
     "nonitemizer_charitable_cap": None,
+    # None = the prior year's SALT cap did not depend on income.
+    "prior_year_salt_cap_floor": None,
 }
 
 

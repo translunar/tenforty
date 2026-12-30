@@ -164,6 +164,9 @@ PARAMS = FederalParams(
         _HOH: 10_000,
         _QSS: 10_000,
     },
+    # 26 U.S.C. 164(b)(6): the TY2020 cap was flat; income first reduced it
+    # in TY2025.
+    prior_year_salt_cap_floor=None,
     # EITC completed-phaseout amounts (highest AGI ceiling = MFJ column).
     # Pub. 596 (2021) income limits, which reflect the ARPA temporary
     # expansion of the childless (0-child) EITC for 2021 — $27,380 MFJ,

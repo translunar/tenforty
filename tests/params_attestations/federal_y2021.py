@@ -45,6 +45,8 @@ SOURCES: tuple[str, ...] = (
     "https://www.irs.gov/pub/irs-prior/i1040gi--2021.pdf: 'Line 12b' "
     "(page 32) — charitable deduction for cash contributions if you don't "
     "itemize: 'Don't enter more than $300 ($600 if married filing jointly).'",
+    '26 U.S.C. 164(b)(6) '
+    'https://www.law.cornell.edu/uscode/text/26/164',
 )
 
 ATTESTED: dict[str, object] = {
@@ -173,6 +175,7 @@ ATTESTED: dict[str, object] = {
     # 2021 Instr. Sch A, Line 1: medical/dental in excess of 7.5% of AGI
     # (IRC § 213(a)).
     "medical_agi_floor_pct": 0.075,
+    "prior_year_salt_cap_floor": None,
     "prior_year_salt_cap": {
         # A 2021 return's state-refund tax-benefit-rule looks back to 2020,
         # which was also under the flat TCJA § 164(b)(6) cap ($10,000;
@@ -221,6 +224,11 @@ ATTESTED: dict[str, object] = {
 }
 
 NOT_APPLICABLE: dict[str, str] = {
+    "prior_year_salt_cap_floor": (
+        'The limit for 2020 was a flat $10,000 ($5,000 MFS) with no '
+        'income dependence; the income phasedown applies only to '
+        'years beginning after 12/31/2024.'
+    ),
     "salt_phaseout_threshold": (
         "2021 SALT is the flat pre-OBBBA IRC § 164(b)(6) cap ($10,000; "
         "$5,000 MFS) with NO MAGI-based phaseout. The income-based phaseout "

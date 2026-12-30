@@ -116,6 +116,9 @@ PARAMS = FederalParams(
     prior_year_salt_cap={
         _S: 10_000, _MFJ: 10_000, _HOH: 10_000, _QW: 10_000, _MFS: 5_000,
     },
+    # 26 U.S.C. 164(b)(6): the TY2022 cap was flat; income first reduced it
+    # in TY2025.
+    prior_year_salt_cap_floor=None,
     eic_income_ceiling=_EIC_CEILING,
     # IRC §1211(b) net-capital-loss limitation: $3,000 ($1,500 MFS), NOT
     # inflation-indexed — identical across all supported years.

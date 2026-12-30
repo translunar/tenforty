@@ -63,6 +63,12 @@ def form_1040_prints_lived_apart_box(year: int) -> bool:
     return year >= FORM_1040_LIVED_APART_BOX_FIRST_YEAR
 
 
+# First tax year whose state refund can come from a year when income reduced the
+# SALT cap (2025, P.L. 119-21), and so the first asked whether it did. A gate
+# keeps it in step with the params' `prior_year_salt_cap_floor`.
+PRIOR_YEAR_SALT_CAP_QUESTION_FIRST_YEAR: int = 2026
+
+
 def native_spine_supports(year: int, status_value: str) -> bool:
     """True iff ``status_value`` (a FilingStatus value string) is declared
     for ``year`` in NATIVE_SPINE_STATUSES."""

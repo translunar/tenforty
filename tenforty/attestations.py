@@ -2791,6 +2791,78 @@ _PREMIUM_CREDIT_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- State refunds: a prior-year SALT cap that depended on income ----------
+
+def _prior_year_salt_cap_may_be_reduced(s: Scenario) -> list:
+    """[(prior year, answer)] when the refund's taxable part turns on it."""
+    cfg = s.config
+    # Before loading params: a return with no refund to tax must not depend
+    # on this year having any.
+    if (not cfg.prior_year_itemized
+            or not sum(g.state_tax_refund for g in s.form1099_g)):
+        return []
+    from tenforty.params.federal import load
+    params = load(cfg.year)
+    if params.prior_year_salt_cap_floor is None:
+        return []
+    # Read for THIS year's filing status, though the cap followed the prior
+    # year's. A filer who was married filing separately and no longer is can
+    # have had a lower floor than the one read here, and so not be asked.
+    # `prior_year_salt_cap` in forms.sch_1 has the same limit in every year.
+    floor = params.for_status(cfg.filing_status).prior_year_salt_cap_floor
+    # At or under the floor, no reduction could have cut the deduction.
+    if ((cfg.prior_year_salt_paid or 0) <= floor
+            or cfg.prior_year_salt_cap_was_reduced is False):
+        return []
+    return [(cfg.year - 1, cfg.prior_year_salt_cap_was_reduced)]
+
+
+def _prior_year_salt_cap_answered_too_early(s: Scenario) -> list[str]:
+    cfg = s.config
+    first_year = _years.PRIOR_YEAR_SALT_CAP_QUESTION_FIRST_YEAR
+    if cfg.prior_year_salt_cap_was_reduced is None or cfg.year >= first_year:
+        return []
+    return [f"config.prior_year_salt_cap_was_reduced is stated on a tax year "
+            f"{cfg.year} return, but tenforty reads it only from tax year "
+            f"{first_year} on"]
+
+
+def _prior_year_salt_cap_message(offenders: Sequence) -> str:
+    (year, answer), = offenders
+    why = (f"This return has a state tax refund, and its taxable part depends "
+           f"on the limit your {year} return put on state and local taxes. ")
+    if answer is None:
+        return why + (
+            f"High income reduced that limit for some filers. "
+            f"`config.prior_year_salt_cap_was_reduced` is not answered. Look "
+            f"at how your {year} Schedule A line 5e was figured: answer false "
+            f"if it used the full limit for your filing status, or true if "
+            f"income reduced the limit.")
+    return why + (
+        "`config.prior_year_salt_cap_was_reduced` is true, and tenforty "
+        "cannot work out the taxable part of a refund under a reduced limit. "
+        "File this return by hand.")
+
+
+_STATE_REFUND_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="prior_year_salt_cap_answer_wrong_year",
+        stage="load",
+        offenders=_prior_year_salt_cap_answered_too_early,
+        message=lambda o: f"{'; '.join(o)}. Remove it.",
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="prior_year_salt_cap_reduced",
+        stage="compute",
+        offenders=_prior_year_salt_cap_may_be_reduced,
+        message=_prior_year_salt_cap_message,
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     _DEPRECIATION_SHAPE_REFUSALS + _DEPRECIATION_RESOLVER_REFUSALS
     + _DEPRECIATION_CONVENTION_REFUSALS + _DEPRECIATION_FORM_TRIGGER_REFUSALS
@@ -2799,6 +2871,7 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
     + _EIC_REFUSALS
     + _PREMIUM_CREDIT_REFUSALS
+    + _STATE_REFUND_REFUSALS
 )
 
 

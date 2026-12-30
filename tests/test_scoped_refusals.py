@@ -40,6 +40,10 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_f8962_2026_rules::PovertyLineQuestionTests::test_unanswered_refuses_from_a_loaded_return",
     "ptc_income_based_enrollment":
         "tests.test_f8962_2026_rules::EnrollmentQuestionTests::test_unanswered_refuses_from_a_loaded_return",
+    "prior_year_salt_cap_answer_wrong_year":
+        "tests.test_state_refund_salt_phase_down::AnswerBeforeTheQuestionTests::test_any_answer_refuses_at_load",
+    "prior_year_salt_cap_reduced":
+        "tests.test_state_refund_salt_phase_down::RefusalTests::test_unanswered_refuses_from_a_loaded_return",
     "form_1095a_tax_exempt_interest":
         "tests.test_tax_exempt_interest::Form1095AFieldRefusalTests::test_a_nonzero_amount_refuses_at_load",
     "invalid_tax_exempt_interest":
@@ -514,6 +518,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "ptc_answer_wrong_year",
                 "ptc_below_poverty_line",
                 "ptc_income_based_enrollment",
+                "prior_year_salt_cap_answer_wrong_year",
+                "prior_year_salt_cap_reduced",
             ])
 
     def test_whole_return_entries_are_exactly_the_return_wide_ones(self):
@@ -527,7 +533,9 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "declines_eic_wrong_year",
              "ptc_answer_wrong_year",
              "ptc_below_poverty_line",
-             "ptc_income_based_enrollment"])
+             "ptc_income_based_enrollment",
+             "prior_year_salt_cap_answer_wrong_year",
+             "prior_year_salt_cap_reduced"])
 
     def test_names_are_unique(self):
         names = [r.name for r in attestations._SCOPED_REFUSALS]

@@ -17,6 +17,7 @@ populate the value here; line 10 and line 26 sums already reference the
 variables by name, so the wiring is a one-line edit.
 """
 
+from tenforty.attestations import enforce_named_refusal
 from tenforty.params.federal import load as load_federal_params
 from tenforty.models import Scenario
 from tenforty.rounding import irs_round
@@ -108,6 +109,9 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     if not scenario.config.prior_year_itemized or refund_total == 0:
         taxable_refunds_line_1 = 0
     else:
+        # The compute entry already asked; asked again so that a direct call
+        # cannot tax the refund under a cap the filer never had.
+        enforce_named_refusal("prior_year_salt_cap_reduced", scenario)
         itemized = float(scenario.config.prior_year_itemized_deduction_amount or 0)
         standard = float(scenario.config.prior_year_standard_deduction_amount or 0)
         recovery_cap = max(0.0, itemized - standard)

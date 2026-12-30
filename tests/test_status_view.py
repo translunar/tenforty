@@ -14,7 +14,9 @@ from tenforty import years
 from tenforty.models import FilingStatus
 from tenforty.params import california as ca_params
 from tenforty.params.california import PER_STATUS_CALIFORNIA_FIELDS
-from tenforty.params.federal import PER_STATUS_FEDERAL_FIELDS
+from tenforty.params.federal import (
+    PER_STATUS_FEDERAL_FIELDS, PER_STATUS_YEAR_SCOPED_FIELDS,
+)
 from tenforty.params.federal import load as load_federal
 from tenforty.params.status_view import StatusView, UnsupportedStatusError
 
@@ -52,6 +54,19 @@ class StatusViewTests(unittest.TestCase):
                     with self.subTest(year=year, status=status, field=name):
                         self.assertEqual(getattr(view, name),
                                          column[status.value])
+
+    def test_year_scoped_field_reads_its_column_and_refuses_none(self):
+        for name in PER_STATUS_YEAR_SCOPED_FIELDS:
+            column = {s.value: n for n, s in enumerate(FilingStatus, 1)}
+            filled = dataclasses.replace(load_federal(2025), **{name: column})
+            empty = dataclasses.replace(load_federal(2025), **{name: None})
+            for status in FilingStatus:
+                with self.subTest(field=name, status=status):
+                    self.assertEqual(
+                        getattr(filled.for_status(status), name),
+                        column[status.value])
+                    with self.assertRaises(UnsupportedStatusError):
+                        getattr(empty.for_status(status), name)
 
     def test_missing_column_raises_unsupported_status_error(self):
         params = load_federal(2025)
@@ -150,6 +165,7 @@ class NoRawStatusSubscriptTests(unittest.TestCase):
         sites the ``.value`` rule cannot see (``status = ....value`` then
         ``params.salt_cap_starting[status]``)."""
         per_status = (set(PER_STATUS_FEDERAL_FIELDS)
+                      | set(PER_STATUS_YEAR_SCOPED_FIELDS)
                       | set(PER_STATUS_CALIFORNIA_FIELDS))
         hits = []
         for path in _scanned_files():

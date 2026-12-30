@@ -44,6 +44,10 @@ class FederalParams:
     # Sch 1 tax-benefit-rule). A 2025 return looks back to 2024 ($10k/$5k);
     # a 2024 return looks back to 2023 (also $10k/$5k).
     prior_year_salt_cap: dict[str, int]
+    # The lowest cap that income could have produced in that same prior year.
+    # None = that year's cap did not depend on income. forms.sch_1 asks
+    # whether the cap was reduced when the tax paid is above this floor.
+    prior_year_salt_cap_floor: dict[str, int] | None
     # EIC income ceilings keyed by number of qualifying children (0, 1, 2, 3+).
     # Gate threshold only (orchestrator.eic_possible); the native childless
     # credit is figured from the eic_* fields below, not from this. Each value
@@ -105,11 +109,13 @@ class FederalParams:
 
     def for_status(self, status: "FilingStatus | str") -> "StatusView":
         """Projection of these params onto one filing status. Per-status
-        fields (PER_STATUS_FEDERAL_FIELDS) read that status's column, raising
-        UnsupportedStatusError when it is missing; other fields pass
-        through."""
+        fields (PER_STATUS_FEDERAL_FIELDS and PER_STATUS_YEAR_SCOPED_FIELDS)
+        read that status's column, raising UnsupportedStatusError when it is
+        missing; other fields pass through."""
         from tenforty.params.status_view import StatusView
-        return StatusView(self, status, PER_STATUS_FEDERAL_FIELDS)
+        return StatusView(
+            self, status,
+            PER_STATUS_FEDERAL_FIELDS + PER_STATUS_YEAR_SCOPED_FIELDS)
 
 
 # Every FederalParams field whose value is a dict keyed by FilingStatus value
@@ -150,6 +156,12 @@ EIC_SCALAR_FIELDS: tuple[str, ...] = (
     "eic_min_earned_income",
     "eic_min_age",
     "eic_max_age",
+)
+
+# Per-status fields for provisions that exist only in some years. None means
+# the year has no such provision; otherwise every filing status has a column.
+PER_STATUS_YEAR_SCOPED_FIELDS: tuple[str, ...] = (
+    "prior_year_salt_cap_floor",
 )
 
 
