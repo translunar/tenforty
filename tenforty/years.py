@@ -110,6 +110,11 @@ EIC_DECLINABLE_YEARS: tuple[int, ...] = (2026,)
 WORK_AUTHORIZATION_QUESTION_FIRST_YEAR: int = 2026
 
 
+# First tax year whose Form 1040 has a line for Form 1062 (line 24b), and so
+# the first asked whether a gain could be a farmland sale paid in installments.
+FORM_1062_FIRST_YEAR: int = 2026
+
+
 # Full California pipeline: 540 compute + PDF emit + divergence catalog.
 CALIFORNIA_YEARS: tuple[int, ...] = (2021, 2022, 2023, 2024, 2025)
 

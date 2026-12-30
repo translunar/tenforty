@@ -2734,6 +2734,53 @@ _WORK_AUTHORIZATION_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Form 1062: installments on the tax from a farmland sale ---------------
+
+def _gains_that_could_be_farmland(s: Scenario) -> list[str]:
+    """Gains that could come from farmland sold under IRC 1062, while no
+    election is ruled out. A land lot need not be section 1250 property (land
+    is not depreciable), but no broker reports its basis. Short-term gains and
+    fund distributions cannot qualify."""
+    cfg = s.config
+    if (cfg.year < _years.FORM_1062_FIRST_YEAR
+            or cfg.acknowledges_no_form_1062_election is True):
+        return []
+    # These gains have their own, earlier question. Let it refuse first.
+    if ((_has_section_1231(s)
+         and cfg.acknowledges_no_section_1231_gain is False)
+            or (any(lot.is_section_1250 for lot in s.form1099_b)
+                and cfg.acknowledges_no_unrecaptured_section_1250 is False)):
+        return []
+    lots = [
+        f"form1099_b lot {lot.description!r}" for lot in s.form1099_b
+        if lot.is_section_1250
+        or (not lot.short_term and not lot.basis_reported_to_irs
+            and lot.gain_loss > 0)]
+    k1s = [
+        f"the Schedule K-1 from {k1.entity_name!r}" for k1 in s.schedule_k1s
+        if k1.net_long_term_capital_gain > 0 or k1.section_1231_gain > 0]
+    return lots + k1s
+
+
+_FORM_1062_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="form_1062_election_not_ruled_out",
+        stage="compute",
+        offenders=_gains_that_could_be_farmland,
+        message=lambda o: (
+            f"form_1062_election_not_ruled_out: this return has a gain that "
+            f"could be a sale of farmland ({_join(o)}). A seller who elects "
+            f"to pay that tax in installments files Form 1062, which changes "
+            f"the balance due and which tenforty does not support. If no such "
+            f"election is made, set `acknowledges_no_form_1062_election: "
+            f"true` under `config`. Otherwise prepare this return outside "
+            f"tenforty."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 # --- Premium tax credit: who may claim it ----------------------------------
 
 @dataclass(frozen=True)
@@ -3017,6 +3064,7 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
     + _EIC_REFUSALS
     + _WORK_AUTHORIZATION_REFUSALS
+    + _FORM_1062_REFUSALS
     + _PREMIUM_CREDIT_REFUSALS
     + _STATE_REFUND_REFUSALS
     + _PARTICIPATION_REFUSALS

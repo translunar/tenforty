@@ -648,6 +648,11 @@ class TaxReturnConfig:
     # can answer; nothing may default or infer it, or use it in a computation.
     us_work_authorized: bool | None = None
     spouse_us_work_authorized: bool | None = None
+    # Form 1062 (IRC 1062, TY2026 on) is out of scope: it lets the seller of
+    # farmland pay the tax on the gain in installments. True affirms that no
+    # election is made. Asked only of a return with a gain that could be one,
+    # so it is not required at load.
+    acknowledges_no_form_1062_election: bool | None = None
     # Schedule E page 1 lines A and B (federal TY2022+): "Did you make any
     # payments that would require you to file Form(s) 1099?" and "If 'Yes,' did
     # you or will you file required Form(s) 1099?". None = UNSTATED (boxes left
