@@ -320,7 +320,9 @@ class ForeignAccountTests(_Returns):
     def test_yes_refuses_a_return_built_in_code(self):
         for year in YEARS:
             with self.subTest(year=year):
-                scenario = self.with_k1s(year=year, has_foreign_accounts=True)
+                scenario = self.with_k1s(
+                    year=year, has_foreign_accounts=True,
+                    acknowledges_no_source_documents=True)
                 self.refuses(scenario, "foreign_accounts_not_supported",
                              "FinCEN Form 114")
                 with self.assertRaisesRegex(
