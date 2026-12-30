@@ -2809,6 +2809,58 @@ _FORM_1062_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Schedule B line 8: foreign trusts -------------------------------------
+
+def _foreign_trust_question(year: int) -> str:
+    return (f"Schedule B line 8 asks: 'During {year}, did you receive a "
+            "distribution from, or were you the grantor of, or transferor to, "
+            "a foreign trust?'")
+
+
+def _unusable_foreign_trust_answer(s: Scenario) -> list[str]:
+    answer, year = s.config.has_foreign_trust, s.config.year
+    if year < _years.FOREIGN_TRUST_QUESTION_FIRST_YEAR:
+        return [] if answer is None else [
+            f"config.has_foreign_trust is stated on a tax year {year} return, "
+            f"but tenforty asks it from "
+            f"{_years.FOREIGN_TRUST_QUESTION_FIRST_YEAR}; remove it"]
+    if isinstance(answer, bool):
+        return []
+    return [f"config.has_foreign_trust is required and must be true or false; "
+            f"got {answer!r}. {_foreign_trust_question(year)} A foreign trust "
+            f"requires Part III at any amount of income, so every {year} "
+            f"return must answer"]
+
+
+def _foreign_trust(s: Scenario) -> list[str]:
+    if (s.config.year < _years.FOREIGN_TRUST_QUESTION_FIRST_YEAR
+            or s.config.has_foreign_trust is not True):
+        return []
+    return [_foreign_trust_question(s.config.year)]
+
+
+_FOREIGN_TRUST_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="foreign_trust_answer_unusable",
+        stage="load",
+        offenders=_unusable_foreign_trust_answer,
+        message=lambda o: f"{'; '.join(o)}.",
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="foreign_trust_not_supported",
+        stage="load",
+        offenders=_foreign_trust,
+        message=lambda o: (
+            f"{o[0]} This return answers yes (config.has_foreign_trust: "
+            f"true). tenforty does not support foreign trusts or Form 3520, "
+            f"so it cannot produce this return."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 # --- Premium tax credit: who may claim it ----------------------------------
 
 @dataclass(frozen=True)
@@ -3094,6 +3146,7 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
     + _EIC_REFUSALS
     + _WORK_AUTHORIZATION_REFUSALS
+    + _FOREIGN_TRUST_REFUSALS
     + _SECTION_1231_REFUSALS
     + _FORM_1062_REFUSALS
     + _PREMIUM_CREDIT_REFUSALS

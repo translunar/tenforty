@@ -32,6 +32,10 @@ from tests.helpers import (
 
 # refusal name -> "tests.module::Class::test_method" that makes it fire.
 FIRING_PROOFS: dict[str, str] = {
+    "foreign_trust_answer_unusable":
+        "tests.test_foreign_trust_question::LoadTests::test_no_answer_refuses_and_quotes_the_form",
+    "foreign_trust_not_supported":
+        "tests.test_foreign_trust_question::LoadTests::test_yes_refuses",
     "section_1231_answers_conflict":
         "tests.test_form_1062_question::Section1231ConflictTests::test_the_two_answers_conflict",
     "form_1062_election_not_ruled_out":
@@ -534,6 +538,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "invalid_tax_exempt_interest",
                 "declines_eic_wrong_year",
                 "work_authorization_answer_unusable",
+                "foreign_trust_answer_unusable",
+                "foreign_trust_not_supported",
                 "section_1231_answers_conflict",
                 "form_1062_election_not_ruled_out",
                 "ptc_answer_wrong_year",
@@ -559,6 +565,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "invalid_tax_exempt_interest",
              "declines_eic_wrong_year",
              "work_authorization_answer_unusable",
+             "foreign_trust_answer_unusable",
+             "foreign_trust_not_supported",
              "section_1231_answers_conflict",
              "form_1062_election_not_ruled_out",
              "ptc_answer_wrong_year",

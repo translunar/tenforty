@@ -323,6 +323,23 @@ def refuse_unanswered_work_authorization(config: TaxReturnConfig) -> None:
             "Either answer prints; tenforty never answers it for you.")
 
 
+def refuse_unless_foreign_answers_are_no(config: TaxReturnConfig) -> None:
+    """Refuse to print a return whose foreign account or foreign trust
+    question is not answered "no", from the year Schedule B prints both. The
+    loader asks first; this covers a return built in code."""
+    from tenforty import years
+    if config.year < years.FOREIGN_TRUST_QUESTION_FIRST_YEAR:
+        return
+    if not_no := [key for key in ("has_foreign_accounts", "has_foreign_trust")
+                  if getattr(config, key) is not False]:
+        raise NotImplementedError(
+            "foreign_questions_not_no: Schedule B lines 7a and 8 ask about "
+            "foreign accounts and foreign trusts, and tenforty supports only "
+            "a return that answers no to both. Not answered false in the "
+            "scenario config: " + ", ".join(f"`{key}`" for key in not_no)
+            + ". Nothing was written.")
+
+
 # First tax year with the Schedule 1-A seniors deduction, which tenforty
 # does not model: aged returns from this year on are refused (ruling
 # R-senior-1a, ruled 2026-10-14; see the native-filing-statuses ledger).
@@ -2807,6 +2824,7 @@ class ReturnOrchestrator:
                 "(null) in this scenario."
             )
         refuse_unanswered_work_authorization(scenario.config)
+        refuse_unless_foreign_answers_are_no(scenario.config)
         # Joint return with a blank spouse name/SSN: refuse before any form
         # is prepared (shared chokepoint for emit_pdfs and amendments).
         refuse_blank_mfj_spouse_identity(scenario.config, "Form 1040")
