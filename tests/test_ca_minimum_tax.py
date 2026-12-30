@@ -7,7 +7,9 @@ instructions and the official tax table before the code ran.
 import dataclasses
 import unittest
 
-from tenforty.models import FilingStatus, ItemizedDeductions
+from tenforty.models import FilingStatus, Form1099INT, ItemizedDeductions
+from tenforty.orchestrator import _ca540_to_yaml_dict
+from tenforty.scenario import _load_ca540
 from tests._ca_emit_helpers import emit_ca, make_ca_scenario
 
 EMPLOYEE = "2-misc-itemized-deductions-suspended-federally-tcja-ca"
@@ -80,6 +82,96 @@ class MinimumTaxOwedTests(unittest.TestCase):
         with self.assertRaises(NotImplementedError) as caught:
             emit_ca(scenario, ca540=ca540)
         self.assertNotIn("line 20", str(caught.exception))
+
+
+class ChildExemptionTests(unittest.TestCase):
+    """2025 single, wages 40,000, interest 60,000, and employee expenses of
+    42,000 (40,000 after 2% of AGI). Line 21 is 100,000. With the usual
+    exemption of 92,749, 7,251 x 7% = 507.57. A child's is 40,000 + 9,750 =
+    49,750: 50,250 x 7% = 3,517.50, so 3,518. Regular tax on 60,000 is 2,184."""
+
+    PARENTS, STUDENT, SUPPORT = (
+        "both_parents_deceased", "full_time_student",
+        "earned_over_half_of_support")
+
+    def run_child(self, born, interest=60_000.0,
+                  expenses=42_000.0, **answers):
+        base = filer(2025, 40_000.0)
+        return emit_ca(dataclasses.replace(
+            base, config=dataclasses.replace(base.config, birthdate=born),
+            form1099_int=[Form1099INT(payer="Bank", interest=interest)]),
+            ca540={**answers, "divergences": [
+                {"id": EMPLOYEE, "amount": expenses}]})[0]
+
+    def refused(self, born, **answers):
+        with self.assertRaises(NotImplementedError) as caught:
+            self.run_child(born, **answers)
+        return str(caught.exception)
+
+    def test_each_condition(self):
+        no, yes = False, True
+        for name, born, answers in (
+                ("under 18", "2009-06-01", {self.PARENTS: no}),
+                ("18", "2007-06-01", {self.PARENTS: no, self.SUPPORT: no}),
+                ("18, by the January 1 rule", "2008-01-01",
+                 {self.PARENTS: no, self.SUPPORT: no}),
+                ("student", "2002-01-02", {
+                    self.PARENTS: no, self.SUPPORT: no, self.STUDENT: yes})):
+            with self.subTest(limited=name):
+                message = self.refused(born, **answers)
+                for text in ("$1,334", "$3,518", "$2,184", "$49,750"):
+                    self.assertIn(text, message)
+        for name, born, answers in (
+                ("parents deceased", "2009-06-01", {self.PARENTS: yes}),
+                ("18, own support", "2007-06-01", {self.SUPPORT: yes}),
+                ("not a student", "2007-01-01", {self.STUDENT: no}),
+                ("24, by the January 1 rule", "2002-01-01", {})):
+            with self.subTest(not_limited=name):
+                lines = self.run_child(born, **answers)["sch_p_540"]
+                self.assertEqual((lines["22"], lines["26"]), (92_749, 0))
+
+    def test_only_a_needed_answer_is_asked_for(self):
+        for born, missing in (
+                ("2009-06-01", {self.PARENTS}),
+                ("2007-06-01", {self.PARENTS, self.SUPPORT}),
+                ("2005-06-01", {self.PARENTS, self.SUPPORT, self.STUDENT})):
+            with self.subTest(born=born):
+                message = self.refused(born)
+                self.assertEqual(missing, {
+                    f for f in (self.PARENTS, self.SUPPORT, self.STUDENT)
+                    if f"ca540.{f}" in message})
+        # Partly answered: only the rest is asked for.
+        message = self.refused(
+            "2005-06-01", **{self.PARENTS: False, self.STUDENT: True})
+        self.assertIn(self.SUPPORT, message)
+        self.assertNotIn(self.STUDENT, message)
+
+    def test_unanswered_is_fine_when_it_does_not_decide_the_tax(self):
+        # Line 21 is 49,000, under 49,750.
+        lines = self.run_child("2009-06-01", interest=9_000.0)["sch_p_540"]
+        self.assertEqual((lines["22"], lines["26"]), (49_750, 0))
+
+    def test_the_loader_and_the_saved_copy_keep_the_answers(self):
+        answers = {self.PARENTS: False, self.STUDENT: True, self.SUPPORT: False}
+        loaded = _load_ca540(answers, 2025)
+        self.assertEqual(answers, {k: _ca540_to_yaml_dict(loaded)[k]
+                                   for k in answers})
+        for name in answers:
+            with self.subTest(field=name), self.assertRaisesRegex(
+                    ValueError, f"ca540.{name} must be true or false"):
+                _load_ca540({name: "no"}, 2025)
+
+    def test_a_joint_return_keeps_the_full_exemption(self):
+        base = filer(2025, 40_000.0, FilingStatus.MARRIED_FILING_JOINTLY)
+        config = dataclasses.replace(
+            base.config, birthdate="2004-06-01", spouse_birthdate="2004-06-01",
+            spouse_first_name="Pat", spouse_last_name="Filer",
+            spouse_ssn="000-00-0002")
+        lines = emit_ca(dataclasses.replace(
+            base, config=config,
+            form1099_int=[Form1099INT(payer="Bank", interest=110_000.0)]))[0][
+                "sch_p_540"]
+        self.assertEqual(lines["22"], 123_667)
 
 
 if __name__ == "__main__":

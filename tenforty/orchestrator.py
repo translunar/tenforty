@@ -573,6 +573,9 @@ def _ca540_to_yaml_dict(ca540: CA540Return) -> dict:
         "rrb_tier_1_2_amount": ca540.rrb_tier_1_2_amount,
         "pfl_amount": ca540.pfl_amount,
         "spouse_itemizes": ca540.spouse_itemizes,
+        "both_parents_deceased": ca540.both_parents_deceased,
+        "full_time_student": ca540.full_time_student,
+        "earned_over_half_of_support": ca540.earned_over_half_of_support,
         "voluntary_contributions": [
             # Same keys the CA YAML loader reads, so the snapshot's list can
             # be pasted back into a `ca540:` block.

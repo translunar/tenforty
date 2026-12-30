@@ -1540,6 +1540,12 @@ class CA540Return:
     # nothing to itemize needs asking too: if the spouse itemizes, California
     # does not allow them the standard deduction.
     spouse_itemizes: bool | None = None
+    # Filers under 24 only: these decide whether the lower exemption for
+    # children applies in the alternative minimum tax check. Asked for only
+    # when the answer decides whether the tax is owed.
+    both_parents_deceased: bool | None = None
+    full_time_student: bool | None = None
+    earned_over_half_of_support: bool | None = None
     divergences: list[CASchCAAdjustment] = field(default_factory=list)
     # Catalog ids the user has explicitly reviewed (spec §2.2 `reviewed:` list).
     # Every id is validated against the year's catalog at load; carried for

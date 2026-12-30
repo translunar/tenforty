@@ -7,13 +7,17 @@ the tax cannot be prepared here. The federal return never reaches this check.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
 from typing import TYPE_CHECKING
 
 from tenforty.forms import f540, sch_p_540
+from tenforty.models import FilingStatus
 from tenforty.params import california
+from tenforty.rounding import irs_round_total
 
 if TYPE_CHECKING:
-    from tenforty.models import CA540Return, Scenario
+    from tenforty.models import CA540Return, Scenario, TaxReturnConfig
+    from tenforty.params.status_view import StatusView
 
 RESULT_KEY = "sch_p_540"
 
@@ -36,6 +40,57 @@ def _itemized(ca_results: Mapping, ca540: "CA540Return", year: int,
             > f540.compute_standard_deduction(year, filing_status))
 
 
+# The questions that decide whether a filer under 24 has the lower exemption.
+_CHILD_QUESTIONS = {
+    "both_parents_deceased":
+        "Were both of your parents deceased at the end of the year?",
+    "full_time_student": "Were you a full-time student?",
+    "earned_over_half_of_support":
+        "Did your own earnings pay for more than half of your support?",
+}
+
+
+def _age_at_year_end(birthdate: str, year: int) -> int:
+    """Someone born on January 1 counts as a year older at the end of the year
+    before ("Certain January 1 Birthdays")."""
+    born = date.fromisoformat(birthdate)
+    return year - born.year + ((born.month, born.day) == (1, 1))
+
+
+def _child_questions(config: "TaxReturnConfig", ca540: "CA540Return",
+                     status: FilingStatus) -> list[str] | None:
+    """None when the lower exemption does not apply. Otherwise the questions
+    still unanswered that could rule it out."""
+    age = _age_at_year_end(config.birthdate, config.year)
+    if age >= 24 or status is FilingStatus.MARRIED_FILING_JOINTLY:
+        return None
+    ruled_out_by = {"both_parents_deceased": True}
+    if age >= 18:
+        ruled_out_by["earned_over_half_of_support"] = True
+    if age > 18:
+        ruled_out_by["full_time_student"] = False
+    if any(getattr(ca540, name) is answer
+           for name, answer in ruled_out_by.items()):
+        return None
+    return [name for name in ruled_out_by if getattr(ca540, name) is None]
+
+
+def _child_refusal(lines: Mapping[str, int], questions: list[str]) -> str:
+    rule = (
+        f"A child's exemption is limited to a set amount plus their earned "
+        f"income, here ${lines['22']:,} (Schedule P (540) line 22). It counts "
+        f"wages only.")
+    if not questions:
+        return f"{_refusal(lines)}\n{rule}"
+    asked = "\n".join(f"  - `ca540.{name}`: {_CHILD_QUESTIONS[name]}"
+                      for name in questions)
+    return (
+        f"This filer is under 24, and California's alternative minimum tax "
+        f"has a lower exemption for some filers that age. With it, this "
+        f"return would owe ${lines['26']:,}; without it, nothing. {rule}\n"
+        f"Answer true or false:\n{asked}")
+
+
 def _refusal(lines: Mapping[str, int]) -> str:
     added = "; ".join(f"{name}, ${lines[line]:,}"
                       for line, name in _ADDED_BACK if lines[line])
@@ -50,6 +105,18 @@ def _refusal(lines: Mapping[str, int]) -> str:
     return message
 
 
+def _loss_note(lines: Mapping[str, int], params: "StatusView",
+               exemption_limit: int | None) -> str:
+    """For a return that owes the tax only because of an operating loss."""
+    if not lines["16"] or sch_p_540.part_ii_lines(
+            lines["21"] - lines["16"], lines["25"], params,
+            exemption_limit)["26"]:
+        return ""
+    return ("\nOnly the operating loss makes the tax owed. This assumes there "
+            "is no loss carryover for the minimum tax (line 20). If you have "
+            "one, the tax may not be owed.")
+
+
 def check(scenario: "Scenario", ca540: "CA540Return",
           ca_results: Mapping) -> dict[str, dict[str, int]]:
     """Schedule P's lines, under ``RESULT_KEY``. Raises NotImplementedError
@@ -60,13 +127,15 @@ def check(scenario: "Scenario", ca540: "CA540Return",
         ca_results, ca540, params, itemized=_itemized(
             ca_results, ca540, config.year, config.filing_status))
     if lines["26"]:
-        message = _refusal(lines)
-        if lines["16"] and not sch_p_540.part_ii_lines(
-                lines["21"] - lines["16"], lines["25"],
-                params)["26"]:
-            message += (
-                "\nOnly the operating loss makes the tax owed. This assumes "
-                "there is no loss carryover for the minimum tax (line 20). "
-                "If you have one, the tax may not be owed.")
-        raise NotImplementedError(message)
+        raise NotImplementedError(
+            _refusal(lines) + _loss_note(lines, params, None))
+    questions = _child_questions(config, ca540, params.status)
+    if questions is not None:
+        limit = params.amt_child_exemption_base + irs_round_total(
+            w2.wages for w2 in scenario.w2s)
+        lines.update(sch_p_540.part_ii_lines(
+            lines["21"], lines["25"], params, limit))
+        if lines["26"]:
+            raise NotImplementedError(_child_refusal(lines, questions)
+                                      + _loss_note(lines, params, limit))
     return {RESULT_KEY: lines}

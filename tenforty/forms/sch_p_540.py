@@ -43,10 +43,13 @@ def exemption(amti: int, params: "StatusView") -> int:
         over, params.amt_exemption_reduction_rate))
 
 
-def part_ii_lines(amti: int, regular_tax: int,
-                  params: "StatusView") -> dict[str, int]:
-    """Lines 22, 23, 24 and 26, from lines 21 and 25."""
+def part_ii_lines(amti: int, regular_tax: int, params: "StatusView",
+                  exemption_limit: int | None = None) -> dict[str, int]:
+    """Lines 22, 23, 24 and 26, from lines 21 and 25. ``exemption_limit`` is
+    worksheet line 9, for a child under 24."""
     line_22 = exemption(amti, params)
+    if exemption_limit is not None:
+        line_22 = min(line_22, exemption_limit)
     line_23 = max(0, amti - line_22)
     line_24 = irs_round_product(line_23, params.amt_rate)
     return {"22": line_22, "23": line_23, "24": line_24,

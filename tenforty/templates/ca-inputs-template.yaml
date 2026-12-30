@@ -22,4 +22,9 @@ ca540:
   spouse_itemizes: null            # null | true | false — married filing separately only:
                                    # does your spouse itemize on their California return?
                                    # (can differ from their federal return)
+  # Filers under 24 only. tenforty asks if it needs one (alternative minimum tax).
+  both_parents_deceased: null        # null | true | false — at the end of the year
+  full_time_student: null            # null | true | false
+  earned_over_half_of_support: null  # null | true | false — did your own earnings pay
+                                     # for more than half of your support?
   pfl_amount: null                 # null | float — Paid Family Leave (auto-derive input)

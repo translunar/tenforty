@@ -986,6 +986,11 @@ def _load_ca_divergence(data: dict, year: int) -> "CASchCAAdjustment":
     return adj
 
 
+# Yes-or-no answers in the `ca540` block; each may be left out.
+_CA540_ANSWERS = ("spouse_itemizes", "both_parents_deceased",
+                  "full_time_student", "earned_over_half_of_support")
+
+
 def _load_ca540(data: dict | None, year: int) -> CA540Return | None:
     if data is None:
         return None
@@ -1035,13 +1040,11 @@ def _load_ca540(data: dict | None, year: int) -> CA540Return | None:
                 "silently corrected to 0 — state 0 (filed and paid on time) "
                 "or the amount owed.")
 
-    spouse_itemizes = data.get("spouse_itemizes")
-    if spouse_itemizes is not None:
-        spouse_itemizes = _load_stated_bool(
-            spouse_itemizes, "ca540.spouse_itemizes")
+    answers = {name: _load_stated_bool(data[name], f"ca540.{name}")
+               for name in _CA540_ANSWERS if data.get(name) is not None}
 
     return CA540Return(
-        spouse_itemizes=spouse_itemizes,
+        **answers,
         voluntary_contributions=[
             _load_voluntary_contribution(vc, year)
             for vc in data.get("voluntary_contributions", [])
