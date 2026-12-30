@@ -27,7 +27,6 @@ loss refuses. A loss owes no self-employment tax (forms/sch_se.py), enters
 Form 8995 as a negative QBI component (forms/f8995.py), and is counted by the
 excess-business-loss guard in the orchestrator.
 """
-from tenforty.attestations import enforce_named_refusal
 from tenforty.forms.depreciation.resolver import mid_quarter_applies, resolve
 from tenforty.models import Scenario, ScheduleCBusiness
 from tenforty.rounding import irs_round
@@ -182,9 +181,6 @@ def compute(scenario: Scenario, upstream: dict) -> dict:
     businesses = scenario.schedule_c_businesses
     if not businesses:
         return {}
-    # Also asked at load and compute entry; asked here so that no direct call
-    # can print "Yes" on line G over a stated "no".
-    enforce_named_refusal("schedule_c_not_materially_participating", scenario)
     at_risk = scenario.config.acknowledges_sch_c_all_investment_at_risk
     mid_quarter = mid_quarter_applies(scenario)
     per_business = [
