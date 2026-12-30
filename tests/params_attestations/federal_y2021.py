@@ -173,6 +173,7 @@ ATTESTED: dict[str, object] = {
     # 2021 Instr. Sch A, Line 1: medical/dental in excess of 7.5% of AGI
     # (IRC § 213(a)).
     "medical_agi_floor_pct": 0.075,
+    "prior_year_salt_cap_floor": None,
     "prior_year_salt_cap": {
         # A 2021 return's state-refund tax-benefit-rule looks back to 2020,
         # which was also under the flat TCJA § 164(b)(6) cap ($10,000;
@@ -230,6 +231,7 @@ NOT_APPLICABLE: dict[str, str] = {
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "prior_year_salt_cap_floor": "awaiting independent transcription",
 }
 
 

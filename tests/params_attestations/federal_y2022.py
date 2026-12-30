@@ -131,6 +131,7 @@ ATTESTED: dict[str, object] = {
         "qualifying_widow": 10000,
     },
     "medical_agi_floor_pct": 0.075,  # 2022 Instructions for Schedule A (Form 1040), Line 1: "exceeds 7.5% of ... adjusted gross income" (§213(a), permanent 7.5%)
+    "prior_year_salt_cap_floor": None,
     "prior_year_salt_cap": {
         # 2021 (prior-year) SALT cap: same flat IRC §164(b)(6) structure, $10,000 ($5,000 MFS)
         "single": 10000,
@@ -228,6 +229,7 @@ SOURCES: tuple[str, ...] = (
 )
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "prior_year_salt_cap_floor": "awaiting independent transcription",
 }
 
 

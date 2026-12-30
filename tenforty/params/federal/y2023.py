@@ -113,6 +113,9 @@ PARAMS = FederalParams(
     nonitemizer_charitable_cap=None,
     # Prior-year SALT cap: a 2023 return looks back to 2022 (also flat
     # $10k/$5k pre-OBBBA, IRC §164(b)(6) unchanged since TCJA).
+    # 26 U.S.C. 164(b)(6): the TY2022 cap was flat; income first reduced it
+    # in TY2025.
+    prior_year_salt_cap_floor=None,
     prior_year_salt_cap={
         _S: 10_000, _MFJ: 10_000, _HOH: 10_000, _QW: 10_000, _MFS: 5_000,
     },

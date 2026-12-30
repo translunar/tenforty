@@ -247,6 +247,7 @@ ATTESTED: dict[str, object] = {
 
     # prior_year_salt_cap: a 2024 return looks back to the 2023 SALT cap.
     # TY2023 cap = $10,000 ($5,000 MFS). Source: 2023 Instructions for Sch A.
+    "prior_year_salt_cap_floor": None,
     "prior_year_salt_cap": {
         "single": 10000,
         "married_filing_jointly": 10000,
@@ -318,4 +319,5 @@ ATTESTED: dict[str, object] = {
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "prior_year_salt_cap_floor": "awaiting independent transcription",
 }

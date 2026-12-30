@@ -257,6 +257,7 @@ ATTESTED: dict[str, object] = {
     # Confirmed against the 2022 Instructions for Schedule A (Form 1040)
     # (irs.gov/pub/irs-prior/i1040sca--2022.pdf): "generally limited to
     # $10,000 ($5,000 if married filing separately)."
+    "prior_year_salt_cap_floor": None,
     "prior_year_salt_cap": {
         "single": 10000,
         "married_filing_jointly": 10000,
@@ -359,6 +360,7 @@ SOURCES: tuple[str, ...] = (
 )
 
 PENDING_TRANSCRIPTION: dict[str, str] = {
+    "prior_year_salt_cap_floor": "awaiting independent transcription",
 }
 
 
