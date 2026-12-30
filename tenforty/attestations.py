@@ -3267,12 +3267,16 @@ _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
 
 # --- Gains taxed at special rates ------------------------------------------
 
+_FUND_GAIN_PARTS = {
+    "unrecaptured_section_1250_gain": "2b", "section_1202_gain": "2c",
+    "collectibles_gain": "2d"}
+
+
 def _unusable_special_rate_amounts(s: Scenario) -> list[str]:
     found = []
     entries = [
-        *((f"form1099_div[{i}] ({f.payer!r})", f, (
-            "unrecaptured_section_1250_gain", "section_1202_gain",
-            "collectibles_gain")) for i, f in enumerate(s.form1099_div)),
+        *((f"form1099_div[{i}] ({f.payer!r})", f, tuple(_FUND_GAIN_PARTS))
+          for i, f in enumerate(s.form1099_div)),
         # Collectibles are a "gain (loss)" on a K-1, so that may be negative.
         *((f"schedule_k1s[{i}] ({k.entity_name!r})", k, (
             "unrecaptured_section_1250_gain", "collectibles_gain"))
@@ -3292,11 +3296,11 @@ def _unusable_special_rate_amounts(s: Scenario) -> list[str]:
                     and field == "collectibles_gain"):
                 found.append(f"{label} has `{field}` {amount!r}, which is "
                              f"below zero")
-            elif (field == "section_1202_gain"
+            elif (label.startswith("form1099_div")
                   and amount > entry.capital_gain_distributions):
                 found.append(f"{label} has `{field}` {amount!r}, more than "
-                             f"its `capital_gain_distributions`; box 2c is "
-                             f"part of box 2a")
+                             f"its `capital_gain_distributions`; box "
+                             f"{_FUND_GAIN_PARTS[field]} is part of box 2a")
     return found
 
 

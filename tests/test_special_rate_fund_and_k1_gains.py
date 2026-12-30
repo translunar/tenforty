@@ -326,10 +326,16 @@ class LoadTests(Case):
                                 ValueError, f"{name}.*{box}"):
                         load(**{box: bad})
 
-    def test_box_2c_cannot_exceed_box_2a(self):
-        # "that gain (which is also included in box 2a)"
-        with self.assertRaisesRegex(ValueError, "box 2a"):
-            self._fund(**{BOX_2C: 100.01})
+    def test_no_part_can_exceed_box_2a(self):
+        # Form 1099-DIV, each box: "the portion of the amount in box 2a". A
+        # larger one means box 2a was left out or mistyped, and its gain with
+        # it.
+        for number, box in (("2b", BOX_2B), ("2c", BOX_2C), ("2d", BOX_2D)):
+            with self.subTest(box):
+                self._fund(**{**ZEROS, box: 100.0})
+                with self.assertRaisesRegex(
+                        ValueError, f"box {number} is part of box 2a"):
+                    self._fund(**{**ZEROS, box: 100.01})
 
 
 class OtherRouteTests(Case):
