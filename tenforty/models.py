@@ -1022,6 +1022,9 @@ class ItemizedDeductions:
     property_tax: float = 0.0
     mortgage_interest: float = 0.0
     charitable_contributions: float = 0.0
+    # Schedule A line 8d, before the income limit. Only some years allow it;
+    # see tenforty/mortgage_insurance.py.
+    mortgage_insurance_premiums: float = 0.0
 
 
 _MONTH_KEYS = ("jan", "feb", "mar", "apr", "may", "jun",
@@ -1762,6 +1765,9 @@ class Scenario:
     # asset model cannot tell a listed asset from any other. Scenario-level,
     # not a config field.
     acknowledges_no_listed_property: bool | None = None
+    # Whether the stated mortgage insurance premiums meet every condition on
+    # Schedule A line 8d. None = unstated; asked only when it matters.
+    mortgage_insurance_premiums_qualify: bool | None = None
     # Accepted but inert: a nonzero net premium tax credit is refused by the
     # 1040 payments-footing guard whether or not this is stated (rulings
     # R-P1, R-S4-2); kept so existing scenarios still load (its removal is a

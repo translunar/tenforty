@@ -7,6 +7,7 @@ from pathlib import Path
 
 import yaml
 
+from tenforty import mortgage_insurance
 from tenforty.attestations import (
     enforce_compute_time, enforce_form_3115_refusals,
     enforce_named_refusal, enforce_scoped_refusals, refund_direct_deposit,
@@ -615,7 +616,8 @@ def _scenario_with_effective_itemized(scenario: Scenario) -> Scenario:
       unchanged (direct itemized_deductions takes precedence; callers that set
       both are already signalling their intent).
     - If ``scenario.form1098s`` is non-empty, synthesize an ItemizedDeductions
-      from the summed mortgage_interest and property_tax across all 1098s.
+      from the summed mortgage_interest and property_tax across all 1098s,
+      and their mortgage insurance premiums in a year that deducts them.
       Other ItemizedDeductions fields (medical, state income tax, charity) are
       left at 0.0 — they are not carried on Form 1098.
     - If neither is set, W-2 state tax alone can still itemize: synthesize an
@@ -632,6 +634,10 @@ def _scenario_with_effective_itemized(scenario: Scenario) -> Scenario:
     effective_itemized = ItemizedDeductions(
         mortgage_interest=total_mortgage,
         property_tax=total_property_tax,
+        mortgage_insurance_premiums=(
+            mortgage_insurance.form_1098_premiums(scenario)
+            if mortgage_insurance.deduction_allowed(scenario.config.year)
+            else 0.0),
     )
     return dataclasses.replace(scenario, itemized_deductions=effective_itemized)
 

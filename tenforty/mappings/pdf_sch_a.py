@@ -101,6 +101,14 @@ PdfSchA._MAPPINGS[2022] = PdfSchA._MAPPINGS[2023]
 # 2021's field NAMES are identical to 2022's (diff_pdf_fields). Four widgets sit
 # at different /Rects (the line-6 and line-16 write-ins start further right, and
 # the 8b amount box f1_19 is one row lower), but each stays on its own line, so
-# the payload is shared; the line-identity and amount-column gates check 2021
-# against its own template.
-PdfSchA._MAPPINGS[2021] = PdfSchA._MAPPINGS[2022]
+# the 2022 names carry over; the line-identity and amount-column gates check 2021
+# against its own template. Only 2021 deducts mortgage insurance premiums, so
+# only it has lines 8d and 8e. (inherit_pdf_fields cannot add keys.)
+PdfSchA._MAPPINGS[2021] = {
+    "scalars": {
+        **PdfSchA._MAPPINGS[2022]["scalars"],
+        "sch_a_line_8d_mortgage_insurance": f"{_PAGE1_2024}.f1_21[0]",
+        "sch_a_line_8e_mortgage_total": f"{_PAGE1_2024}.f1_22[0]",
+    },
+    "repeaters": {},
+}

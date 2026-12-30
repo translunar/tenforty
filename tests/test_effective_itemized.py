@@ -343,8 +343,14 @@ class StateTaxAloneTests(_TestCase):
 # Code that reads the itemized inputs as the filer stated them. Anything that
 # needs Schedule A's figures goes through _scenario_with_effective_itemized.
 READERS = {
+    # These read what the filer stated, to ask about it.
+    "attestations.py:<module>",
+    "attestations.py:_negative_premiums",
+    "attestations.py:_premiums_missing_from_block",
     "forms/f1040_spine.py:_nonitemizer_gift",
     "forms/sch_a.py:compute",
+    "mortgage_insurance.py:form_1098_premiums",
+    "mortgage_insurance.py:stated_premiums",
     "oracle/flattener.py:_flatten_1098s",
     "orchestrator.py:_compute_native_schedules",
     "orchestrator.py:_scenario_with_effective_itemized",
