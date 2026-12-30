@@ -1757,6 +1757,38 @@ class ReturnOrchestrator:
                     f"without dropping a refund-bearing credit."
                 )
 
+    def _refuse_foreign_tax_paid(self, scenario: Scenario) -> None:
+        """FAIL-CLOSED GUARD -- the foreign tax credit.
+
+        Foreign tax reported on a Form 1099-DIV (box 7) may be a credit on
+        Schedule 3 line 1, through Form 1116 or, for small amounts reported on
+        payee statements, without it (IRC §904(j)); or a deduction on Schedule
+        A line 6 (IRC §164(a)(3)). tenforty computes none of these on either
+        path, so a stated amount is refused rather than dropped. Claiming it
+        is the filer's choice (IRC §901(a)), so leaving the amount out is a
+        valid way to file.
+
+        Refused at compute like the excess Social Security credit above, so a
+        California-only run stops too. Nothing on the Form 540 needs the
+        amount, and removing the field lets that run proceed.
+        """
+        # float: the loader passes a quoted YAML amount through as a string.
+        stated = [(d.payer, float(d.foreign_tax_paid))
+                  for d in scenario.form1099_div if float(d.foreign_tax_paid)]
+        if stated:
+            amounts = "; ".join(
+                f"{payer!r}: {amount:,.2f}" for payer, amount in stated)
+            raise NotImplementedError(
+                f"This return states foreign tax paid on Form 1099-DIV box 7 "
+                f"({amounts}). It may qualify for the foreign tax credit "
+                f"(Form 1116, or the direct claim on Schedule 3 line 1) or a "
+                f"deduction (Schedule A line 6). tenforty computes neither, so "
+                f"the amount would be dropped and the tax may be overstated. "
+                f"To claim it, prepare this return by hand. Claiming it is "
+                f"optional: to file without it, remove `foreign_tax_paid` "
+                f"from the scenario."
+            )
+
     def _compute_1040_pipeline(
         self, effective_scenario: Scenario,
     ) -> dict[str, object]:
@@ -1795,6 +1827,7 @@ class ReturnOrchestrator:
         # Before the native/workbook split, so BOTH paths are covered.
         self._refuse_possible_excess_business_loss(effective_scenario)
         self._refuse_excess_social_security(effective_scenario)
+        self._refuse_foreign_tax_paid(effective_scenario)
         self._refuse_unmodeled_senior_deduction(effective_scenario)
         if effective_scenario.form_1095a is not None:
             # Ruling R-hoh-ptc, ahead of routing so the refusal names its
@@ -2675,6 +2708,8 @@ class ReturnOrchestrator:
         # _compute_sch_c_and_se, before any PDF is rendered.
         from tenforty import years as year_manifest
         from tenforty.params.federal import load as load_params
+        # Results may not come from this run's compute, so ask again here.
+        self._refuse_foreign_tax_paid(scenario)
         # Dependents and EIC child candidates refuse before any form is
         # prepared (the same refusals the compute core runs).
         refuse_dependents(scenario)
