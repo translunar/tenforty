@@ -89,7 +89,7 @@ For each form, in this order:
    mapping. Give them a folder holding images and text of the blank form and a
    brief: the compute keys, a plain meaning for each, and the row format. Leave
    the PDF out, because it contains the field names. Someone else checks the
-   brief for leaks. The brief's row format must include these three rules:
+   brief for leaks. The brief's row format must include these rules:
    - For a label on the left of its box (`side: left`), `words` is the last
      words before the box, up to eight, not the first.
    - When a line's number is printed only at the start of the line, and not
@@ -97,6 +97,9 @@ For each form, in this order:
    - For a list of blank spaces, such as Schedule B's payers, write one row
      per space, with `row` counting from the top. Give `column` only if a
      heading is printed over that column.
+   - For a Yes or No box under a column heading, write a `kind: line` row with
+     `column: "Yes"` or `"No"`, not a caption: the heading alone fits every box
+     in the column. Add `row` if the line has more than one box there.
 
    Commit the table to
    `tests/fixtures/printed_lines/<stem>_YYYY.yaml` with every row unchanged.
