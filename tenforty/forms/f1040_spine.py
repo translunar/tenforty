@@ -1114,21 +1114,17 @@ def compute_spine(
     # Any nonzero probe PTC keeps the refusal below — fail closed.
     #
     # Income below the poverty line without the exception allows no credit at
-    # any of those MAGIs, so nothing feeds back either. One dependency is
-    # left: where the repayment is limited, Pub. 974 sets line 28.
+    # any of those MAGIs, so nothing feeds back either.
+    #
+    # LINE 28. A zero credit does not settle the repayment. The Form 8962
+    # instructions take the line 28 limit from Pub. 974, not Table 5, when this
+    # deduction is claimed, so a return that fills in line 28 refuses. At 400%
+    # or more they say there is no limit, and line 28 is blank.
     # Pointer (other direction): the Form 8962 wiring that this guards lives in
     # orchestrator._compute_native_schedules Step 7b, and the f8962_net_ptc /
     # f8962_repayment payment seams are above in this function.
-    if (sch_1_line_17_se_health
-            and f8962.get(form_f8962.NOT_ELIGIBLE_KEY) is not None):
-        if f8962["f8962_line_28_printed"] is not None:
-            raise NotImplementedError(
-                "This return repays advance premium tax credit and takes the "
-                "self-employed health insurance deduction (Schedule 1 line "
-                "17). The Form 8962 instructions then take the line 28 "
-                "repayment limit from Pub. 974, which tenforty does not "
-                "model. File this return by hand.")
-    elif sch_1_line_17_se_health and scenario.form_1095a is not None:
+    if (sch_1_line_17_se_health and scenario.form_1095a is not None
+            and f8962.get(form_f8962.NOT_ELIGIBLE_KEY) is None):
         _block = scenario.form_1095a
         _total_premiums = sum(m.premium for m in _block.months)
         _probe_magi = (
@@ -1152,6 +1148,14 @@ def compute_spine(
                 "Proc. 2014-41); that iterative reconciliation is not "
                 "implemented."
             )
+    if (sch_1_line_17_se_health
+            and f8962.get("f8962_line_28_printed") is not None):
+        raise NotImplementedError(
+            "This return repays advance premium tax credit and takes the "
+            "self-employed health insurance deduction (Schedule 1 line 17). "
+            "The Form 8962 instructions then take the line 28 repayment "
+            "limit from Pub. 974, which tenforty does not calculate. File "
+            "this return by hand.")
     sch_1_line_20_ira = sch_1.get("sch_1_line_20_ira", 0)
     sch_1_line_21_student_loan_interest = sch_1.get(
         "sch_1_line_21_student_loan_interest", 0
