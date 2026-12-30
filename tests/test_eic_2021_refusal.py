@@ -99,9 +99,7 @@ class Eic2021RefusesTests(_RoutedTestCase):
         self.assertEqual(self._refusal(_scenario()), FULL_TEXT_2021)
 
     def test_every_status_with_no_child_candidate_refuses_here(self):
-        # Married filing separately is outside the native grid, so without
-        # this gate it would reach the workbook.
-        for status in (SINGLE, MFJ, MFS):
+        for status in (SINGLE, MFJ):
             with self.subTest(status=status.value):
                 self.assertTrue(self._refusal(
                     _scenario(status=status)).startswith(PREFIX))
@@ -129,7 +127,7 @@ class EarlierRefusalsKeepTheirCauseTests(_RoutedTestCase):
     refuses too, naming the cause that applies on every year."""
 
     def test_dependents_refuse_with_their_own_message(self):
-        for status in (SINGLE, MFJ, MFS, HOH):
+        for status in (SINGLE, MFJ, HOH):
             with self.subTest(status=status.value):
                 scenario = _scenario(status=status)
                 scenario = dataclasses.replace(
@@ -183,6 +181,6 @@ class OtherYearsAreUnchangedTests(_RoutedTestCase):
                 self.workbook.assert_not_called()
                 self.assertGreater(result["eic"], 0)
 
-    def test_2022_married_filing_separately_keeps_the_workbook_route(self):
-        with self.assertRaises(_WorkbookRouted):
-            self.orch.compute_federal(_scenario(year=2022, status=MFS))
+    def test_2022_married_filing_separately_refuses_for_its_status(self):
+        self.assertIn("cannot prepare a married filing separately return yet",
+                      self._refusal(_scenario(year=2022, status=MFS)))

@@ -95,9 +95,8 @@ class WorkbookEicFactGuardTests(unittest.TestCase):
     def test_a_block_on_an_undeclared_status_refuses(self):
         mfs = FilingStatus.MARRIED_FILING_SEPARATELY
         scenario = _scenario(favorable_eligibility(), status=mfs, year=2025)
-        # The production route: MFS is outside the native grid.
         with self.assertRaises(NotImplementedError) as ctx:
-            self.orch.compute_federal(scenario)
+            self._workbook(scenario)
         message = str(ctx.exception)
         self.assertTrue(message.startswith("workbook_eic_fact_not_modeled"))
         self.assertIn("married_filing_separately", message)

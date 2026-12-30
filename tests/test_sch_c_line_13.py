@@ -230,10 +230,10 @@ class WorkbookPathGuardTests(unittest.TestCase):
         s.config.filing_status = "married_filing_separately"
         with tempfile.TemporaryDirectory() as tmp:
             orchestrator = ReturnOrchestrator(
-                spreadsheets_dir=SPREADSHEETS_DIR, work_dir=Path(tmp))
+                spreadsheets_dir=Path(tmp), work_dir=Path(tmp))
             self.assertFalse(orchestrator._scenario_in_spine_scope(s))
             with self.assertRaisesRegex(NotImplementedError, "Schedule C"):
-                orchestrator._compute_1040_pipeline(s)
+                orchestrator._compute_1040_via_workbook(s)
 
 
 if __name__ == "__main__":

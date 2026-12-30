@@ -71,6 +71,14 @@ _MOCKED_ENGINE_ALLOWLIST = {
     # the native-path tests patch _compute_1040_via_workbook itself to raise
     # if reached -- so no real soffice is ever invoked.
     "test_f1040_hoh_lines.py",
+    # Mortgage insurance premiums: both workbook-path calls expect the refusal
+    # that comes before the spreadsheet is looked for, and the spreadsheet
+    # directory they are given is an empty temporary one.
+    "test_mortgage_insurance.py",
+    # The same: the workbook-path calls refuse first, or stop at a spreadsheet
+    # directory that is empty or does not exist.
+    "test_sch_c_line_13.py",
+    "test_tax_exempt_interest.py",
 }
 
 

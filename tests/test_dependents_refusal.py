@@ -103,10 +103,10 @@ class NativeDependentsRefusalTests(unittest.TestCase):
         eff, _ = self.orch._build_effective_scenario(scn)
         self.assertFalse(self.orch._scenario_in_spine_scope(eff))
 
-    def test_workbook_routed_compute_refuses(self):
+    def test_an_unsupported_filing_status_refuses_for_that_first(self):
         scn = _workbook_routed()
         self._assert_workbook(scn)
-        with self.assertRaisesRegex(NotImplementedError, _MESSAGE):
+        with self.assertRaisesRegex(NotImplementedError, "cannot prepare a"):
             self.orch.compute_federal(scn)
 
     def test_workbook_routed_emit_refuses_and_writes_nothing(self):

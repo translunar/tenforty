@@ -914,14 +914,7 @@ _ALWAYS_TAIL: tuple[Attestation, ...] = (
             "would be UNDERSTATED — the penalty-and-interest direction, not "
             "the safe one. Note the direction is the OPPOSITE of the "
             "capital-loss-carryforward gate above, which drops a DEDUCTION "
-            "and therefore OVERSTATES. THE ALTERNATIVE AVAILABLE TODAY: the "
-            "vendor-workbook path does compute Form 6251, and the figures "
-            "tenforty harvests from it (Schedule 2 line 3 via `Schedule2_Tax`, "
-            "1040 line 18 via `Tax`, line 24 via `Tot_Tax`) carry that AMT "
-            "inside them, so the workbook path can produce a return the native "
-            "path cannot. Scoped, not absolute: that path's AMT figure is "
-            "distrusted on MFJ/MFS returns (see `forms/f1040.py`), and those "
-            "returns are refused at harvest today anyway."
+            "and therefore OVERSTATES. Prepare this return another way."
         ),
         # applies_in_years=None (ALL years): IRC §55 imposes AMT on individuals
         # in every year tenforty supports. The exemption amounts and phaseout

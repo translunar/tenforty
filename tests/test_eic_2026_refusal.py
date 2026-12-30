@@ -120,7 +120,7 @@ class RefusesTests(_Synthetic2026):
         self.assertTrue(self._refusal(scenario).startswith(PREFIX))
 
     def test_unanswered_and_false_refuse(self):
-        for status in (SINGLE, MFJ, MFS):
+        for status in (SINGLE, MFJ):
             for answer in (None, False):
                 with self.subTest(status=status.value, answer=answer):
                     self.assertTrue(self._refusal(_scenario(
@@ -210,8 +210,8 @@ class DeclinedTests(_Synthetic2026):
         # Married filing separately is not on the native grid.
         scenario = _scenario(status=MFS, declines=True)
         self.assertFalse(self.orch._scenario_in_spine_scope(scenario))
-        with self.assertRaises(_WorkbookRouted):
-            self.orch.compute_federal(scenario)
+        self.assertIn("cannot prepare a married filing separately return yet",
+                      self._refusal(scenario))
 
 
 class UnaffectedFilersTests(_Synthetic2026):
