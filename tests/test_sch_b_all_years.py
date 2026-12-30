@@ -153,6 +153,16 @@ class NameTests(_TestCase):
                 self.assertFalse((self.tmp / f"out-{year}").exists())
 
 
+    def test_each_form_refuses_names_too_long_for_it(self):
+        scenario = _return(2025, joint=True, spouse_last_name="Longname" * 12)
+        specs = self.orch._federal_individual_emit_specs(
+            scenario, self.orch.compute_federal(scenario))
+        refusals = {s.name: s.refusal or "" for s in specs}
+        self.assertRegex(refusals["sch_b"], "^names_do_not_fit: Schedule B ")
+        self.assertRegex(refusals["4868"], "^names_do_not_fit: Form 4868 ")
+        self.assertEqual(refusals["1040"], "")
+
+
 class AmendedReturnTests(_TestCase):
     """A form an amended packet leaves out must not stop the packet."""
 
