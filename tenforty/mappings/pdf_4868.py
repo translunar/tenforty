@@ -104,6 +104,27 @@ class Pdf4868(PdfFormMapping[dict[str, str]]):
             # No detachable voucher on the modern form; Page3's only fillable
             # field is the confirmation-number blank.
         },
+        # Read from pdfs/federal/2026/f4868.probe.pdf. Not mapped, because
+        # nothing fills them: the fiscal-year dates and the boxes on lines 8,
+        # 9 and 10 (line 10, a declared disaster, is new in 2026).
+        2026: {
+            # Part I. The state box holds two characters.
+            "full_name": "topmostSubform[0].Page1[0].PartI_ReadOrder[0].f1_4[0]",
+            "address": "topmostSubform[0].Page1[0].PartI_ReadOrder[0].f1_5[0]",
+            "address_city": "topmostSubform[0].Page1[0].PartI_ReadOrder[0].f1_6[0]",
+            "address_state": "topmostSubform[0].Page1[0].PartI_ReadOrder[0].f1_7[0]",
+            "address_zip": "topmostSubform[0].Page1[0].PartI_ReadOrder[0].f1_8[0]",
+            "ssn": "topmostSubform[0].Page1[0].PartI_ReadOrder[0].f1_9[0]",
+            "spouse_ssn": "topmostSubform[0].Page1[0].PartI_ReadOrder[0].f1_10[0]",
+            # Part II, lines 4-7. The form's instructions for line 4: "Enter
+            # on line 4 the total tax liability you expect to report on your
+            # 2026: Form 1040, 1040-SR, or 1040-NR, line 24a". Line 5 is
+            # line 33 "(excluding Schedule 3, line 10)".
+            "estimated_total_tax": "topmostSubform[0].Page1[0].f1_11[0]",
+            "total_payments": "topmostSubform[0].Page1[0].f1_12[0]",
+            "balance_due": "topmostSubform[0].Page1[0].f1_13[0]",
+            "amount_paying_with_extension": "topmostSubform[0].Page1[0].f1_14[0]",
+        },
     }
 
 

@@ -40,6 +40,7 @@ _SAME_COLUMN = 5.0    # pt: fields or labels whose left edges differ by less
 _SAME_ROW = 4.0       # pt: words whose bottoms differ by less share a row
 _WRAP_ROWS = 3        # rows a caption may wrap over
 _WORD_GAP = 8.0       # pt: a wider gap ends a run of caption words
+_SAME_TYPE = 0.5      # pt: words whose heights differ by less share a type size
 
 
 class TableError(ValueError):
@@ -55,7 +56,7 @@ class LineRow:
     words: str
     part: str | None = None
     column: str | None = None         # header over the entry's column
-    row: int | None = None            # nth entry down that column
+    row: int | None = None            # nth space down a list
     number_beside_box: bool = True
 
 
@@ -123,9 +124,8 @@ def load_table(path: Path) -> dict[str, Row]:
                 raise TableError(f"{where}: number_beside_box is yes or no")
             values["number_beside_box"] = beside == "yes"
             if "row" in values:
-                if "column" not in values or not values["row"].isdigit():
-                    raise TableError(f"{where}: row is a number and needs a "
-                                     f"column")
+                if not values["row"].isdigit():
+                    raise TableError(f"{where}: row is a number")
                 values["row"] = int(values["row"])
         table[str(key)] = cls(**values)
     return table
@@ -279,13 +279,15 @@ MISSING, WRONG_PLACE, TEXT = "MISSING", "WRONG_PLACE", "TEXT"
 
 
 def _line_text(form: Form, field: Field, start: Word,
-               beside: Word | None) -> list[Word]:
+               beside: Word | None, listed: bool = False) -> list[Word]:
     """The line's own words: right of its number, left of the field, from
-    the number's row down to the field's."""
+    the number's row down to the field's. The words of a list are printed
+    over its spaces, so they may reach the field's right edge."""
+    right = field.x1 if listed else field.x0
     return [w for row in _rows(
         w for w in form.words[field.page]
         if w is not start and w is not beside
-        and w.x0 >= start.x1 - 1 and w.x1 <= field.x0 + _EDGE
+        and w.x0 >= start.x1 - 1 and w.x1 <= right + _EDGE
         and w.y0 <= start.y0 + _SAME_ROW
         and (w.y0 >= field.middle or _on_row(w, field.middle)))
         for w in row]
@@ -293,14 +295,16 @@ def _line_text(form: Form, field: Field, start: Word,
 
 def _part_above(form: Form, page: int, start: Word) -> list[Word] | None:
     """The words of the Part heading a line sits under, or None. Where two
-    headings share a row (Form 4868) the one at or left of the line wins."""
+    headings share a row (Form 4868) the one at or left of the line wins.
+    Tops are compared, since a heading in large type reaches below the line
+    number level with it (Schedule B line 5)."""
     for number in range(page, -1, -1):
         rows = _rows(form.words[number])
         for i in range(len(rows) - 1, -1, -1):
             begins = [n for n, word in enumerate(rows[i][:-1])
                       if word.text == "Part" and _ROMAN.match(rows[i][n + 1].text)
                       and (n == 0 or word.x0 - rows[i][n - 1].x1 > _WORD_GAP)
-                      and (number < page or word.y0 > start.y0 - _SAME_ROW)
+                      and (number < page or word.y1 > start.y1 - _SAME_ROW)
                       and (number < page or word.y0 > start.y0 + _SAME_ROW
                            or word.x1 < start.x0)]
             if not begins:
@@ -309,18 +313,34 @@ def _part_above(form: Form, page: int, start: Word) -> list[Word] | None:
                       if rows[i][n].x0 <= start.x0 + _WORD_GAP), begins[-1])
             end = next((m for m in begins if m > n), None)
             title = rows[i][n + 2:end]
-            if title and not _LINE.match(title[0].text):
+            if title and _same_type(title[0], rows[i][n]):
                 return title
-            # Schedule B prints line 1 beside "Part I" and the title below.
-            left = rows[i][n].x0
-            for row in rows[i + 1:]:
-                run = [w for w in row if w.x0 >= left - _EDGE]
-                if run and abs(run[0].x0 - left) < _SAME_COLUMN:
-                    end = next((m for m in range(1, len(run))
-                                if run[m].x0 - run[m - 1].x1 > _WORD_GAP), None)
-                    return run[:end]
-            return []
+            below = _title_below(rows[i + 1:], rows[i][n].x0)
+            if title and not _LINE.match(title[0].text) and not (
+                    below and _same_type(below[0], rows[i][n])):
+                return title
+            return below
     return None
+
+
+def _title_below(rows: list[list[Word]], left: float) -> list[Word]:
+    """Schedule B prints other words beside "Part I" and the title below,
+    on one or more rows. The smaller type under the title ends it."""
+    title: list[Word] = []
+    for row in rows:
+        run = [w for w in row if w.x0 >= left - _EDGE]
+        if not run or abs(run[0].x0 - left) >= _SAME_COLUMN:
+            continue
+        if title and not _same_type(run[0], title[0]):
+            break
+        end = next((m for m in range(1, len(run))
+                    if run[m].x0 - run[m - 1].x1 > _WORD_GAP), None)
+        title += run[:end]
+    return title
+
+
+def _same_type(a: Word, b: Word) -> bool:
+    return abs((a.y1 - a.y0) - (b.y1 - b.y0)) <= _SAME_TYPE
 
 
 def _same_line(label: str, line: str) -> bool:
@@ -328,9 +348,23 @@ def _same_line(label: str, line: str) -> bool:
     return label == line or label == line.lstrip("0123456789")
 
 
-def _check_line(form: Form, field: Field, row: LineRow) -> Problem | None:
+def _number_above(form: Form, field: Field, row: LineRow) -> Word | None:
+    """The line's number when it and the line's words are printed over the
+    field (Form 4868 lines 1 to 3). Only the row directly over it counts, so
+    nothing can be printed in between."""
+    nearest = next(iter(_caption(form, field, "above")), [])
+    return (nearest[0] if _starts(nearest, f"{row.line} {row.words}")
+            else None)
+
+
+def _check_line(form: Form, field: Field, row: LineRow,
+                on_state: str | None = None) -> Problem | None:
+    if not row.number_beside_box and row.column is None and (
+            above := _number_above(form, field, row)):
+        return _check_part(form, field, above, row)
     beside = _number_beside(form, field)
-    if row.column is None and row.number_beside_box:
+    listed = row.row is not None and row.column is None
+    if row.column is None and row.number_beside_box and not listed:
         if beside is None or beside.text != row.line:
             return Problem(WRONG_PLACE, beside.text if beside else "")
     page = form.words[field.page]
@@ -341,12 +375,38 @@ def _check_line(form: Form, field: Field, row: LineRow) -> Problem | None:
     if not starts:
         return Problem(TEXT, "")
     start = next((s for s in starts
-                  if _starts(_line_text(form, field, s, beside), row.words)), None)
+                  if _starts(_line_text(form, field, s, beside, listed),
+                          row.words)), None)
     if start is None:
         return Problem(TEXT, " ".join(
-            _texts(_line_text(form, field, starts[0], beside))[:8]))
+            _texts(_line_text(form, field, starts[0], beside, listed))[:8]))
     if intruder := _line_between(form, field, start):
         return Problem(WRONG_PLACE, intruder)
+    if problem := _check_part(form, field, start, row):
+        return problem
+    if row.column is not None:
+        return (_check_column(form, field, start, row)
+                or (_check_state(field, on_state) if field.on_states else None))
+    if listed:
+        return _check_list(form, field, start, row)
+    if not row.number_beside_box and beside is not None and beside is not start:
+        raise TableError(f"line {row.line}: a number is printed beside the "
+                         f"box, so number_beside_box cannot be no")
+    if not row.number_beside_box and _part_above(
+            form, field.page, dataclasses.replace(
+                start, x0=field.x0, x1=field.x1)) != _part_above(
+                    form, field.page, start):
+        return Problem(WRONG_PLACE, "another Part")
+    if not row.number_beside_box and any(
+            o.x1 > start.x0 and o.x1 <= field.x0 + _EDGE
+            and o.y0 < field.middle < o.y1
+            for o in form.on_page(field.page) if o is not field):
+        return Problem(WRONG_PLACE, "another space on its left")
+    return None
+
+
+def _check_part(form: Form, field: Field, start: Word,
+                row: LineRow) -> Problem | None:
     heading = _part_above(form, field.page, start)
     if heading is not None:
         if row.part is None:
@@ -356,11 +416,6 @@ def _check_line(form: Form, field: Field, row: LineRow) -> Problem | None:
             return Problem(TEXT, " ".join(_texts(heading)))
     elif row.part is not None:
         return Problem(TEXT, "no Part heading")
-    if row.column is not None:
-        return _check_column(form, field, start, row)
-    if not row.number_beside_box and beside is not None and beside is not start:
-        raise TableError(f"line {row.line}: a number is printed beside the "
-                         f"box, so number_beside_box cannot be no")
     return None
 
 
@@ -373,6 +428,20 @@ def _line_between(form: Form, field: Field, start: Word) -> str | None:
                 and word.y0 < start.y0 - _SAME_ROW
                 and word.y1 > field.middle):
             return word.text
+    return None
+
+
+def _check_list(form: Form, field: Field, start: Word,
+                row: LineRow) -> Problem | None:
+    """A list with no heading over it, such as payers' names. Its first space
+    may start after the line's words, so only the right edges line up."""
+    if _field_between(form, field, start.x1, field.x0):
+        return Problem(WRONG_PLACE, "another space on its left")
+    spaces = [o for o in form.on_page(field.page)
+              if not o.on_states and abs(o.x1 - field.x1) < _SAME_COLUMN
+              and field.y0 <= o.y0 and o.middle < start.y1]
+    if len(spaces) != row.row:
+        return Problem(WRONG_PLACE, f"row {len(spaces)}")
     return None
 
 
@@ -392,12 +461,19 @@ def _check_column(form: Form, field: Field, start: Word,
     if row.row is not None:
         top = min(header.y0, start.y1)
         column = sorted((o for o in form.on_page(field.page)
-                         if not o.on_states
+                         if bool(o.on_states) == bool(field.on_states)
                          and abs(o.x0 - field.x0) < _SAME_COLUMN
                          and field.y0 <= o.y0 and o.middle < top),
                         key=lambda o: -o.y0)
         if len(column) != row.row:
             return Problem(WRONG_PLACE, f"row {len(column)}")
+    elif field.on_states:
+        own = [o for o in form.on_page(field.page)
+               if o.on_states and abs(o.x0 - field.x0) < _SAME_COLUMN
+               and o.middle < start.y1 and not _line_between(form, o, start)]
+        if len(own) > 1:
+            raise TableError(f"line {row.line}: {len(own)} boxes under "
+                             f"{row.column!r}; the table must state the row")
     return None
 
 
@@ -410,6 +486,11 @@ def _caption(form: Form, field: Field, side: str) -> list[list[Word]]:
     if side == "above":
         rows = _rows(w for w in page if w.y0 >= field.y1 - _EDGE
                      and field.x0 - _EDGE <= w.x0 < field.x1)
+        # A row above another field is that field's caption, not this one's.
+        over = [o.middle for o in form.on_page(field.page) if o is not field
+                and o.x0 < field.x1 and o.x1 > field.x0
+                and o.middle > field.y1]
+        rows = [row for row in rows if row[0].y0 < min(over, default=1e9)]
         near = rows[-_WRAP_ROWS:]
         return [[w for row in near[-n:] for w in row]
                 for n in range(1, len(near) + 1)]
@@ -466,6 +547,10 @@ def _check_box(form: Form, field: Field, row: BoxRow,
         left, want = _texts(_left_of(form, field)), _tokens(row.row)
         if not any(left[i:i + len(want)] == want for i in range(len(left))):
             return Problem(WRONG_PLACE, " ".join(left[-8:]))
+    return _check_state(field, on_state)
+
+
+def _check_state(field: Field, on_state: str | None) -> Problem | None:
     if on_state not in field.on_states:
         return Problem(WRONG_PLACE, f"on state {', '.join(field.on_states)}, "
                                     f"not {on_state}")
@@ -479,11 +564,13 @@ def check(row: Row, field_path: str, template: Path,
     field = form.fields.get(field_path)
     if field is None:
         return Problem(MISSING, "")
-    if bool(field.on_states) != isinstance(row, BoxRow):
+    # A Yes or No box may be a line's entry, under a column heading.
+    columned = isinstance(row, LineRow) and row.column is not None
+    if bool(field.on_states) != isinstance(row, BoxRow) and not columned:
         return Problem(WRONG_PLACE,
                        "a checkbox" if field.on_states else "not a checkbox")
     if isinstance(row, LineRow):
-        return _check_line(form, field, row)
+        return _check_line(form, field, row, on_state)
     if isinstance(row, BoxRow):
         return _check_box(form, field, row, on_state)
     if _caption_matches(form, field, row.words, row.side):

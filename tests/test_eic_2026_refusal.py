@@ -63,7 +63,9 @@ def _write_yaml(tmp: Path, *, year, wages=LOW_WAGES, **config) -> Path:
             "first_name": "Example", "last_name": "Filer",
             "ssn": "000-00-0000",
             **scope_out_attestation_defaults(),
-            "prior_year_itemized": False, **config},
+            "prior_year_itemized": False,
+            **({"has_foreign_trust": False} if year >= 2026 else {}),
+            **config},
         "w2s": [{
             "employer": "Synthetic Employer G", "wages": wages,
             "federal_tax_withheld": 0.0, "ss_wages": wages,

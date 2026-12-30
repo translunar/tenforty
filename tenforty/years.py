@@ -110,6 +110,23 @@ EIC_DECLINABLE_YEARS: tuple[int, ...] = (2026,)
 WORK_AUTHORIZATION_QUESTION_FIRST_YEAR: int = 2026
 
 
+# First tax year whose returns must say whether there was a foreign trust
+# (Schedule B line 8). Earlier forms ask too, but tenforty prints their Part
+# III blank.
+FOREIGN_TRUST_QUESTION_FIRST_YEAR: int = 2026
+
+
+# First tax year whose interest and dividend totals (Form 1040 lines 2b, 3a and
+# 3b, Schedule B lines 4 and 6) add the cents and round once. Earlier years round
+# some amounts first, and the two forms can differ by a dollar or more.
+ROUND_ONLY_TOTALS_FIRST_YEAR: int = 2026
+
+
+# First tax year whose Form 4868 and Schedule B name both spouses of a joint
+# return (tenforty/filing/names.py). Earlier years print the filer alone.
+BOTH_NAMES_FIRST_YEAR: int = 2026
+
+
 # First tax year whose Form 1040 has a line for Form 1062 (line 24b), and so
 # the first asked whether a gain could be a farmland sale paid in installments.
 FORM_1062_FIRST_YEAR: int = 2026
@@ -198,11 +215,9 @@ IRS_FORM_NOT_FINAL = "the IRS has not published the final form"
 NOT_MAPPED = "the form is final, but tenforty cannot fill it yet"
 FEDERAL_FORMS_WAITING: dict[int, dict[str, str]] = {
     2026: {
-        "4868": NOT_MAPPED,
         "sch_1": NOT_MAPPED,
         "sch_2": NOT_MAPPED,
         "sch_a": IRS_FORM_NOT_FINAL,
-        "sch_b": NOT_MAPPED,
         "sch_c": NOT_MAPPED,
         "sch_d": NOT_MAPPED,
         "sch_e": NOT_MAPPED,

@@ -169,6 +169,163 @@ class ColumnTests(unittest.TestCase):
                          Problem(WRONG_PLACE, "row 3"))
 
 
+class ListWithoutAHeadingTests(unittest.TestCase):
+    """Schedule B's payer names: blank spaces under the line's own words, with
+    no heading over them. The amounts beside them do have one."""
+    _SCH_B = _2026 / "f1040sb.pdf"
+    _INTEREST = ("1", "List name of payer. If any interest is from", "Interest")
+    _DIVIDENDS = ("5", "List name of payer:", "Ordinary Dividends")
+
+    def _payer(self, line, field, row):
+        number, words, part = line
+        return check(LineRow(number, words, part=part, row=row),
+                     f"{_P1}.{field}", self._SCH_B)
+
+    def test_each_payer_space(self):
+        for line, field, row in (
+                (self._INTEREST, "Line1_ReadOrder[0].f1_03[0]", 1),
+                (self._INTEREST, "f1_05[0]", 2),
+                (self._INTEREST, "f1_29[0]", 14),
+                (self._DIVIDENDS, "ReadOrderControl[0].f1_34[0]", 1),
+                (self._DIVIDENDS, "f1_36[0]", 2),
+                (self._DIVIDENDS, "f1_62[0]", 15)):
+            with self.subTest(field=field):
+                self.assertIsNone(self._payer(line, field, row))
+
+    def test_a_neighbouring_space_fails(self):
+        self.assertEqual(self._payer(self._INTEREST, "f1_07[0]", 2),
+                         Problem(WRONG_PLACE, "row 3"))
+
+    def test_the_amount_beside_the_payer_fails(self):
+        self.assertEqual(
+            self._payer(self._INTEREST, "f1_06[0]", 2).kind, WRONG_PLACE)
+
+    def test_a_payer_in_the_other_part_fails(self):
+        self.assertIsNotNone(self._payer(self._INTEREST, "f1_36[0]", 2))
+        self.assertIsNotNone(self._payer(self._DIVIDENDS, "f1_05[0]", 2))
+
+    def test_a_part_heading_on_two_rows_is_read_whole(self):
+        row = LineRow("6", "Add the amounts on line 5. Enter the",
+                      part="Ordinary Dividends")
+        self.assertIsNone(check(row, f"{_P1}.f1_64[0]", self._SCH_B))
+        self.assertEqual(
+            check(LineRow(row.line, row.words, part="Ordinary"),
+                  f"{_P1}.f1_64[0]", self._SCH_B),
+            Problem(TEXT, "Ordinary Dividends"))
+
+
+class NumberAboveTheSpaceTests(unittest.TestCase):
+    """Form 4868 Part I: the space is under its own number and words."""
+    _F4868 = _2026 / "f4868.pdf"
+    _PART_I = f"{_P1}.PartI_ReadOrder[0]"
+
+    def _check(self, line, words, field, part="Identification"):
+        return check(LineRow(line, words, part=part, number_beside_box=False),
+                     f"{self._PART_I}.{field}", self._F4868)
+
+    def test_each_numbered_space(self):
+        for line, words, field in (
+                ("1", "Your name(s) (see instructions)", "f1_4[0]"),
+                ("2", "Your social security number", "f1_9[0]"),
+                ("3", "Spouse's social security number", "f1_10[0]")):
+            with self.subTest(line=line):
+                self.assertIsNone(self._check(line, words, field))
+
+    def test_a_space_under_another_line_fails(self):
+        own = ("2", "Your social security number")
+        self.assertIsNotNone(self._check(*own, "f1_10[0]"))
+        self.assertIsNotNone(self._check(
+            "3", "Spouse's social security number", "f1_9[0]"))
+        # The address and city are lower down, under the name's space.
+        for field in ("f1_5[0]", "f1_6[0]", "f1_7[0]", "f1_8[0]", "f1_9[0]"):
+            with self.subTest(field=field):
+                self.assertIsNotNone(self._check(
+                    "1", "Your name(s) (see instructions)", field))
+
+    def test_an_amount_in_the_part_beside_it_fails(self):
+        for field in ("f1_11[0]", "f1_13[0]"):
+            with self.subTest(field=field):
+                self.assertEqual(check(
+                    LineRow("1", "Your name(s) (see instructions)",
+                            part="Identification", number_beside_box=False),
+                    f"{_P1}.{field}", self._F4868),
+                    Problem(WRONG_PLACE, "another Part"))
+
+    def test_a_caption_belongs_only_to_the_space_under_it(self):
+        for words, own in (("Address (see instructions)", "f1_5[0]"),
+                           ("City, town, or post office", "f1_6[0]")):
+            for field in ("f1_4[0]", "f1_5[0]", "f1_6[0]", "f1_9[0]"):
+                with self.subTest(words=words, field=field):
+                    problem = check(CaptionRow(words, "above"),
+                                    f"{self._PART_I}.{field}", self._F4868)
+                    self.assertEqual(problem is None, field == own)
+
+    def test_a_caption_in_between_fails(self):
+        # The form as printed, with the name's own space taken away.
+        form = engine.read_form(self._F4868)
+        fields = {path: f for path, f in form.fields.items()
+                  if not path.endswith("f1_4[0]")}
+        with mock.patch.object(engine, "_read", lambda *_: engine.Form(
+                form.words, fields)):
+            self.assertIsNotNone(self._check(
+                "1", "Your name(s) (see instructions)", "f1_5[0]"))
+
+    def test_the_part_heading_still_counts(self):
+        self.assertEqual(
+            self._check("2", "Your social security number", "f1_9[0]",
+                        part="Individual Income Tax"),
+            Problem(TEXT, "Identification"))
+
+    def test_a_row_that_expects_the_number_beside_the_box_fails(self):
+        self.assertEqual(check(
+            LineRow("2", "Your social security number", part="Identification"),
+            f"{self._PART_I}.f1_9[0]", self._F4868).kind, WRONG_PLACE)
+
+
+class CheckboxInAColumnTests(unittest.TestCase):
+    """Schedule B Part III: Yes and No boxes under two headings."""
+    _SCH_B = _2026 / "f1040sb.pdf"
+    _PART = "Foreign Accounts and Trusts"
+    _7A = LineRow("7a", "At any time during 2026, did you have", part=_PART,
+                  column="No", row=1)
+    _8 = LineRow("8", "During 2026, did you receive a distribution from,",
+                 part=_PART, column="No")
+    _YES_7A, _NO_7A = (f"{_P1}.TagcorrectingSubform[0].c1_1[{n}]"
+                       for n in (0, 1))
+    _YES_FBAR, _NO_FBAR = (f"{_P1}.c1_2[{n}]" for n in (0, 1))
+    _YES_8, _NO_8 = (f"{_P1}.c1_3[{n}]" for n in (0, 1))
+
+    def _check(self, row, field, state="/2"):
+        return check(row, field, self._SCH_B, state)
+
+    def test_only_its_own_no_passes(self):
+        follow_up = dataclasses.replace(self._7A, row=2)
+        for row, own in ((self._7A, self._NO_7A), (follow_up, self._NO_FBAR),
+                         (self._8, self._NO_8)):
+            for field in (self._YES_7A, self._NO_7A, self._YES_FBAR,
+                          self._NO_FBAR, self._YES_8, self._NO_8):
+                with self.subTest(line=row.line, row=row.row, field=field):
+                    problem = self._check(row, field)
+                    (self.assertIsNone if field == own
+                     else self.assertIsNotNone)(problem)
+
+    def test_the_other_on_state_fails(self):
+        self.assertEqual(self._check(self._8, self._NO_8, "/1"),
+                         Problem(WRONG_PLACE, "on state /2, not /1"))
+
+    def test_two_boxes_in_the_column_need_the_row(self):
+        row = dataclasses.replace(self._7A, row=None)
+        for field in (self._NO_7A, self._NO_FBAR):
+            with self.subTest(field=field), self.assertRaisesRegex(
+                    TableError, "must state the row"):
+                self._check(row, field)
+
+    def test_a_checkbox_needs_the_column(self):
+        self.assertEqual(
+            self._check(dataclasses.replace(self._8, column=None), self._NO_8),
+            Problem(WRONG_PLACE, "a checkbox"))
+
+
 class NumberNotBesideTheBoxTests(unittest.TestCase):
     _F4868 = _2026 / "f4868.pdf"
     _ROW = LineRow("4", "Estimate of total tax liability for 2026",
@@ -286,8 +443,8 @@ class LoadTableTests(unittest.TestCase):
             "dollar amount":
                 'k: {kind: line, line: "1", words: "Enter $1,000"}',
             "bad side": 'k: {kind: caption, side: "below", words: "x"}',
-            "row without column":
-                'k: {kind: line, line: "1", words: "x", row: "2"}',
+            "row not a number":
+                'k: {kind: line, line: "1", words: "x", row: "last"}',
             "leftover questions": 'questions: ["unsure"]',
         }.items():
             with self.subTest(name), self.assertRaises(TableError):

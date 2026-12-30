@@ -56,6 +56,7 @@ from tenforty.models import (
 from tenforty.forms import sch_d_540 as form_sch_d_540
 from tenforty.forms import f540 as form_f540
 from tenforty.forms import ftb3532 as form_ftb3532
+from tenforty.filing.names import printed_names
 from tenforty.filing.pdf import PdfFiller
 from tenforty.form_1040_sources import (
     FIRST_YEAR as FORM_1040_SOURCES_FIRST_YEAR)
@@ -184,6 +185,23 @@ def _flatten_sch_b_rows(sch_b_values: dict) -> dict:
         flat[f"dividend_payer_{i}"] = row["payer"]
         flat[f"dividend_amount_{i}"] = row["amount"]
     return flat
+
+
+def refuse_schedule_b_total_mismatch(sch_b_values: dict, results: dict) -> None:
+    """Refuse a Schedule B whose totals are not the Form 1040 lines they are
+    carried to."""
+    wrong = [
+        f"Schedule B line {line} is {sch_b_values[key]}, but Form 1040 line "
+        f"{f1040_line} is {results.get(f1040_key)}"
+        for line, key, f1040_line, f1040_key in (
+            ("4", "taxable_interest", "2b", "taxable_interest"),
+            ("6", "total_ordinary_dividends", "3b", "ordinary_dividends"))
+        if sch_b_values[key] != results.get(f1040_key)]
+    if wrong:
+        raise NotImplementedError(
+            f"schedule_b_total_mismatch: {'; '.join(wrong)}. The two must "
+            f"agree, so this is an error in tenforty, not in your scenario. "
+            f"Nothing was written.")
 
 
 def _make_k1_from_1120s_allocation(alloc: K1Allocation) -> ScheduleK1:
@@ -321,6 +339,23 @@ def refuse_unanswered_work_authorization(config: TaxReturnConfig) -> None:
             "filing jointly, a U.S. citizen, U.S. national, or an alien "
             "lawfully authorized to work in the U.S.? (see instructions)'. "
             "Either answer prints; tenforty never answers it for you.")
+
+
+def refuse_unless_foreign_answers_are_no(config: TaxReturnConfig) -> None:
+    """Refuse to print a return whose foreign account or foreign trust
+    question is not answered "no", from the year Schedule B prints both. The
+    loader asks first; this covers a return built in code."""
+    from tenforty import years
+    if config.year < years.FOREIGN_TRUST_QUESTION_FIRST_YEAR:
+        return
+    if not_no := [key for key in ("has_foreign_accounts", "has_foreign_trust")
+                  if getattr(config, key) is not False]:
+        raise NotImplementedError(
+            "foreign_questions_not_no: Schedule B lines 7a and 8 ask about "
+            "foreign accounts and foreign trusts, and tenforty supports only "
+            "a return that answers no to both. Not answered false in the "
+            "scenario config: " + ", ".join(f"`{key}`" for key in not_no)
+            + ". Nothing was written.")
 
 
 # First tax year with the Schedule 1-A seniors deduction, which tenforty
@@ -2827,6 +2862,7 @@ class ReturnOrchestrator:
                 "(null) in this scenario."
             )
         refuse_unanswered_work_authorization(scenario.config)
+        refuse_unless_foreign_answers_are_no(scenario.config)
         # Joint return with a blank spouse name/SSN: refuse before any form
         # is prepared (shared chokepoint for emit_pdfs and amendments).
         refuse_blank_mfj_spouse_identity(scenario.config, "Form 1040")
@@ -2874,16 +2910,27 @@ class ReturnOrchestrator:
             specs.append(self._form_1040_spec(scenario, results))
 
         if _prepare("4868"):
+            f4868_values = form_4868.compute(scenario, upstream=upstream)
+            if year >= year_manifest.BOTH_NAMES_FIRST_YEAR:
+                f4868_values["full_name"] = printed_names(
+                    scenario.config, _fed("f4868.pdf"),
+                    Pdf4868.get_mapping(year)["full_name"], "Form 4868")
             specs.append(_FederalFormSpec(
                 name="4868", template=_fed("f4868.pdf"),
                 output_name=f"f4868_{year}.pdf",
                 form=("federal", "4868"), key=year,
                 fill_spec=fill_spec_for(Pdf4868, year),
-                values=form_4868.compute(scenario, upstream=upstream),
+                values=f4868_values,
             ))
 
         if self._should_emit_sch_b(scenario, results) and _prepare("sch_b"):
             sch_b_values = form_sch_b.compute(scenario, upstream=upstream)
+            if year >= year_manifest.BOTH_NAMES_FIRST_YEAR:
+                sch_b_values["taxpayer_name"] = printed_names(
+                    scenario.config, _fed("f1040sb.pdf"),
+                    PdfSchB.get_mapping(year)["taxpayer_name"], "Schedule B")
+            if year >= year_manifest.ROUND_ONLY_TOTALS_FIRST_YEAR:
+                refuse_schedule_b_total_mismatch(sch_b_values, results)
             specs.append(_FederalFormSpec(
                 name="sch_b", template=_fed("f1040sb.pdf"),
                 output_name=f"f1040sb_{year}.pdf",

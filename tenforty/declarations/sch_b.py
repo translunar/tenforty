@@ -1,4 +1,4 @@
-"""Federal Schedule B (Form 1040) emit declarations, TY2021-2025.
+"""Federal Schedule B (Form 1040) emit declarations, TY2021-2026.
 
 Author "c"'s declaration (the adjudicated base,
 /private/tmp/pilot-packet-sch_b/ADJUDICATION.md): bindings, kinds, states,
@@ -245,8 +245,37 @@ _D2023 = _redescribe(_D2022, 2023, _year_text(2023))
 _D2024 = _redescribe(_D2023, 2024, _year_text(2024))
 _D2025 = _redescribe(_D2024, 2025, _year_text(2025))
 
+
+# 2026: tenforty ticks "No" on line 7a's own question and on line 8 (every
+# 2026 return must answer both no). The follow-up question under 7a stays
+# blank: it applies only to a "Yes". Each box is on the last row of its
+# question, under the "Yes" or "No" column caption, which no anchor can
+# express, so the anchor proves the row; the printed-line gate
+# (tests/fixtures/printed_lines/f1040sb_2026.yaml) proves the column.
+_NO_BOX = ("forms/sch_b._part_iii sets this key on every 2026 Schedule B, "
+           "and no return prints without both answers, so its nothing state "
+           "is unreachable")
+
+
+def _no_box(line, description, key, phrase):
+    return DeclaredLine(
+        line=line, description=description, key=key, kind="checkbox",
+        section=P3, anchor=NearLabel(phrase, LabelRelation.RIGHT_OF),
+        single_state="value", single_state_reason=_NO_BOX)
+
+
+_TEXT_2026 = _year_text(2026)
+_D2026 = _redescribe(
+    derive(_D2025, 2026, drop=((P3, "7a"), (P3, "8")), add=(
+        _no_box("7a", _TEXT_2026[P3, "7a"], "foreign_accounts_no",
+                "country? See instructions"),
+        _no_box("8", _TEXT_2026[P3, "8"], "foreign_trust_no",
+                "to file Form 3520. See instructions"))),
+    2026, {(P3, "7b"): ("If you are required to file FinCEN Form 114, list "
+                        "the name(s) of the foreign country(ies)")})
+
 DECLARATIONS = {decl.key: decl for decl in
-                (_D2021, _D2022, _D2023, _D2024, _D2025)}
+                (_D2021, _D2022, _D2023, _D2024, _D2025, _D2026)}
 
 
 # ---------------------------------------------------- witness records

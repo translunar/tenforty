@@ -59,7 +59,7 @@ from tenforty.models import (
 )
 from tenforty.params import f8962 as params_f8962
 from tenforty.params.federal import FederalParams
-from tenforty.rounding import irs_round
+from tenforty.rounding import irs_round, irs_round_total
 from tenforty.tax_exempt_interest import tax_exempt_interest_total
 from tenforty.scenario import (
     qp_on_qualifying_child_path, validate_head_of_household)
@@ -177,18 +177,19 @@ class IncomePreamble:
         taxable_interest_k1: 1040 line 2b component from the K-1s' interest
             (IRC 1366(b) conduit treatment), consumed from the fanout.
         taxable_interest_total: 1040 line 2b authoritative TOTAL
-            (taxable_interest + taxable_interest_k1).
+            (taxable_interest + taxable_interest_k1; from 2026 the amounts
+            are added with their cents and rounded once).
         ordinary_divs:       1040 line 3b component from 1099-DIV box 1a only.
             NOT the authoritative line 3b — see ordinary_divs_total.
         ordinary_divs_k1:    1040 line 3b component from the K-1s' ordinary
             dividends (IRC 1366(b)), consumed from the fanout.
         ordinary_divs_total: 1040 line 3b authoritative TOTAL
-            (ordinary_divs + ordinary_divs_k1).
+            (ordinary_divs + ordinary_divs_k1; from 2026 as line 2b).
         qualified_divs:      1040 line 3a component from 1099-DIV box 1b only.
         qualified_divs_k1:   1040 line 3a component from K-1 box 5b
             (IRC 1366(b) conduit treatment), consumed from the fanout.
         qualified_divs_total: 1040 line 3a authoritative TOTAL
-            (qualified_divs + qualified_divs_k1).
+            (qualified_divs + qualified_divs_k1; from 2026 rounded once).
         schd_line16:         Schedule D line 16 net capital gain/loss (TRUE
             uncapped total — this is what Schedule D itself reports; it is
             NOT what reaches 1040 line 7/line 9, see schd_line21_allowed).
@@ -317,6 +318,19 @@ def compute_income_preamble(
         irs_round(pa.amount) for pa in _fanout.sch_b_dividend_additions
     )
     ordinary_divs_total = irs_round(ordinary_divs + ordinary_divs_k1)
+    if scenario.config.year >= year_manifest.ROUND_ONLY_TOTALS_FIRST_YEAR:
+        # Schedule B adds the same amounts the same way (forms/sch_b.py), and
+        # line 3a must too, or it could exceed 3b. The components above stay
+        # as they are; from this year they may not add up to the total.
+        qualified_divs_total = irs_round_total([
+            *(f.qualified_dividends for f in scenario.form1099_div),
+            _fanout.qualified_dividends_aggregate])
+        taxable_interest_total = irs_round_total([
+            *(f.interest for f in scenario.form1099_int),
+            *(pa.amount for pa in _fanout.sch_b_interest_additions)])
+        ordinary_divs_total = irs_round_total([
+            *(f.ordinary_dividends for f in scenario.form1099_div),
+            *(pa.amount for pa in _fanout.sch_b_dividend_additions)])
     schd_line15 = sch_d.get("sch_d_line_15_net_long", 0)
     schd_line16 = sch_d.get("sch_d_line_16_total", 0)
     # IRC §1211(b): the net capital LOSS deductible against ordinary income

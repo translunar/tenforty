@@ -1,0 +1,11 @@
+full_name: {kind: "line", line: "1", words: "Your name(s) (see instructions)", part: "Identification", number_beside_box: "no"}
+address: {kind: "caption", words: "Address (see instructions)", side: "above"}
+address_city: {kind: "caption", words: "City, town, or post office", side: "above"}
+address_state: {kind: "caption", words: "State", side: "above"}
+address_zip: {kind: "caption", words: "ZIP code", side: "above"}
+ssn: {kind: "line", line: "2", words: "Your social security number", part: "Identification", number_beside_box: "no"}
+spouse_ssn: {kind: "line", line: "3", words: "Spouse’s social security number", part: "Identification", number_beside_box: "no"}
+estimated_total_tax: {kind: "line", line: "4", words: "Estimate of total tax liability for 2026", part: "Individual Income Tax", number_beside_box: "no"}
+total_payments: {kind: "line", line: "5", words: "Total 2026 payments", part: "Individual Income Tax", number_beside_box: "no"}
+balance_due: {kind: "line", line: "6", words: "Balance due. Subtract line 5 from line 4.", part: "Individual Income Tax", number_beside_box: "no"}
+amount_paying_with_extension: {kind: "line", line: "7", words: "Amount you’re paying (see instructions)", part: "Individual Income Tax", number_beside_box: "no"}

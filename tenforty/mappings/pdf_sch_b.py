@@ -1,6 +1,7 @@
 """PDF field mapping for IRS Schedule B (Interest and Ordinary Dividends).
 
-Parts I and II only. Part III (Foreign Accounts and Trusts) is not
+Parts I and II, and from 2026 the "No" boxes on Part III lines 7a and 8. The
+rest of Part III (Foreign Accounts and Trusts) is not
 implemented in tenforty v1; the scope-out is enforced at scenario load
 via ``TaxReturnConfig.has_foreign_accounts``, so any
 scenario reaching this mapping has already attested ``False``. Part III
@@ -111,6 +112,15 @@ class PdfSchB(PdfFormMapping[dict[str, str]]):
     _MAPPINGS: dict[int, dict[str, str]] = {
         2023: _FIELDS, 2024: _FIELDS, 2025: _FIELDS,
     }
+    _CHECKBOX_STATES: dict[int, dict[str, str]] = {
+        2026: {"foreign_accounts_no": "/2", "foreign_trust_no": "/2"},
+    }
+
+    @classmethod
+    def get_checkbox_states(cls, year: int) -> dict[str, str]:
+        """Key -> the box's "on" state; empty before 2026."""
+        cls.get_mapping(year)       # refuses a year with no mapping
+        return cls._CHECKBOX_STATES.get(year, {})
 
 # 2022's Schedule B keeps 2023's identical field-NAME inventory and mapped paths.
 # Its geometry differs only in one Part III field (f1_65, the first line 7b
@@ -192,6 +202,14 @@ PdfSchB._MAPPINGS[2021] = {
     "dividend_amount_16": "topmostSubform[0].Page1[0].f1_65[0]",
 
     "total_ordinary_dividends": "topmostSubform[0].Page1[0].f1_66[0]", # line 6
+}
+
+# 2026, read from pdfs/federal/2026/f1040sb.probe.pdf: Parts I and II kept
+# 2025's fields and lines. New here are the "No" boxes of lines 7a and 8.
+PdfSchB._MAPPINGS[2026] = {
+    **_FIELDS,
+    "foreign_accounts_no": f"{_PAGE1}.TagcorrectingSubform[0].c1_1[1]",
+    "foreign_trust_no": f"{_PAGE1}.c1_3[1]",
 }
 
 

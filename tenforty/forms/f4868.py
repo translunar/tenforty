@@ -4,7 +4,7 @@ Folds in the balance-due helper formerly at tenforty/filing/balance_due.py.
 The 4868 line 6 balance due is clamped at zero: if payments >= tax, the
 form reports no balance due (even for a refund case).
 
-LINE 4 IS 1040 LINE 24. Not line 16, not line 18. The form's own instruction
+LINE 4 IS 1040 LINE 24 (24a from 2026). Not line 16, not line 18. The form's own instruction
 (`pdfs/federal/2025/f4868.pdf`, heading "Line 4—Estimate of Total Tax
 Liability for 2025") reads, verbatim:
 
