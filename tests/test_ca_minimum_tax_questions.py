@@ -65,6 +65,7 @@ class QuestionTests(unittest.TestCase):
     def test_yes_refuses(self):
         message = self.refused(income=RENTAL, **{ITEMS: True})
         self.assertIn("Schedule P (540)", message)
+        self.assertIn("can't be prepared here", self.refused(income=RENTAL))
         # Even on a return that would not have been asked.
         self.refused(**{ITEMS: True})
 
@@ -93,9 +94,11 @@ class QuestionTests(unittest.TestCase):
         self.assertIn(f"`ca540.{TYPED}`", message)
         self.assertIn("1999", message)
         self.assertNotIn(f"`ca540.{ITEMS}`", message)
-        self.assertIn("Schedule P (540)",
-                      self.refused(**typed_rental, **{TYPED: True}))
-        self.run_it(**typed_rental, **{TYPED: False})
+        self.assertNotIn("can't be prepared here", message)
+        # The total is 900: either answer goes ahead.
+        for answer, line_11 in ((True, 900), (False, 0)):
+            lines = self.run_it(**typed_rental, **{TYPED: answer})["sch_p_540"]
+            self.assertEqual(lines["11"], line_11)
 
     def test_no_typed_in_total_is_not_asked(self):
         for item in (rental(), rental(asset("15-year", date(2024, 3, 1)))):

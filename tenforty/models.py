@@ -1555,6 +1555,7 @@ class CA540Return:
     other_minimum_tax_items: bool | None = None
     # Whether any depreciation typed in as a total is on property placed in
     # service before 1999, or on a method faster than 150% declining balance.
+    # If so, the whole total counts as the most the adjustment can be.
     typed_depreciation_old_or_accelerated: bool | None = None
     divergences: list[CASchCAAdjustment] = field(default_factory=list)
     # Catalog ids the user has explicitly reviewed (spec §2.2 `reviewed:` list).

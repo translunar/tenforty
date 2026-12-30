@@ -228,6 +228,82 @@ class WorkedReturnTests(unittest.TestCase):
                         {"id": OPERATING_LOSS, "amount": loss}] if loss else [])
                 self.assertEqual(results["sch_p_540"]["11"], line_11)
 
+    def typed(self, kind, total, expenses=None, answer=True, **answers):
+        """A rental or business whose income equals a typed-in total."""
+        given = {"depreciation": total,
+                 "acknowledges_depreciation_stated_outside_macrs": True}
+        income = ({"rentals": [rental(rents=total, **given)]}
+                  if kind == "rental" else
+                  {"businesses": [business(receipts=total, **given)]})
+        return self.run_it(
+            self.OWED if expenses is None else expenses, **income, **answers,
+            typed_depreciation_old_or_accelerated=answer)
+
+    def test_one_dollar_of_a_typed_total_decides_it(self):
+        # Regular tax on 82,000 is 4,168. 49,952 + 9,597 = 59,549 x 7% =
+        # 4,168.43, so 4,168. With 9,598 it is 4,168.50, so 4,169.
+        for kind, line in (("rental", "11"), ("business", "8")):
+            with self.subTest(kind=kind):
+                results = self.typed(kind, 9_597.0)
+                lines = results["sch_p_540"]
+                self.assertEqual(
+                    [lines[n] for n in (line, "21", "24", "25", "26")],
+                    [9_597, 149_597, 4_168, 4_168, 0])
+                [note] = ca_minimum_tax.notes(results)
+                self.assertIn(f"Line {line}: 9,597", note)
+                with self.assertRaises(NotImplementedError) as caught:
+                    self.typed(kind, 9_598.0,
+                               business_receipts_under_limit=False)
+                for text in ("$1 ", "$4,169", "$4,168", f"line {line}",
+                             "$9,598", "upper limit"):
+                    self.assertIn(text, str(caught.exception))
+
+    def test_a_typed_total_counts_only_after_a_yes(self):
+        for kind in ("rental", "business"):
+            with self.subTest(kind=kind):
+                results = self.typed(kind, 9_598.0, answer=False)
+                lines = results["sch_p_540"]
+                self.assertEqual((lines["8"], lines["11"]), (0, 0))
+                self.assertEqual(ca_minimum_tax.notes(results), [])
+
+    def test_an_excluded_business_counts_no_typed_total(self):
+        results = self.typed(
+            "business", 9_598.0, business_receipts_under_limit=True)
+        self.assertEqual(results["sch_p_540"]["8"], 0)
+
+    def test_the_receipts_question_is_asked_when_a_typed_total_decides_it(self):
+        with self.assertRaises(NotImplementedError) as caught:
+            self.typed("business", 9_598.0)
+        self.assertIn("`ca540.business_receipts_under_limit`",
+                      str(caught.exception))
+
+    def test_a_typed_total_beside_a_rental_loss(self):
+        # The larger of the total and the net loss, when the business has an
+        # adjustment; the total alone when it doesn't.
+        typed = {"acknowledges_depreciation_stated_outside_macrs": True}
+        owner = [business(receipts=200.0, depreciation=200.0, **typed)]
+        for rents, repairs, businesses, line_11 in (
+                (1_000.0, 4_000.0, owner, 13_000),
+                (5_000.0, 0.0, owner, 10_000),
+                (1_000.0, 4_000.0, [], 10_000)):
+            with self.subTest(rents=rents, business=bool(businesses)):
+                results = self.run_it(
+                    30_000.0, [rental(
+                        rents=rents, repairs=repairs, depreciation=10_000.0,
+                        **typed)],
+                    businesses, wages=90_000.0,
+                    typed_depreciation_old_or_accelerated=True)
+                lines = results["sch_p_540"]
+                self.assertEqual((lines["8"], lines["11"]), (
+                    200 if businesses else 0, line_11))
+
+    def test_the_note_covers_a_negative_figure(self):
+        [note] = ca_minimum_tax.notes(self.typed("rental", 9_597.0))
+        for text in ("often negative on older equipment",
+                     "A negative figure still needs the schedule attached if "
+                     "line 21 is more than line 22"):
+            self.assertIn(text, note)
+
 
 if __name__ == "__main__":
     unittest.main()

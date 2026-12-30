@@ -158,10 +158,12 @@ def _attach_note(lines: Mapping[str, int],
     if upper_limits:
         note += (
             f"\n  Line {' and line '.join(upper_limits)}: this is an upper "
-            f"limit. Work out the real figure, which can be negative, and "
-            f"then the lines after it. If line 21 is then not more than line "
-            f"22, or the real figure is zero with nothing on line 4, the "
-            f"schedule need not be attached.")
+            f"limit. Work out the real figure and then the lines after it. "
+            f"For a single year it is often negative on older equipment. A "
+            f"negative figure still needs the schedule attached if line 21 is "
+            f"more than line 22. The schedule need not be attached if line 21 "
+            f"is then not more than line 22, or if the real figure is zero "
+            f"with nothing on line 4.")
     if child_questions is not None:
         note += ("\n  Line 22 is the lower exemption for some filers under "
                  "24. It counts wages only as earned income.")

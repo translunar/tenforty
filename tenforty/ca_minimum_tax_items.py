@@ -38,9 +38,14 @@ def needs_adjustment(recovery_class: str, placed: date) -> bool:
             or method_for(recovery_class) == "200 DB")
 
 
-def _depreciation_to_adjust(activity, year: int, mid_quarter: bool) -> int:
-    """All the regular depreciation on the property that needs an adjustment."""
+def _depreciation_to_adjust(activity, year: int, mid_quarter: bool,
+                            typed_counts: bool) -> int:
+    """All the regular depreciation on the property that needs an adjustment.
+    ``typed_counts`` is the filer's answer about a typed-in total."""
     resolved = resolve(activity, year, mid_quarter=mid_quarter)
+    if resolved.mode == MODE_STATED:
+        # The total is not split by asset, so all of it could be.
+        return irs_round(resolved.amount) if typed_counts else 0
     if resolved.mode not in (MODE_ASSETS, MODE_ASSETS_OVERRIDDEN):
         return 0
     amounts = [row.amount for row in resolved.per_asset if needs_adjustment(
@@ -71,7 +76,10 @@ def adjustment_limits(scenario: "Scenario", ca540: "CA540Return",
             and (d.sch_ca_line.split()[-1] == _BUSINESS_LINE)
             is on_business_line)
         return irs_round(extra) + sum(
-            _depreciation_to_adjust(a, year, mid_quarter) for a in activities)
+            _depreciation_to_adjust(
+                a, year, mid_quarter,
+                bool(ca540.typed_depreciation_old_or_accelerated))
+            for a in activities)
 
     line_8 = (0 if business_excluded
               else total(scenario.schedule_c_businesses, True))
@@ -126,9 +134,7 @@ def refuse_minimum_tax_answers(scenario: "Scenario",
             f"ca540 `business_receipts_under_limit` is true, but the Schedule "
             f"C gross receipts on this return are ${receipts:,}, not less than "
             f"${limit:,}. Correct one of them.")
-    typed = ca540.typed_depreciation_old_or_accelerated
-    needs_typed = _has_typed_depreciation(scenario, ca540)
-    if ca540.other_minimum_tax_items or (needs_typed and typed):
+    if ca540.other_minimum_tax_items:
         raise NotImplementedError(
             "This filer has items for California's alternative minimum tax "
             "that tenforty can't work out. Prepare the California return "
@@ -139,16 +145,19 @@ def refuse_minimum_tax_answers(scenario: "Scenario",
             and _asked_about_other_items(scenario, ca540)):
         questions.append(
             f"`ca540.other_minimum_tax_items`: do you have any of the items "
-            f"below?\n{CA_MINIMUM_TAX_ITEMS}")
-    if needs_typed and typed is None:
+            f"below? \"True\" means this California return can't be prepared "
+            f"here.\n{CA_MINIMUM_TAX_ITEMS}")
+    if (ca540.typed_depreciation_old_or_accelerated is None
+            and _has_typed_depreciation(scenario, ca540)):
         questions.append(
             "`ca540.typed_depreciation_old_or_accelerated`: you typed in "
             "depreciation as a total. Is any of it on property placed in "
             "service before 1999, buildings included, or on a method faster "
-            "than 150% declining balance? Straight line is not faster.")
+            "than 150% declining balance? Straight line is not faster. If "
+            "true, tenforty counts the whole total, and stops only if the tax "
+            "would then be owed.")
     if questions:
         raise NotImplementedError(
             "Answer true or false, so tenforty can check for California's "
-            "alternative minimum tax. \"True\" means this California return "
-            "can't be prepared here. The federal return is not affected.\n"
+            "alternative minimum tax. The federal return is not affected.\n"
             + "\n".join(questions))
