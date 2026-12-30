@@ -52,6 +52,8 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_mortgage_insurance::QuestionTests::test_unanswered",
     "mortgage_insurance_premiums_not_qualifying":
         "tests.test_mortgage_insurance::QuestionTests::test_not_qualifying",
+    "foreign_accounts_not_supported":
+        "tests.test_ignored_answers::ForeignAccountTests::test_yes_refuses_a_return_built_in_code",
     "foreign_trust_answer_unusable":
         "tests.test_foreign_trust_question::LoadTests::test_only_true_or_false_is_an_answer",
     "foreign_trust_not_answered":
@@ -576,6 +578,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "invalid_tax_exempt_interest",
                 "declines_eic_wrong_year",
                 "work_authorization_answer_unusable",
+                "foreign_accounts_not_supported",
                 "foreign_trust_answer_unusable",
                 "foreign_trust_not_answered",
                 "foreign_trust_not_supported",
@@ -622,6 +625,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "invalid_tax_exempt_interest",
              "declines_eic_wrong_year",
              "work_authorization_answer_unusable",
+             "foreign_accounts_not_supported",
              "foreign_trust_answer_unusable",
              "foreign_trust_not_answered",
              "foreign_trust_not_supported",

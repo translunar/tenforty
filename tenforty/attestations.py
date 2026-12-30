@@ -2799,6 +2799,24 @@ def _k1s_past_the_fourth(s: Scenario) -> list[int]:
     return [len(s.schedule_k1s)] if _more_than_four_k1s(s) else []
 
 
+# The loader refuses this too; a return built in code never meets the loader.
+_FOREIGN_ACCOUNT_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="foreign_accounts_not_supported",
+        stage="compute",
+        offenders=lambda s: (
+            ["yes"] if s.config.has_foreign_accounts is True else []),
+        message=lambda o: (
+            "foreign_accounts_not_supported: config.has_foreign_accounts is "
+            "true. tenforty does not support Schedule B Part III for a filer "
+            "with a foreign account, or FinCEN Form 114 (FBAR), so it cannot "
+            "produce this return."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 _K1_ANSWER_REFUSALS: tuple[ScopedRefusal, ...] = (
     ScopedRefusal(
         name="more_than_four_k1s",
@@ -3509,6 +3527,7 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
     + _EIC_REFUSALS
     + _WORK_AUTHORIZATION_REFUSALS
+    + _FOREIGN_ACCOUNT_REFUSALS
     + _FOREIGN_TRUST_REFUSALS
     + _SECTION_1231_REFUSALS
     + _K1_ANSWER_REFUSALS

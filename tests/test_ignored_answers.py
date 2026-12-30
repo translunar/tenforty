@@ -316,5 +316,21 @@ class SalesTaxTests(_Returns):
             self.assertEqual(30_000, results["schedule_a_total"])
 
 
+class ForeignAccountTests(_Returns):
+    def test_yes_refuses_a_return_built_in_code(self):
+        for year in YEARS:
+            with self.subTest(year=year):
+                scenario = self.with_k1s(year=year, has_foreign_accounts=True)
+                self.refuses(scenario, "foreign_accounts_not_supported",
+                             "FinCEN Form 114")
+                with self.assertRaisesRegex(
+                        NotImplementedError, "foreign_accounts_not_supported"):
+                    self.orch.run_full_return(scenario, self.tmp / "out")
+        self.assertFalse((self.tmp / "out").exists())
+
+    def test_no_computes(self):
+        self.orch.compute_federal(self.with_k1s(has_foreign_accounts=False))
+
+
 if __name__ == "__main__":
     unittest.main()
