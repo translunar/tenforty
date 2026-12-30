@@ -531,6 +531,23 @@ def _ca540_to_yaml_dict(ca540: CA540Return) -> dict:
     }
 
 
+def _w2_state_tax_could_itemize(scenario: Scenario) -> bool:
+    """Whether state tax withheld on W-2s, up to the SALT cap, beats the
+    standard deduction by itself. Only then does a filer who entered no
+    itemized amounts need a Schedule A. Computing one for any state tax would
+    refuse returns that are right today: its refusals cover the SALT phase-out
+    and states without an income tax."""
+    state_tax = irs_round(sum(w.state_tax_withheld for w in scenario.w2s))
+    if not state_tax:
+        return False
+    from tenforty.forms.f1040_spine import standard_deduction_for
+    from tenforty.params.federal import load as _load_federal_params
+    params = _load_federal_params(scenario.config.year)
+    cap = params.for_status(scenario.config.filing_status).salt_cap_starting
+    return min(state_tax, cap) > standard_deduction_for(
+        scenario.config, params)
+
+
 def _scenario_with_effective_itemized(scenario: Scenario) -> Scenario:
     """Return a Scenario whose itemized_deductions field is populated.
 
@@ -548,11 +565,14 @@ def _scenario_with_effective_itemized(scenario: Scenario) -> Scenario:
       from the summed mortgage_interest and property_tax across all 1098s.
       Other ItemizedDeductions fields (medical, state income tax, charity) are
       left at 0.0 — they are not carried on Form 1098.
-    - If neither is set, return the scenario unchanged (no itemized deductions).
+    - If neither is set, W-2 state tax alone can still itemize: synthesize an
+      all-zero ItemizedDeductions, to which forms.sch_a adds that tax
+      (``_w2_state_tax_could_itemize``).
+    - Otherwise return the scenario unchanged (no itemized deductions).
     """
     if scenario.itemized_deductions is not None:
         return scenario
-    if not scenario.form1098s:
+    if not scenario.form1098s and not _w2_state_tax_could_itemize(scenario):
         return scenario
     total_mortgage = sum(f.mortgage_interest for f in scenario.form1098s)
     total_property_tax = sum(f.property_tax for f in scenario.form1098s)

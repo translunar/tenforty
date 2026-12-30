@@ -20,13 +20,19 @@ from tenforty.forms import f1040x
 from tenforty.mappings.pdf_1040 import Pdf1040
 from tenforty.mappings.pdf_sch_a import PdfSchA
 from tenforty.models import (
-    AmendmentCase, Form1098, ItemizedDeductions,
+    AmendmentCase, FilingStatus, Form1098, ItemizedDeductions, Scenario,
 )
-from tenforty.orchestrator import ReturnOrchestrator
+from tenforty.orchestrator import (
+    ReturnOrchestrator, _scenario_with_effective_itemized,
+)
+from tenforty.params.california import load as load_california
 from tenforty.params.federal import load
 from tenforty.verification.batteries import BATTERIES
-from tests.fixtures.spine_battery import build_itemizer_with_w2_state_tax
+from tests.fixtures.spine_battery import (
+    _battery_config, _w2, build_itemizer_with_w2_state_tax,
+)
 from tests.helpers import SPREADSHEETS_DIR
+from tests.test_amendment_packet_emit import _with_ca
 
 PACKAGE = Path(__file__).resolve().parents[1] / "tenforty"
 INTEREST, PROPERTY_TAX, STATE_TAX = 20_000, 6_000, 9_000
@@ -195,6 +201,117 @@ class AmendedReturnTests(_TestCase):
             _homeowner(2025), _homeowner(2025, (100, 100)))
         self.assertIsNone(reason)
         self.assertIn("sch_a", manifest.dropped)
+
+
+class StateTaxAloneTests(_TestCase):
+    """State tax withheld on a W-2 can beat the standard deduction by itself,
+    with no block and no Form 1098. Only 2025's SALT cap is high enough."""
+
+    def _return(self, state_tax, status="single", year=2025, wages=200_000.0,
+                block=None, **config):
+        joint = status == "married_filing_jointly"
+        return _printable(Scenario(
+            config=dataclasses.replace(
+                _battery_config(year, FilingStatus(status)), **config),
+            w2s=[dataclasses.replace(
+                _w2(year, "Example Employer", wages / len(state_tax), 25_000.0,
+                    state_tax_withheld=float(tax),
+                    owner="taxpayer" if joint else None), state="CA")
+                for tax in state_tax],
+            itemized_deductions=block))
+
+    def test_it_itemizes_only_above_the_standard_deduction(self):
+        for status in years.NATIVE_SPINE_STATUSES[2025]:
+            standard = load(2025).standard_deduction[status]
+            for state_tax, itemizes in (
+                    (standard, False), (standard + 1, True)):
+                with self.subTest(status=status, state_tax=state_tax):
+                    scenario = self._return([state_tax], status)
+                    results, emitted = self._print(scenario)
+                    self.assertEqual(results["applied_deduction"], state_tax)
+                    self.assertEqual(results["schedule_a_total"],
+                                     state_tax if itemizes else 0)
+                    self.assertEqual("sch_a" in emitted, itemizes)
+                    if itemizes:
+                        self.assertEqual(self._read(
+                            emitted["sch_a"],
+                            PdfSchA.get_mapping(2025)["scalars"],
+                            "sch_a_line_17_total"), state_tax)
+
+    def test_it_matches_a_return_with_an_empty_block(self):
+        for state_tax in ([25_000], [15_000, 10_000], [60_000]):
+            with self.subTest(state_tax=state_tax):
+                got = self.orch.compute_federal(
+                    self._return(state_tax, wages=100_000.0))
+                self.assertEqual(got, self.orch.compute_federal(self._return(
+                    state_tax, wages=100_000.0, block=ItemizedDeductions())))
+                self.assertEqual(got["applied_deduction"],
+                                 min(sum(state_tax), 40_000))
+
+    def test_the_salt_cap_limits_it(self):
+        # Invented caps around the 2025 single standard deduction.
+        standard = load(2025).standard_deduction["single"]
+        for cap, itemizes in ((standard, False), (standard + 1, True)):
+            caps = {s: 90_000 for s in load(2025).salt_cap_starting}
+            with self.subTest(cap=cap), mock.patch(
+                    "tenforty.params.federal.y2025.PARAMS",
+                    dataclasses.replace(load(2025), salt_cap_starting={
+                        **caps, "single": cap})):
+                results = self.orch.compute_federal(self._return([30_000]))
+                self.assertEqual(results["schedule_a_total"],
+                                 cap if itemizes else 0)
+
+    def test_an_older_filer_has_a_higher_bar(self):
+        # 2025 refuses this filer for another reason, so ask the helper.
+        for birthdate, itemizes in (("1985-01-01", True),
+                                    ("1950-01-01", False)):
+            with self.subTest(birthdate=birthdate):
+                scenario = self._return(
+                    [load(2025).standard_deduction["single"] + 1],
+                    birthdate=birthdate)
+                self.assertEqual(
+                    _scenario_with_effective_itemized(
+                        scenario).itemized_deductions is not None, itemizes)
+
+    def test_earlier_years_cannot_reach_it(self):
+        for year in years.FEDERAL_YEARS:
+            if year >= 2025:
+                continue
+            with self.subTest(year=year):
+                results, emitted = self._print(
+                    self._return([50_000], year=year))
+                self.assertEqual(results["schedule_a_total"], 0)
+                self.assertNotIn("sch_a", emitted)
+
+    def test_returns_that_were_right_still_compute(self):
+        # Computing Schedule A for these would refuse for nothing.
+        for name, case in {
+                "over the SALT phase-out": {"wages": 510_000.0},
+                "no-income-tax state": {"state": "TX"}}.items():
+            with self.subTest(name):
+                self.assertEqual(self.orch.compute_federal(self._return(
+                    [10_000], **case))["applied_deduction"], 15_750)
+
+    def test_returns_where_it_could_win_meet_schedule_a_refusals(self):
+        for words, case in {
+                "SALT phaseout": {"wages": 510_000.0},
+                "sales tax": {"state": "TX"}}.items():
+            with self.subTest(words):
+                with self.assertRaisesRegex(NotImplementedError, words):
+                    self.orch.compute_federal(
+                        self._return([25_000], **case))
+
+    def test_california_matches_a_return_with_an_empty_block(self):
+        got = []
+        for block in (None, ItemizedDeductions()):
+            scenario = _with_ca(self._return([25_000], block=block))
+            federal = self.orch.compute_federal(scenario)
+            self.assertEqual(federal["applied_deduction"], 25_000)
+            got.append(self.orch._compute_ca_results(
+                scenario, scenario.ca540, federal))
+        self.assertEqual(got[0], got[1])
+        self.assertEqual(got[0]["f540_deduction"],
+                         load_california(2025).standard_deduction["single"])
 
 
 # Code that reads the itemized inputs as the filer stated them. Anything that
