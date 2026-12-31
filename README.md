@@ -114,13 +114,7 @@ There are two sets of tests. Please run both if you can, and put the evidence in
 
   Never add `-n`: only one copy of LibreOffice can run at a time. Without `TENFORTY_ORACLE_OK=1` these tests refuse to run, so you can't start them by accident.
 
-**In the description, include:**
-
-- What changed, and which tax years and forms it affects.
-- For each set of tests, a link to the passing run or the last line of the output (for example, `98 passed, 9 skipped, 4 xfailed`), and the commit you tested.
-- If you couldn't run the slow tests, say so. You can still open the pull request, and a maintainer can run them before it is merged.
-
-Don't paste anything from a real tax return, including in test output or screenshots.
+**The description** starts with a template that has a place for each result: a link to the passing run, or the last line of the output. If you couldn't run the slow tests, say so. You can still open the pull request, and a maintainer can run them before it is merged. Don't paste anything from a real tax return, including in test output or screenshots.
 
 The slow tests also run on `main` every night, and after each merge that changes code, tests or spreadsheets.
 
