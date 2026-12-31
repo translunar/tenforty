@@ -45,10 +45,9 @@ source .venv/bin/activate
 PYTHONDONTWRITEBYTECODE=1 python -m pytest tests/ -m "not oracle" -q -n 4 --dist load
 ```
 
-The fast tier runs in parallel on four pytest-xdist workers (installed by the
-`dev` extra). Tests marked `oracle` drive LibreOffice and are excluded above;
-the oracle tier always runs strictly serial (never with `-n`), because
-LibreOffice (soffice) has a single global slot. They refuse to run unless `TENFORTY_ORACLE_OK=1` is set (see `tests/conftest.py`), so a bare `pytest tests/` cannot launch LibreOffice by accident.
+These are the quick tests. They don't need LibreOffice, but they do need poppler (`brew install poppler` on macOS, `apt install poppler-utils` on Ubuntu). In a fresh clone, also put `TENFORTY_PII_PUBLIC_CHECKS_ONLY=1` before the command, because the maintainers' private list of personal data to scan for isn't in the repo.
+
+For the slow tests, see [Before you open a pull request](#before-you-open-a-pull-request).
 
 ### Prepare and file a return
 
@@ -97,6 +96,27 @@ form1099_int:
 If you're an AI agent working on this codebase: read [CLAUDE.md](CLAUDE.md) for team norms, agent-protocol standards, and the feedback / partnership culture. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the structural picture.
 
 ## Contribution
+
+### Before you open a pull request
+
+There are two sets of tests. Please run both if you can, and put the evidence in your pull request description.
+
+**Quick tests** take about 10 to 40 minutes, depending on your computer. The command is under [Run tests](#run-tests). GitHub also runs them on every pull request, and they must pass before it can be merged.
+
+**Slow tests** recalculate returns in LibreOffice and compare them with tenforty's answers. They take 2 to 4 hours, and GitHub does not run them on pull requests, so this is the set we most need you to run. You can skip them if you only changed documentation. There are two ways to run them:
+
+- **On your fork, with nothing to install.** Enable Actions on your fork, open the `oracle-nightly-cold` workflow in the Actions tab, choose "Run workflow", and pick your branch.
+- **On your computer, with LibreOffice installed:**
+
+  ```bash
+  TENFORTY_ORACLE_OK=1 PYTHONDONTWRITEBYTECODE=1 python -m pytest tests/ -m oracle -q
+  ```
+
+  Never add `-n`: only one copy of LibreOffice can run at a time. Without `TENFORTY_ORACLE_OK=1` these tests refuse to run, so you can't start them by accident.
+
+**The description** starts with a template that has a place for each result: a link to the passing run, or the last line of the output. If you couldn't run the slow tests, say so. You can still open the pull request, and a maintainer can run them before it is merged. Don't paste anything from a real tax return, including in test output or screenshots.
+
+The slow tests also run on `main` every night, and after each merge that changes code, tests or spreadsheets.
 
 ### Code standards
 
