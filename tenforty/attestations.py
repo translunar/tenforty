@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from typing import Callable, Sequence
 
 from tenforty import mortgage_insurance
+from tenforty import voluntary_contributions
 from tenforty import years as _years
 from tenforty.models import (
     FORM_3115_ASSET_ACCOUNTS, PERSONAL_PROPERTY_CLASSES,
@@ -114,6 +115,9 @@ def _never(s: Scenario) -> bool:
     and `enforce_compute_time` skips the entry entirely.
 
     Use this for attestations that:
+    - Are California questions. `california_answers.refuse_problem_answers`
+      refuses the California return on the problem answer; the federal return
+      must not, so they cannot fire here.
     - Raise eagerly in a different place (e.g. `has_foreign_accounts=True`
       raises `NotImplementedError` immediately in `_validate_scenario_config`
       because no scenario context makes a foreign account safe).
@@ -619,6 +623,21 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
 )
 
 
+# Schedule P (540) lines 7 to 13l, in plain words. Also asked in the `ca540`
+# block of a return with a business, rental, K-1 or investment interest. The
+# receipts limit is the same in every supported year.
+CA_MINIMUM_TAX_ITEMS = """Do not count:
+  - Anything from a business, if gross receipts from all your businesses, with your share of any partnership or S corporation, were less than $1,000,000. For most small businesses that settles it.
+  - Depreciation tenforty works out from your list of assets, or that you typed in as a total.
+Count any of these:
+  - Stock options: you exercised an incentive stock option, or left out income from a California qualified stock option.
+  - Minimum tax amounts reported to you on a K-1 from a partnership, S corporation, LLC, estate or trust, or by a cooperative.
+  - Something you sold whose cost basis is different for the minimum tax.
+  - Investment interest that is different for the minimum tax.
+  - Losses limited by what you have at risk or invested, passive losses carried from earlier years, or losses from a tax shelter farm.
+  - Depletion, or drilling, mining, research, pollution control or newspaper and magazine circulation costs.
+  - Long-term contracts, and installment sales of small business stock or from before 1990."""
+
 # CA-specific scope-out attestations (year-aware).
 # Membership is meaningful, not just ordering: tests/helpers.py derives
 # CA_SCOPE_OUT_FIELDS from this tuple, so every member is enumerated as
@@ -643,14 +662,12 @@ _CA_ATTESTATIONS = (
         triggered_when=_never,
         load_error=(
             "Scenario config field `acknowledges_no_ca_amt_preferences` is "
-            "required and must be either true or false. California Schedule "
-            "P (Alternative Minimum Tax) is not computed by tenforty v1. "
-            "Set true to affirm you have NONE of the following preferences: "
-            "bonus depreciation under IRC §168(k); §179 expense election; "
-            "ISO exercises; private-activity municipal bond interest; "
-            "real-estate operating losses outside passive limits; %-depletion. "
-            "Compute will raise NotImplementedError if any of these signals "
-            "appear and this attestation is False."
+            "required and must be either true or false. It is about items "
+            "that can lead to California's alternative minimum tax. "
+            f"{CA_MINIMUM_TAX_ITEMS}\n"
+            "Set true if you have none of these. Set false if you have any: "
+            "the California return is then refused. The federal return is not "
+            "affected."
         ),
         compute_error="",
     ),
@@ -731,8 +748,8 @@ _CA_ATTESTATIONS = (
             "for taxpayers with AGI ≥ $250,000 (single) / $500,000 (HoH/MFJ). "
             "Below the threshold, CA still allows broader §1031 nonrecognition "
             "(including personal property). tenforty v1 does not model this "
-            "below-threshold divergence; supply any §1031 personal-property "
-            "adjustment directly via worksheet entries."
+            "below-threshold divergence and takes no adjustment for it. Set "
+            "false if it applies: the California return is then refused."
         ),
         compute_error="",
         applies_in_years=frozenset({2021, 2022, 2023, 2024, 2025}),
@@ -2557,6 +2574,17 @@ def _amendment_scenarios_with_direct_deposit(subject) -> list[str]:
             if any(v is not None for v in _direct_deposit_fields(s).values())]
 
 
+def _amended_contributions_changed(subject) -> list[tuple[str, int, int]]:
+    """Same subject. An amended scenario with no California side has no
+    amended Form 540; an original with none gave nothing."""
+    if not isinstance(subject, dict) or subject["amended"].ca540 is None:
+        return []
+    original, amended = subject["original"].ca540, subject["amended"].ca540
+    return voluntary_contributions.changed_lines(
+        original.voluntary_contributions if original else (),
+        amended.voluntary_contributions, subject["amended"].config.year)
+
+
 _DIRECT_DEPOSIT_REFUSALS: tuple[ScopedRefusal, ...] = (
     ScopedRefusal(
         name="direct_deposit_incomplete",
@@ -2613,6 +2641,19 @@ _DIRECT_DEPOSIT_REFUSALS: tuple[ScopedRefusal, ...] = (
             "nothing silently would leave the impression a deposit was "
             "requested. Remove the three fields from the scenario."),
         exception=NotImplementedError,
+    ),
+    ScopedRefusal(
+        name="contributions_changed_in_amendment_packet",
+        stage="emit",
+        offenders=_amended_contributions_changed,
+        message=lambda o: (
+            "The amended California return changes voluntary contributions: "
+            + "; ".join(f"fund {fund}, from ${before:,} to ${after:,}"
+                        for fund, before, after in o)
+            + ". The Form 540 booklet says: \"You cannot amend voluntary "
+            "contributions. Enter the amount from your original return.\" "
+            "Give the amended scenario the same "
+            "`voluntary_contributions` as the original."),
     ),
 )
 
@@ -3262,15 +3303,34 @@ _ITEMIZED_DEDUCTION_REFUSALS: tuple[ScopedRefusal, ...] = (
         whole_return=True,
     ),
     ScopedRefusal(
-        name="california_charitable_limit",
+        name="california_gift_kinds_unanswered",
         stage="schedules",
-        offenders=lambda r: r.get("sch_ca", {}).get("gifts_over_limit", []),
+        offenders=lambda r: r.get("sch_ca", {}).get(
+            "gifts_over_lowest_limit", []),
         message=lambda o: (
-            f"Your charitable gifts of ${o[0][0]:,.2f} are more than "
-            f"${o[0][1]:,.2f}, California's limit of 50% of your federal "
-            f"adjusted gross income. tenforty does not yet work out the "
-            f"smaller California deduction. Prepare the California return "
-            f"another way."),
+            f"This question is for your California return only. You itemize "
+            f"there, and your charitable gifts of ${o[0]:,.2f} are more than "
+            f"20% of your federal adjusted gross income, so lower limits may "
+            f"apply to some of them. Set the top-level field "
+            f"`charitable_gifts_all_cash_to_public_charities` to true only if "
+            f"every gift was made this year, by cash or check, to a public "
+            f"charity (one of IRS Publication 526's \"50% limit "
+            f"organizations\"), and was given to it, not held in trust \"for "
+            f"the use of\" it. Otherwise set it to false."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="california_gifts_not_all_cash",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_ca", {}).get(
+            "gifts_over_lowest_limit", []),
+        message=lambda o: (
+            f"You itemize for California, where your charitable gifts of "
+            f"${o[0]:,.2f} are more than 20% of your federal adjusted gross "
+            f"income, and not all of them were this year's cash to public "
+            f"charities. Several limits may then apply, and tenforty does not "
+            f"work them out. Prepare the California return another way. This "
+            f"does not affect your federal return."),
         exception=NotImplementedError,
         whole_return=True,
     ),

@@ -49,7 +49,7 @@ class StatusViewTests(unittest.TestCase):
                 view = params.for_status(status)
                 for name in PER_STATUS_CALIFORNIA_FIELDS:
                     column = getattr(params, name)
-                    if status.value not in column:
+                    if column is None or status.value not in column:
                         continue
                     with self.subTest(year=year, status=status, field=name):
                         self.assertEqual(getattr(view, name),

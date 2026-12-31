@@ -121,4 +121,57 @@ PARAMS = CaliforniaParams(
     # Conflict (R-S8-13): the same booklet says the credit "completely
     # phases out at $30,932"; the eligibility wording governs.
     caleitc_max_earned_income=30_950,
+    # 2023 booklet, AGI Limitation Worksheet lines d and e: "Divide line c by
+    # $2,500 ($1,250 if married/RDP filing separately)", rounded up; "Multiply
+    # line d by $6".
+    exemption_credit_reduction_agi_step={
+        "single": 2_500,
+        "married_filing_jointly": 2_500,
+        "married_filing_separately": 1_250,
+        "head_of_household": 2_500,
+        "qualifying_widow": 2_500,
+    },
+    exemption_credit_reduction_per_step=6,
+    # 2023 booklet, Itemized Deductions Worksheet line 4 (80%) and line 8 (6%).
+    itemized_limit_deduction_rate=0.80,
+    itemized_limit_agi_rate=0.06,
+    # 2023 Schedule CA (540) line 24: "Multiply line 23 by 2% (0.02)".
+    misc_deduction_agi_floor_rate=0.02,
+    # 2023 booklet, Schedule CA lines 11 and 12: "50% of your federal" AGI.
+    charitable_agi_limit_rate=0.50,
+    # 2023 booklet, Form 540 line 62: "more than $1,000,000".
+    line_62_income_threshold=1_000_000,
+    # 2023 Schedule P (540) and its instructions, both in
+    # pdfs/california/2023: sch_p_540.pdf and sch_p_540-instructions.txt.
+    # Form line 2: "2½% (.025) of federal Form 1040 or 1040-SR, line 11".
+    amt_medical_agi_rate=0.025,
+    # Instructions G: "aggregate gross receipts (less returns and allowances)
+    # during the taxable year of less than $1,000,000".
+    amt_business_receipts_limit=1_000_000,
+    # Exemption Worksheet line 1, and form line 22 last column.
+    amt_exemption={
+        _S: 87_171, _HOH: 87_171,
+        _MFJ: 116_229, _QW: 116_229,
+        _MFS: 58_111,
+    },
+    # Exemption Worksheet line 3, and form line 22 middle column.
+    amt_exemption_reduction_start={
+        _S: 326_891, _HOH: 326_891,
+        _MFJ: 435_855, _QW: 435_855,
+        _MFS: 217_924,
+    },
+    # Exemption Worksheet line 5: "Multiply line 4 by 25% (.25)".
+    amt_exemption_reduction_rate=0.25,
+    # Above the Exemption Worksheet: "If line 21 (AMTI) is equal to or more
+    # than" this, "your exemption amount is zero".
+    amt_exemption_gone_at={
+        _S: 675_575, _HOH: 675_575,
+        _MFJ: 900_771, _QW: 900_771,
+        _MFS: 450_368,
+    },
+    # Exemption Worksheet line 7: "Minimum exemption amount for certain
+    # children under age 24".
+    amt_child_exemption_base=8_950,
+    # Form line 24: "Multiply line 23 by 7.0% (.07)".
+    amt_rate=0.07,
 )

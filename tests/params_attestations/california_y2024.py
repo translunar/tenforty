@@ -27,6 +27,8 @@ SOURCES: tuple[str, ...] = (
     "FTB 3514 booklet (https://www.ftb.ca.gov/forms/2024/2024-3514-booklet.html), "
     "'B. Differences in California and Federal Law' / Step 1 (exclusive-bound wording "
     "cross-check) and Earned Income Tax Credit Table last bracket.",
+    "FTB 2024 Schedule P (540) and its instructions "
+    "(ftb.ca.gov/forms/2024/2024-540-p.pdf, 2024-540-p-instructions.html)",
 )
 
 # rate_schedule canonical shape (per schema docstring +
@@ -163,6 +165,134 @@ ATTESTED: dict[str, object] = {
     # maximum qualifying amount is that bound minus $1). Value attested =
     # published maximum.
     "caleitc_max_earned_income": 31950,
+    # Source: 2024/booklet.pdf, Personal Income Tax Booklet 2024, page 14, Form
+    # 540 line 32 AGI Limitation Worksheet, line d. Quote: "Divide line c by
+    # $2,500 ($1,250 if married/RDP filing separately)". notes: Worksheet gives
+    # one figure, $2,500, with $1,250 for married/RDP filing separately; no
+    # separate figure printed for qualifying surviving spouse/RDP, head of
+    # household or married filing jointly, so those take $2,500.
+    "exemption_credit_reduction_agi_step": {
+        "single": 2500,
+        "married_filing_jointly": 2500,
+        "married_filing_separately": 1250,
+        "head_of_household": 2500,
+        "qualifying_widow": 2500,
+    },
+    # Source: 2024/booklet.pdf, Personal Income Tax Booklet 2024, page 14, Form
+    # 540 line 32 AGI Limitation Worksheet, line e. Quote: "Multiply line d by
+    # $6".
+    "exemption_credit_reduction_per_step": 6,
+    # Source: 2024/booklet.pdf, Schedule CA (540) Instructions 2024, page 68,
+    # line 29 Itemized Deductions Worksheet, line 4. Quote: "Multiply line 3 by
+    # 80% (.80)".
+    "itemized_limit_deduction_rate": 0.8,
+    # Source: 2024/booklet.pdf, Schedule CA (540) Instructions 2024, page 68,
+    # line 29 Itemized Deductions Worksheet, line 8. Quote: "Multiply line 7 by
+    # 6% (.06)".
+    "itemized_limit_agi_rate": 0.06,
+    # Source: 2024/sch_ca.pdf, Schedule CA (540) 2024, Side 6 (pdf page 6), Part
+    # II, line 24. Quote: "Multiply line 23 by 2% (0.02)". notes: Line 23 is
+    # 'Enter amount from federal Form 1040 or 1040-SR, line 11'.
+    "misc_deduction_agi_floor_rate": 0.02,
+    # Source: 2024/booklet.pdf, Schedule CA (540) Instructions 2024, page 66
+    # (line 11) and page 66 (line 12). Quote: "California limits the amount of
+    # your deduction to 50% of your federal AGI". notes: Lines 11 and 12 agree:
+    # both state the same 50% limit in the same words.
+    "charitable_agi_limit_rate": 0.5,
+    # Source: 2024/booklet.pdf, Personal Income Tax Booklet 2024, page 16, Form
+    # 540 line 62 Mental Health Services Tax. Quote: "If your taxable income is
+    # more than $1,000,000". tax_name: Mental Health Services Tax notes:
+    # Worksheet: taxable income from Form 540 line 19, less $1,000,000, times 1%
+    # (.01).
+    "line_62_income_threshold": 1000000,
+    # Source: 2024-540-p.pdf, page 1 (Side 1), line 2. Quote: "Medical and
+    # dental expenses. Enter the smaller of federal Schedule A (Form 1040), line
+    # 4, or 2½% (.025) of federal Form 1040 or 1040-SR, line 11".
+    # Source: 2024-540-p-instructions.html, Part I, Line 2 - Medical and dental
+    # expenses. Quote: "Do not include any adjustment for differences between
+    # federal and California laws.". notes: no percentage restated.
+    "amt_medical_agi_rate": 0.025,
+    # Source: 2024-540-p-instructions.html, General Information G. Alternative
+    # Minimum Taxable Income (AMTI) Exclusion. Quote: "Have aggregate gross
+    # receipts (less returns and allowances) during the taxable year of less
+    # than $1,000,000 from all trades or businesses for which you are the owner
+    # or have an ownership interest.". notes: also: Apply the $1,000,000 test to
+    # the return regardless of filing status. The threshold does not become
+    # $2,000,000 for married /RDP taxpayers filing jointly..
+    # Source: 2024-540-booklet.pdf, page 16, Line 61. Quote: "AMT income does
+    # not include income, adjustments, and items of tax preference related to
+    # any trade or business of a qualified taxpayer who has gross receipts, less
+    # returns and allowances, during the taxable year of less than $1,000,000
+    # from all trades or businesses.".
+    "amt_business_receipts_limit": 1000000,
+    # Source: 2024-540-p.pdf, page 2 (Side 2), line 22. Quote: "Enter on line
+    # 22: (table column) Single or head of household $90,048; Married/RDP filing
+    # jointly or qualifying surviving spouse/RDP $120,065; Married/RDP filing
+    # separately $60,029".
+    # Source: 2024-540-p-instructions.html, Part II, Line 22 - Exemption amount,
+    # Exemption Worksheet, line 1. Quote: "Enter $90,048 if single or head of
+    # household; $120,065 if married/RDP filing jointly or qualifying surviving
+    # spouse/RDP; $60,029 if married/RDP filing separately".
+    # Source: 2024-540-booklet.pdf, page 16, Line 61 - Alternative Minimum Tax
+    # (AMT). Quote: "may owe AMT if your total income is more than: $120,065
+    # married/RDP filing jointly; $90,048 single or head of household; $60,029
+    # married/RDP filing separately".
+    "amt_exemption": {
+        "single": 90048,
+        "married_filing_jointly": 120065,
+        "married_filing_separately": 60029,
+        "head_of_household": 90048,
+        "qualifying_widow": 120065,
+    },
+    # Source: 2024-540-p.pdf, page 2 (Side 2), line 22. Quote: "And line 21 is
+    # not over: $337,678 / $450,238 / $225,115 (same row order as above)".
+    # Source: 2024-540-p-instructions.html, Exemption Worksheet, line 3. Quote:
+    # "Enter $337,678 if single or head of household; $450,238 if married/RDP
+    # filing jointly or qualifying surviving spouse/RDP; $225,115 if married/RDP
+    # filing separately".
+    # Source: 2024-540-booklet.pdf, page 14, Box C (Is Form 540, line 17 more
+    # than:). Quote: "Single or head of household $337,678; Married/RDP filing
+    # jointly or qualifying surviving spouse/RDP $450,238; Married/RDP filing
+    # separately $225,115". notes: same figures, printed for a different purpose
+    # (credit-limit test on Form 540 line 17), not labelled as exemption
+    # phaseout.
+    "amt_exemption_reduction_start": {
+        "single": 337678,
+        "married_filing_jointly": 450238,
+        "married_filing_separately": 225115,
+        "head_of_household": 337678,
+        "qualifying_widow": 450238,
+    },
+    # Source: 2024-540-p-instructions.html, Exemption Worksheet, line 5. Quote:
+    # "Multiply line 4 by 25% (.25)".
+    "amt_exemption_reduction_rate": 0.25,
+    # Source: 2024-540-p-instructions.html, Exemption Worksheet, opening
+    # paragraph. Quote: "If line 21 (AMTI) is equal to or more than $697,870 if
+    # single or head of household; $930,498 if married/RDP filing jointly or
+    # qualifying surviving spouse/RDP; $465,231 if married/RDP filing
+    # separately, your exemption amount is zero.".
+    "amt_exemption_gone_at": {
+        "single": 697870,
+        "married_filing_jointly": 930498,
+        "married_filing_separately": 465231,
+        "head_of_household": 697870,
+        "qualifying_widow": 930498,
+    },
+    # Source: 2024-540-p.pdf, page 2, line 22. Quote: "22 Exemption Amount. (If
+    # this schedule is for a certain child under age 24, see instructions.)".
+    # Source: 2024-540-p-instructions.html, Part II, Line 22 - Exemption amount,
+    # Certain Children Under Age 24 and Exemption Worksheet lines 7-10.
+    # Source: 2024-540-booklet.pdf, page 16, Line 61. Quote: "A child under age
+    # 19 or a full-time student under age 24 may owe AMT if the sum of the
+    # amount on line 19 (taxable income) and any preference items listed on
+    # Schedule P (540) and included on the return is more than the sum of $9,450
+    # and the child’s earned income.". notes: booklet describes the test as
+    # child under age 19, whereas instructions list conditions by age 18; not
+    # reconciled in the documents.
+    "amt_child_exemption_base": 9450,
+    # Source: 2024-540-p.pdf, page 2 (Side 2), line 24. Quote: "Tentative
+    # Minimum Tax. Multiply line 23 by 7.0% (.07)".
+    "amt_rate": 0.07,
 }
 
 PENDING_TRANSCRIPTION: dict[str, str] = {

@@ -145,7 +145,7 @@ _COMMON_SCH_CA_LINES = frozenset(
         "Part II 5a",
         "Part II 5e",
         "Part II 6",
-        "Part II 8",
+        "Part II 8a",
         "Part II 9",
         "Sch D 540",
     }
@@ -334,6 +334,22 @@ class UnsourcedInCurrentEditionTests(unittest.TestCase):
             }
             with self.subTest(year=year):
                 self.assertEqual(recited, ids)
+
+
+class EasementCitationTests(unittest.TestCase):
+    """FTB first printed the easement rules in 2024, so the earlier years rest
+    on the statute. 2021 and 2022 used to cite editions that lack them."""
+
+    def test_the_statute_comes_first_and_only_2024_is_cited(self):
+        for year in (2021, 2022, 2023):
+            rows = {e.id: e.source_citation for e in load_catalog(year)}
+            for row in ("conservation-easement-federal-50-agi-ca-30-agi",
+                        "conservation-easement-carryover-federal-15-yr-ca-5-yr"):
+                with self.subTest(year=year, row=row):
+                    self.assertTrue(rows[row].startswith("R&TC 17024.5"))
+                    self.assertIn("2024-edition FTB Pub 1001", rows[row])
+                    self.assertIn("third-party cop", rows[row])
+                    self.assertEqual("Ledson" in rows[row], "carryover" in row)
 
 
 class CatalogLoadTests(unittest.TestCase):
@@ -582,13 +598,70 @@ class SchemaGateTests(unittest.TestCase):
         # line 1") and §C ("Part I §C 14") rows carry direction=Add in every
         # year. 2021/2022 were already Add; the 2023/2024/2025 pairs (6 rows)
         # flipped Sub->Add. Net delta: Add +6, Sub -6 (Both unchanged).
+        #
+        # Re-pinned 2026-12-30: 306/344/418 -> 321/338/409. The three
+        # Schedule CA Part II 2% lines (19-21) only raise the deduction, so
+        # they are Add in every year: 2021/2022 had Both (6 rows), 2023-2025
+        # had Sub (9 rows).
+        #
+        # Re-pinned 2026-12-30: 321/338/409 -> 331/338/424. Line 27 gained one
+        # row per use, five a year: two Add and three Sub.
         counts = {CatalogDirection.ADD: 0, CatalogDirection.BOTH: 0, CatalogDirection.SUB: 0}
         for year in YEARS:
             for entry in load_catalog(year):
                 counts[entry.direction] += 1
-        self.assertEqual(counts[CatalogDirection.ADD], 306)
-        self.assertEqual(counts[CatalogDirection.BOTH], 344)
-        self.assertEqual(counts[CatalogDirection.SUB], 418)
+        self.assertEqual(counts[CatalogDirection.ADD], 331)
+        self.assertEqual(counts[CatalogDirection.BOTH], 338)
+        self.assertEqual(counts[CatalogDirection.SUB], 424)
+
+
+class PartIIRowTests(unittest.TestCase):
+    """Part II rows against each year's Schedule CA (540) and its
+    instructions."""
+
+    def _rows(self, year):
+        return {e.id: e for e in load_catalog(year)
+                if e.sch_ca_line.startswith("Part II ")}
+
+    def test_two_percent_lines_only_add(self):
+        # Lines 19-21 have one amount box, and it raises the deduction.
+        for year in YEARS:
+            lines = {e.sch_ca_line: e.direction
+                     for e in self._rows(year).values()}
+            for line in ("Part II 19", "Part II 20", "Part II 21"):
+                with self.subTest(year=year, line=line):
+                    self.assertIs(lines[line], CatalogDirection.ADD)
+
+    def test_mortgage_interest_rows_sit_on_line_8a(self):
+        # Line 8 is a heading on the form; its amounts go on 8a-8e.
+        for year in YEARS:
+            on_8a = [e.id for e in self._rows(year).values()
+                     if e.sch_ca_line == "Part II 8a"]
+            with self.subTest(year=year):
+                self.assertEqual(len(on_8a), 3)
+
+    def test_easement_rows_cite_the_statute_where_ftb_prints_nothing(self):
+        for year in (2021, 2022, 2023):
+            rows = self._rows(year)
+            for row in ("conservation-easement-federal-50-agi-ca-30-agi",
+                        "conservation-easement-carryover-federal-15-yr-"
+                        "ca-5-yr"):
+                with self.subTest(year=year, id=row):
+                    self.assertIn("R&TC 17024.5", rows[row].source_citation)
+
+    def test_the_rows_that_take_no_amount(self):
+        every_year = {
+            "college-access-tax-credit-fund-deduction-must-remove-if",
+            "ca-itemized-adjustments-adoption-nontaxable-income",
+            "state-legislator-travel-ca-overnight-only",
+            "adoption-expenses-claimed-as-ca-credit"}
+        for year in YEARS:
+            blocked = {e.id for e in load_catalog(year)
+                       if e.entry_refused is not None}
+            with self.subTest(year=year):
+                self.assertEqual(blocked, every_year | (
+                    {"college-athletic-seating-rights-disallowed-federally-"
+                     "tcja"} if year == 2025 else set()))
 
 
 class SourceCitationSchemaTests(unittest.TestCase):

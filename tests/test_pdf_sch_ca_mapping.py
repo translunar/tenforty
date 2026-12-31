@@ -85,6 +85,11 @@ def _total_key_cells(year: int) -> set[str]:
     return {mapping[k] for k in keys if k in mapping}
 
 
+# The one check box on the form: "did NOT itemize for federal but will itemize
+# for California". Its ink is tested in test_ca_itemizes_only_for_california.
+_PART_II_BOX = {"sch_ca_part_ii_itemizes_for_california_only": "/Yes"}
+
+
 class PdfSchCaMappingTests(unittest.TestCase):
     def test_2025_get_mapping_returns_dict(self):
         mapping = pdf_sch_ca.PdfSchCa.get_mapping(2025)
@@ -101,9 +106,8 @@ class PdfSchCaMappingTests(unittest.TestCase):
         self.assertEqual(_total_key_cells(2025),
                          _expected_total_derivation_fields(2025))
 
-    def test_2025_get_checkbox_states_is_empty(self):
-        # The single /Btn widget on the form is out-of-scope for v1.
-        self.assertEqual(pdf_sch_ca.PdfSchCa.get_checkbox_states(2025), {})
+    def test_2025_get_checkbox_states_hold_only_the_part_ii_box(self):
+        self.assertEqual(pdf_sch_ca.PdfSchCa.get_checkbox_states(2025), _PART_II_BOX)
 
     def test_2025_unsupported_year_raises(self):
         for year in (2020, 2019, 2026):
@@ -237,9 +241,8 @@ class PdfSchCaMappingTests(unittest.TestCase):
         self.assertEqual(_total_key_cells(2024),
                          _expected_total_derivation_fields(2024))
 
-    def test_2024_get_checkbox_states_is_empty(self):
-        # The single /Btn widget on the 2024 form is out-of-scope for v1.
-        self.assertEqual(pdf_sch_ca.PdfSchCa.get_checkbox_states(2024), {})
+    def test_2024_get_checkbox_states_hold_only_the_part_ii_box(self):
+        self.assertEqual(pdf_sch_ca.PdfSchCa.get_checkbox_states(2024), _PART_II_BOX)
 
     def test_2024_partition_invariant(self):
         """Every expected kernel-emitted compute key is OWNED by exactly
@@ -332,7 +335,7 @@ class PdfSchCaMappingTests(unittest.TestCase):
         self.assertEqual(pdf_sch_ca.PdfSchCa.get_derivations(2023), {})
         self.assertEqual(_total_key_cells(2023),
                          _expected_total_derivation_fields(2023))
-        self.assertEqual(pdf_sch_ca.PdfSchCa.get_checkbox_states(2023), {})
+        self.assertEqual(pdf_sch_ca.PdfSchCa.get_checkbox_states(2023), _PART_II_BOX)
 
     def test_2023_partition_invariant(self):
         mapping = pdf_sch_ca.PdfSchCa.get_mapping(2023)
@@ -352,6 +355,8 @@ class PdfSchCaMappingTests(unittest.TestCase):
         # prefix of 2024/2025 must be gone.
         mapping = pdf_sch_ca.PdfSchCa.get_mapping(2023)
         for key, field in mapping.items():
+            if key in _PART_II_BOX:
+                continue  # a check box, not a numbered cell
             with self.subTest(key=key):
                 self.assertNotIn("540ca_form", field)
                 self.assertTrue(field.isdigit(), f"{field!r} not a bare number")
@@ -406,7 +411,7 @@ class PdfSchCaMappingTests(unittest.TestCase):
         self.assertEqual(pdf_sch_ca.PdfSchCa.get_derivations(2022), {})
         self.assertEqual(_total_key_cells(2022),
                          _expected_total_derivation_fields(2022))
-        self.assertEqual(pdf_sch_ca.PdfSchCa.get_checkbox_states(2022), {})
+        self.assertEqual(pdf_sch_ca.PdfSchCa.get_checkbox_states(2022), _PART_II_BOX)
 
     def test_2022_partition_invariant(self):
         mapping = pdf_sch_ca.PdfSchCa.get_mapping(2022)
@@ -455,7 +460,7 @@ class PdfSchCaMappingTests(unittest.TestCase):
         self.assertEqual(pdf_sch_ca.PdfSchCa.get_derivations(2021), {})
         self.assertEqual(_total_key_cells(2021),
                          _expected_total_derivation_fields(2021))
-        self.assertEqual(pdf_sch_ca.PdfSchCa.get_checkbox_states(2021), {})
+        self.assertEqual(pdf_sch_ca.PdfSchCa.get_checkbox_states(2021), _PART_II_BOX)
 
     def test_2021_partition_invariant(self):
         mapping = pdf_sch_ca.PdfSchCa.get_mapping(2021)
@@ -482,6 +487,8 @@ class PdfSchCaMappingTests(unittest.TestCase):
     def test_2021_bare_number_scheme_no_prefix(self):
         mapping = pdf_sch_ca.PdfSchCa.get_mapping(2021)
         for key, field in mapping.items():
+            if key in _PART_II_BOX:
+                continue  # a check box, not a numbered cell
             with self.subTest(key=key):
                 self.assertNotIn("540ca_form", field)
                 self.assertTrue(field.isdigit(), f"{field!r} not a bare number")
@@ -550,6 +557,7 @@ class PdfSchCaFilledEmit2021Tests(unittest.TestCase):
         for idx, key in enumerate(sorted(numeric_keys)):
             values[key] = 200_003 + idx * 7  # distinct per cell
         values.update(string_values)
+        values.update(_PART_II_BOX)
 
         PdfFiller().fill(
             template_path=template,
@@ -607,6 +615,7 @@ class PdfSchCaFilledEmit2022Tests(unittest.TestCase):
         for idx, key in enumerate(sorted(numeric_keys)):
             values[key] = 100_003 + idx * 7  # distinct per cell
         values.update(string_values)
+        values.update(_PART_II_BOX)
 
         PdfFiller().fill(
             template_path=template,

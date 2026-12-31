@@ -135,7 +135,7 @@ VARIANTS = {
     "single_balance_due": dict(
         status=FilingStatus.SINGLE, withheld=500.0,
         ca540={"use_tax": 40.0,
-               "voluntary_contributions": [{"fund_code": "WLD",
+               "voluntary_contributions": [{"fund_code": "403",
                                             "amount": 10.0}],
                "interest_and_penalties": 12.0,
                "estimated_tax_penalty": 7.0},

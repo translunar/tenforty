@@ -19,9 +19,14 @@ Produces compute output keys:
 
 import re
 from collections import defaultdict
-from tenforty.ca_divergences import CatalogDirection, load_catalog
-from tenforty.models import CASchCAAdjustment, DivergenceDirection, DivergenceSource
-from tenforty.rounding import irs_round
+from reportlab.pdfbase.pdfmetrics import stringWidth
+
+from tenforty.ca_divergences import (
+    CatalogDirection, is_part_ii_line, load_catalog)
+from tenforty.models import (
+    CASchCAAdjustment, DivergenceDirection, DivergenceSource, FilingStatus)
+from tenforty.params.california import CaliforniaParams
+from tenforty.rounding import irs_round, irs_round_product
 
 
 # Federal compute key → Sch CA line label (Col A passthrough source).
@@ -270,6 +275,13 @@ def part_ii_line_30_keys(values: dict) -> dict:
     return {} if deduction is None else {PART_II_LINE_30: deduction}
 
 
+# The box at the top of Part II ("Check the box if you did NOT itemize for
+# federal but will itemize for California"), and the federal Schedule A that
+# must then be attached: its values, printed as a form of its own.
+ITEMIZES_FOR_CA_ONLY = "sch_ca_part_ii_itemizes_for_california_only"
+ATTACHED_SCHEDULE_A = "sch_ca_attached_federal_schedule_a"
+
+
 def federal_itemization_applied(federal_results: dict) -> bool:
     """True iff the federal return APPLIED itemized deductions.
 
@@ -280,8 +292,8 @@ def federal_itemization_applied(federal_results: dict) -> bool:
     schedule_a_total`` — ``applied_deduction`` is the standard deduction or the
     Schedule A total, whichever the return used, on both the native-spine and
     workbook federal result dicts. A non-itemizer gift settles it alone: the
-    two amounts can be equal on a standard-deduction return. CA Part II is
-    computed only when this is true (v1 scope: CA itemizes iff federal does).
+    two amounts can be equal on a standard-deduction return. When this is
+    false, a filer may still itemize for California only.
     """
     if federal_results.get("charitable_nonitemizer"):
         return False
@@ -305,6 +317,72 @@ def _part_ii_key(line: str, column: str | None = None) -> str:
     return key if column is None else f"{key}_{column}"
 
 
+# The boxes beside lines 6, 21 and 27 that ask what the amount is: the width
+# in points that text can use, on every year's form (Helvetica 10).
+TYPE_BOX_WIDTH = {"6": 87, "21": 109, "27": 216}
+SEE_STATEMENT = "See statement"
+STATEMENT_LINES = ("21", "27")
+# What prints there when the filer gives no note.
+PRINTED_TYPES = {
+    "foreign-property-tax-suspended-federally-ca-allows": "Foreign prop. tax",
+    "utility-loan-interest-ca-allows": "Utility loan interest",
+    "expenses-of-income-taxed-only-by-ca":
+        "Expenses of income taxed only by California",
+    "expenses-of-income-not-taxed-by-ca":
+        "Expenses of income not taxed by California",
+}
+
+
+def split_parts(adjustments) -> tuple[list, list]:
+    """The entries that adjust income (Part I) and those that adjust itemized
+    deductions (Part II). Only the first kind may reach California AGI."""
+    part_i, part_ii = [], []
+    for adj in adjustments:
+        (part_ii if is_part_ii_line(adj.sch_ca_line) else part_i).append(adj)
+    return part_i, part_ii
+
+
+def _signed(adj) -> float:
+    return (adj.amount if adj.direction is DivergenceDirection.ADDITION
+            else -adj.amount)
+
+
+def _type_keys(line: str, entries: list) -> dict:
+    """The box saying what a line's amount is. One item prints its name; more
+    than one, or a name too long for the box, prints "See statement" and the
+    statement lists them."""
+    if not entries:
+        return {}
+    for adj in entries:
+        if not (adj.note or "").strip() and adj.catalog_id not in PRINTED_TYPES:
+            raise ValueError(
+                f"divergence {adj.catalog_id!r}: Schedule CA (540) Part II "
+                f"line {line} asks for the type of each expense. Say what it "
+                f"is in the entry's `note`.")
+    rows = tuple(((adj.note or "").strip() or PRINTED_TYPES[adj.catalog_id],
+                  irs_round(_signed(adj))) for adj in entries)
+    key = f"{_part_ii_key(line)}_type"
+    if (len(rows) == 1 and stringWidth(rows[0][0], "Helvetica", 10)
+            <= TYPE_BOX_WIDTH[line]):
+        return {key: rows[0][0]}
+    return {key: SEE_STATEMENT, f"{_part_ii_key(line)}_statement_rows": rows}
+
+
+def _check_subtraction(line: str, subtraction: int, federal: int) -> None:
+    """Column B takes something out of the federal amount in column A."""
+    if subtraction and not federal:
+        raise ValueError(
+            f"Schedule CA (540) Part II line {line}: column B removes "
+            f"{subtraction:,}, but tenforty has no federal amount on that "
+            f"line, so there is nothing to remove. If the federal return "
+            f"does deduct it, prepare this California return outside "
+            f"tenforty.")
+    if subtraction > federal:
+        raise ValueError(
+            f"Schedule CA (540) Part II line {line}: column B removes "
+            f"{subtraction:,}, more than the federal {federal:,}.")
+
+
 def _part_ii_must_equal(line: str, what: str, printed: int, expected: int):
     if printed != expected:
         raise ValueError(
@@ -312,15 +390,95 @@ def _part_ii_must_equal(line: str, what: str, printed: int, expected: int):
             f"is {printed}, expected {expected}.")
 
 
-def compute_part_ii_itemized(sch_a_results: dict) -> dict:
+def _high_income_reduction(
+        line_28: int, protected: int, agi: int,
+        params: CaliforniaParams, filing_status: FilingStatus) -> int:
+    """Line 9 of the Itemized Deductions Worksheet (line 29 instructions):
+    the smaller of a share of line 28 less the ``protected`` federal amounts,
+    and a share of federal AGI over the filing status's line."""
+    over = agi - params.for_status(filing_status).agi_phaseout_threshold
+    reachable = line_28 - protected
+    if over <= 0 or reachable <= 0:
+        return 0
+    return min(irs_round(reachable * params.itemized_limit_deduction_rate),
+               irs_round(over * params.itemized_limit_agi_rate))
+
+
+# An easement's limit for California: 26 U.S.C. 170(b)(1)(C)(i) as of January 1,
+# 2015 (R&TC 17024.5); also printed in the 2024 and 2025 line 12 instructions.
+_EASEMENT_LIMIT_PCT = 0.30
+
+
+def gifts_only_california_counts(part_ii) -> float:
+    return sum(adj.amount for adj in part_ii
+               if adj.sch_ca_line.split()[-1] in ("11", "12", "13")
+               and adj.direction is DivergenceDirection.ADDITION)
+
+
+def _gift_lines(sch_a_results, entered, own, params, full_gifts):
+    """Lines 11, 12 and 13, and what is left to carry to later years.
+
+    Lines 11 and 12 (all years): "California limits the amount of your
+    deduction to 50% of your federal AGI." The limit covers this year's cash
+    gifts, then the easement California allows, then the carryover: gifts of
+    the year come before carryovers (26 U.S.C. 170(d)(1)). Line 11 starts from
+    ``full_gifts``, what the filer gave before any federal limit, because
+    column A holds only what the federal return deducted.
+    """
+    federal = sch_a_results.get("sch_a_line_11_charity_cash", 0)
+    noncash = sch_a_results.get("sch_a_line_12_charity_noncash", 0)
+    given = federal if full_gifts is None else full_gifts
+    disallowed = entered("11", DivergenceDirection.SUBTRACTION)
+    _check_subtraction("11", disallowed, given)
+    seating = entered("11", DivergenceDirection.ADDITION)
+    line_12, line_13 = own("12", noncash), own("13")
+    agi = max(0, sch_a_results.get("sch_a_line_2_agi", 0))
+    # Line 12's only addition is the 2023 easement.
+    easement_limit = irs_round_product(agi, _EASEMENT_LIMIT_PCT)
+    if line_12["additions"] > easement_limit:
+        raise ValueError(
+            f"Schedule CA (540) Part II line 12: the conservation easement of "
+            f"{line_12['additions']:,} is more than California's limit, 30% "
+            f"of federal adjusted gross income, {easement_limit:,}. Enter no "
+            f"more than that. The rest carries to later California returns, "
+            f"and tenforty does not track it.")
+
+    wanted = (given - disallowed + seating,
+              noncash - line_12["subtractions"] + line_12["additions"],
+              line_13["additions"])
+    if params is None:
+        allowed = wanted
+    else:
+        room = irs_round_product(agi, params.charitable_agi_limit_rate)
+        allowed = []
+        for amount in wanted:
+            allowed.append(min(amount, room))
+            room -= allowed[-1]
+    line_11 = {"col_a": federal, "additions": seating,
+               "subtractions": federal + seating - allowed[0]}
+    # Column C of lines 12 and 13 is the additional amount deducted.
+    for line, amount, limited in ((line_12, wanted[1], allowed[1]),
+                                  (line_13, wanted[2], allowed[2])):
+        line["additions"] -= amount - limited
+        if line["additions"] < 0:
+            line["subtractions"] -= line["additions"]
+            line["additions"] = 0
+    return line_11, line_12, line_13, sum(wanted) - sum(allowed)
+
+
+def compute_part_ii_itemized(
+        sch_a_results: dict, adjustments=(),
+        params: CaliforniaParams | None = None,
+        filing_status: FilingStatus | None = None,
+        full_gifts: int | None = None) -> dict:
     """Schedule CA (540) Part II — California itemized deductions.
 
     Start from the federal Schedule A line amounts (``sch_a_results`` — the
-    dict returned by ``forms.sch_a.compute``) and apply CA's Part II
-    adjustments, scoped to the
-    lines this v1 supports (medical + taxes; mortgage/charity conform):
+    dict returned by ``forms.sch_a.compute``), make the adjustments every
+    return needs, and add the filer's own Part II entries (``adjustments``)
+    on lines 4, 6, 8a, 9, 11-13, 15, 16, 19-21 and 27:
 
-    - **Medical (Part II lines 1–4).** CA conforms to the federal
+    - **Medical (Part II lines 1–4).** Without an entry, CA conforms to the federal
       7.5%-of-AGI floor AND — per the 2024 Schedule CA (540) form — Part II
       line 2's printed instruction is "Enter amount from federal Form 1040 or
       1040-SR, line 11" (FEDERAL AGI). So lines 1–4 replicate federal
@@ -333,17 +491,15 @@ def compute_part_ii_itemized(sch_a_results: dict) -> dict:
       state-income-tax portion excluded.
     - **Mortgage insurance premiums (line 8d, 2021 only).** Not deductible in
       California: Col B takes out the whole federal line 8d.
-    - **Mortgage / charity (lines 8, 11–14).** Conform for the amounts in
-      scope — pass the federal values through. NOTE: CA's $1,000,000
-      acquisition-debt limit (vs the federal $750,000) is OUT OF SCOPE; the
-      pass-through is only valid for conforming amounts (0 here). This is
-      documented, not gated.
+    - **Mortgage (line 8).** The federal value passes through. A filer whose
+      mortgage interest was limited federally enters the difference on 8a.
+    - **Charity (lines 11–14).** Limited to 50% of federal AGI, starting from
+      ``full_gifts``; the excess is ``ca_charitable_carryover``.
+    - **The filer's entries.** Column B may not exceed the line's federal
+      amount. Line 27 is one signed amount.
 
-    The caller computes this ONLY when the federal return itemized (federal
-    ``schedule_a_total > 0``); a federal standard-deduction return gets no
-    Part II and Form 540 keeps the CA standard deduction. (v1 scope: CA
-    itemizes iff the federal return itemized — independent CA itemization on a
-    federally-standard return is not modeled.)
+    The caller decides whether the filer itemizes for California
+    (``ReturnOrchestrator._california_itemized``).
 
     Besides the four section sums and ``ca_itemized_total``, the result
     carries the figures the form PRINTS, keyed
@@ -355,21 +511,15 @@ def compute_part_ii_itemized(sch_a_results: dict) -> dict:
     the federal cap took off. Line 7 then nets (A − B + C) to property plus
     personal-property tax, which is the section sum above.
 
-    Input-driven detail lines (1–3, 5a–5c, 8a, 8d, 11, 12, and Col B of 8e
-    and 10) are emitted only when
-    nonzero, so an unused line stays blank; computed lines are always emitted.
-    Lines 19–25 (2% miscellaneous deductions) and 27 (other adjustments) have
-    no scenario input and are never emitted.
+    Input-driven detail lines (1–3, 5a–5c, 6, 8a, 8d, 9, 11, 12, 15, 16, 27,
+    and Col B and Col C of 8e, 10 and 11–14) are emitted only when nonzero, so
+    an unused line stays blank; computed lines are always emitted.
+    Lines 19–25 (expenses over 2% of federal AGI) are emitted only with an
+    entry on lines 19–21.
 
-    Line 29 is emitted equal to line 28. The high-income itemized-deduction
-    limitation worksheet (Schedule CA instructions, line 29) is NOT modeled.
-    That is safe only because ``forms.f540.compute`` refuses every return
-    whose federal AGI exceeds its filing status's
-    ``CaliforniaParams.agi_phaseout_threshold`` column, which is that same
-    status's line-29 amount (see the field comment), so no return the
-    limitation could reduce gets this far. If that gate is ever relaxed, or a
-    status's column ever differs from its line-29 amount, line 29 needs the
-    worksheet first.
+    Line 29 is line 28 less the high-income reduction, and is the deduction
+    Form 540 compares with the standard deduction. The reduction needs
+    ``filing_status``; without one, line 29 equals line 28.
 
     Raises ``NotImplementedError`` for a nonzero federal line with no Part II
     rule here, and ``ValueError`` naming the line when the printed figures do
@@ -385,106 +535,182 @@ def compute_part_ii_itemized(sch_a_results: dict) -> dict:
                 f"line {line} is {fed(key)}, and no California adjustment "
                 f"rule is implemented for that line.")
 
-    medical = fed("sch_a_line_4_medical_deductible")
-    # State/local income tax (line 5a) is disallowed; no CA SALT cap applies.
-    ca_taxes = (fed("sch_a_line_5b_property_tax")
-                + fed("sch_a_line_5c_personal_property_tax"))
-    mortgage = fed("sch_a_line_8a_mortgage_interest")
-    charity = fed("sch_a_line_14_charity_total")
-    total = medical + ca_taxes + mortgage + charity
+    entries = defaultdict(list)
+    for adj in adjustments:
+        entries[adj.sch_ca_line.split()[-1]].append(adj)
+
+    def entered(line, direction):
+        return irs_round(sum(adj.amount for adj in entries[line]
+                             if adj.direction is direction))
+
+    def own(line, federal=0):
+        """A line's three columns: the federal amount and the entries."""
+        subtraction = entered(line, DivergenceDirection.SUBTRACTION)
+        _check_subtraction(line, subtraction, federal)
+        return {"col_a": federal, "subtractions": subtraction,
+                "additions": entered(line, DivergenceDirection.ADDITION)}
+
+    def add_up(*lines):
+        return {col: sum(line[col] for line in lines)
+                for col in ("col_a", "subtractions", "additions")}
+
+    def net(line):
+        return line["col_a"] - line["subtractions"] + line["additions"]
 
     # --- The printed lines, built from the federal lines by the form's rules.
+    medical = fed("sch_a_line_4_medical_deductible")
+    # Added expenses share the federal line's floor, 7.5% of federal AGI.
+    ca_medical = max(0, fed("sch_a_line_1_medical_gross")
+                     + entered("4", DivergenceDirection.ADDITION)
+                     - fed("sch_a_line_3_medical_floor"))
+    line_4 = {"col_a": medical, "subtractions": 0,
+              "additions": ca_medical - medical if entries["4"] else 0}
     line_5a = fed("sch_a_line_5a_state_income_tax")
     line_5b = fed("sch_a_line_5b_property_tax")
     line_5c = fed("sch_a_line_5c_personal_property_tax")
     line_5d = line_5a + line_5b + line_5c
-    line_5e = fed("sch_a_line_5e_salt_capped")
-    line_5e_subtraction = line_5a
-    line_5e_addition = line_5d - line_5e
-    line_7 = {"col_a": line_5e, "subtractions": line_5e_subtraction,
-              "additions": line_5e_addition}
-    line_8a = fed("sch_a_line_8a_mortgage_interest")
-    line_8d = fed("sch_a_line_8d_mortgage_insurance")
-    line_8e = line_8a + line_8d
-    line_10 = line_8e
-    line_11 = fed("sch_a_line_11_charity_cash")
-    line_12 = fed("sch_a_line_12_charity_noncash")
-    line_14 = line_11 + line_12
-    line_17 = {
-        "col_a": medical + line_7["col_a"] + line_10 + line_14,
-        "subtractions": line_7["subtractions"] + line_8d,
-        "additions": line_7["additions"],
-    }
-    line_18 = line_17["col_a"] - line_17["subtractions"] + line_17["additions"]
+    # State/local income tax (line 5a) is disallowed; no CA SALT cap applies.
+    line_5e = {"col_a": fed("sch_a_line_5e_salt_capped"),
+               "subtractions": line_5a,
+               "additions": line_5d - fed("sch_a_line_5e_salt_capped")}
+    line_6 = own("6", fed("sch_a_line_6_other_taxes"))
+    line_7 = add_up(line_5e, line_6)
+    line_8a = own("8a", fed("sch_a_line_8a_mortgage_interest"))
+    line_8d = {"col_a": fed("sch_a_line_8d_mortgage_insurance"),
+               "subtractions": fed("sch_a_line_8d_mortgage_insurance"),
+               "additions": 0}
+    line_8e = add_up(line_8a, line_8d)
+    line_9 = own("9")
+    line_10 = add_up(line_8e, line_9)
+    line_11, line_12, line_13, ca_carryover = _gift_lines(
+        sch_a_results, entered, own, params, full_gifts)
+    line_14 = add_up(line_11, line_12, line_13)
+    line_15 = own("15", fed("sch_a_line_15_casualty"))
+    line_16 = own("16", fed("sch_a_line_16_other"))
+    line_17 = add_up(line_4, line_7, line_10, line_14, line_15, line_16)
+    line_18 = net(line_17)
+    line_19, line_20, line_21 = (
+        entered(line, DivergenceDirection.ADDITION)
+        for line in ("19", "20", "21"))
+    line_22 = line_19 + line_20 + line_21
+    line_24 = line_25 = 0
+    if line_22:
+        line_24 = irs_round(max(0, fed("sch_a_line_2_agi"))
+                            * params.misc_deduction_agi_floor_rate)
+        line_25 = max(0, line_22 - line_24)
+    line_26 = line_18 + line_25
+    line_27 = irs_round(sum(_signed(adj) for adj in entries["27"]))
+    if -line_27 > line_26:
+        raise ValueError(
+            f"Schedule CA (540) Part II line 27 removes {-line_27:,}, more "
+            f"than the {line_26:,} on line 26.")
+    line_28 = line_26 + line_27
+    line_29 = line_28
+    if filing_status is not None:
+        # Protected: federal lines 4, 9 and 15. Gambling losses on line 16 are
+        # too, but a federal line 16 amount is refused above.
+        line_29 -= _high_income_reduction(
+            line_28, medical + line_9["col_a"] + line_15["col_a"],
+            fed("sch_a_line_2_agi"), params, filing_status)
+
+    # The same deduction by section, from the federal lines and the entries.
+    def adjusted(line):
+        return irs_round(sum(_signed(adj) for adj in entries[line]))
+
+    ca_taxes = line_5b + line_5c + adjusted("6")
+    mortgage = (fed("sch_a_line_8a_mortgage_interest")
+                + adjusted("8a") + adjusted("9"))
+    charity = net(line_11) + net(line_12) + net(line_13)
+    total = (net(line_4) + ca_taxes + mortgage + charity
+             + adjusted("15") + adjusted("16") + adjusted("27") + line_25)
 
     # Col A must be the federal Schedule A, line for line.
     for line, printed, key in (
         ("5d", line_5d, "sch_a_line_5d_salt_sum"),
         ("7", line_7["col_a"], "sch_a_line_7_taxes_total"),
-        ("10", line_10, "sch_a_line_10_interest_total"),
-        ("14", line_14, "sch_a_line_14_charity_total"),
+        ("10", line_10["col_a"], "sch_a_line_10_interest_total"),
+        ("14", line_14["col_a"], "sch_a_line_14_charity_total"),
         ("17", line_17["col_a"], "sch_a_line_17_total"),
     ):
         _part_ii_must_equal(
             line, "Col A", printed, fed(key))
     # Each section's printed net (A − B + C) must be the section sum, and
-    # line 18 the total Form 540 line 18 takes.
-    _part_ii_must_equal(
-        "7", "Col A less Col B plus Col C",
-        line_7["col_a"] - line_7["subtractions"] + line_7["additions"],
-        ca_taxes)
-    _part_ii_must_equal(
-        "10", "Col A less Col B", line_10 - line_8d, mortgage)
-    _part_ii_must_equal("14", "Col A (no adjustment)", line_14, charity)
-    _part_ii_must_equal("18", "line 17 Col A less Col B plus Col C",
-                        line_18, total)
+    # line 28 the total Form 540 line 18 takes.
+    for line, printed, expected in (
+            ("4", net(line_4), ca_medical if entries["4"] else medical),
+            ("7", net(line_7), ca_taxes), ("10", net(line_10), mortgage),
+            ("14", net(line_14), charity)):
+        _part_ii_must_equal(
+            line, "Col A less Col B plus Col C", printed, expected)
+    _part_ii_must_equal("28", "line 26 plus line 27", line_28, total)
+
+    def columns(line, amounts):
+        return {_part_ii_key(line, col): n for col, n in amounts.items()}
 
     printed = {
         _part_ii_key("4", "col_a"): medical,
         _part_ii_key("5d", "col_a"): line_5d,
-        _part_ii_key("5e", "col_a"): line_5e,
-        _part_ii_key("5e", "subtractions"): line_5e_subtraction,
-        _part_ii_key("5e", "additions"): line_5e_addition,
-        **{_part_ii_key("7", col): amount for col, amount in line_7.items()},
-        _part_ii_key("8e", "col_a"): line_8e,
-        _part_ii_key("10", "col_a"): line_10,
-        _part_ii_key("14", "col_a"): line_14,
-        **{_part_ii_key("17", col): amount for col, amount in line_17.items()},
+        **columns("5e", line_5e),
+        **columns("7", line_7),
+        _part_ii_key("8e", "col_a"): line_8e["col_a"],
+        _part_ii_key("10", "col_a"): line_10["col_a"],
+        _part_ii_key("14", "col_a"): line_14["col_a"],
+        **columns("17", line_17),
         _part_ii_key("18"): line_18,
-        # Line 25 (2% miscellaneous) and line 27 (other adjustments) are not
-        # modeled, so lines 26 and 28 carry line 18 down unchanged.
-        _part_ii_key("26"): line_18,
-        _part_ii_key("28"): line_18,
-        # Limitation worksheet not modeled; see the docstring.
-        _part_ii_key("29"): line_18,
+        _part_ii_key("26"): line_26,
+        _part_ii_key("28"): line_28,
+        _part_ii_key("29"): line_29,
     }
     detail = {
         _part_ii_key("5a", "col_a"): line_5a,
         _part_ii_key("5a", "subtractions"): line_5a,
         _part_ii_key("5b", "col_a"): line_5b,
         _part_ii_key("5c", "col_a"): line_5c,
-        _part_ii_key("8a", "col_a"): line_8a,
-        _part_ii_key("8d", "col_a"): line_8d,
-        _part_ii_key("8d", "subtractions"): line_8d,
-        _part_ii_key("8e", "subtractions"): line_8d,
-        _part_ii_key("10", "subtractions"): line_8d,
-        _part_ii_key("11", "col_a"): line_11,
-        _part_ii_key("12", "col_a"): line_12,
+        _part_ii_key("4", "additions"): line_4["additions"],
+        **columns("6", line_6),
+        **columns("8a", line_8a),
+        **columns("8d", line_8d),
+        **columns("8e", line_8e),
+        **columns("9", line_9),
+        **columns("10", line_10),
+        **columns("11", line_11),
+        **columns("12", line_12),
+        _part_ii_key("13", "additions"): line_13["additions"],
+        _part_ii_key("14", "subtractions"): line_14["subtractions"],
+        _part_ii_key("14", "additions"): line_14["additions"],
+        **columns("15", line_15),
+        **columns("16", line_16),
+        _part_ii_key("19"): line_19,
+        _part_ii_key("20"): line_20,
+        _part_ii_key("21"): line_21,
+        _part_ii_key("27"): line_27,
     }
-    if fed("sch_a_line_1_medical_gross"):
+    if fed("sch_a_line_1_medical_gross") or entries["4"]:
         detail.update({
             _part_ii_key("1"): fed("sch_a_line_1_medical_gross"),
             _part_ii_key("2"): fed("sch_a_line_2_agi"),
             _part_ii_key("3"): fed("sch_a_line_3_medical_floor"),
         })
     printed.update({key: amount for key, amount in detail.items() if amount})
+    if entries["27"]:
+        printed[_part_ii_key("27")] = line_27  # two items can net to 0
+    if line_22:
+        printed.update({
+            _part_ii_key("22"): line_22,
+            _part_ii_key("23"): fed("sch_a_line_2_agi"),
+            _part_ii_key("24"): line_24,
+            _part_ii_key("25"): line_25,
+        })
+    for line in ("6", "21", "27"):
+        printed.update(_type_keys(line, entries[line]))
 
     return {
-        "sch_ca_part_ii_medical": medical,
+        "sch_ca_part_ii_medical": net(line_4),
         "sch_ca_part_ii_taxes": ca_taxes,
         "sch_ca_part_ii_mortgage": mortgage,
         "sch_ca_part_ii_charity": charity,
-        "ca_itemized_total": total,
+        "ca_itemized_total": line_29,
+        **({"ca_charitable_carryover": ca_carryover} if ca_carryover else {}),
         **printed,
     }
 

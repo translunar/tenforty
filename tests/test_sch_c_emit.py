@@ -23,6 +23,7 @@ from tenforty.mappings.pdf_sch_ca import PdfSchCa
 from tenforty.mappings.pdf_sch_se import PdfSchSe
 from tenforty.models import CA540Return, ScheduleCBusiness, ScheduleK1
 from tenforty.orchestrator import ReturnOrchestrator
+from tests._ca_emit_helpers import NO_MINIMUM_TAX_ITEMS
 from tests.helpers import (
     CA_SCOPE_OUT_FIELDS, REPO_ROOT, make_k1_scenario, make_simple_scenario,
 )
@@ -328,7 +329,8 @@ class SchCEmitTests(unittest.TestCase):
     def test_schedule_ca_business_income_column_a_equals_native(self):
         scn = _scenario(businesses=_ONE)
         scn = dataclasses.replace(
-            scn, ca540=CA540Return(interest_and_penalties=0.0),
+            scn, ca540=CA540Return(
+                interest_and_penalties=0.0, **NO_MINIMUM_TAX_ITEMS),
             config=dataclasses.replace(
                 scn.config, full_year_health_care_coverage=True,
                 **{k: True for k in CA_SCOPE_OUT_FIELDS}))

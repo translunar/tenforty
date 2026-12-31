@@ -127,12 +127,16 @@ CALIFORNIA = Packet(
     members=(
         PacketMember("f540"),
         PacketMember("sch_ca"),
+        PacketMember("sch_ca_line_21_stmt"),
+        PacketMember("sch_ca_line_27_stmt"),
         PacketMember("sch_d_540"),
         # FTB 3532, head-of-household returns only. The 540 booklet's
         # assembly graphic groups "Supporting California Schedules" after
         # the 540 without ordering them (2025 booklet p. 23), so last-in-group
         # is a decision, not a source fact (FTB 3532 spec §6.5).
         PacketMember("ftb3532"),
+        # The federal Schedule A of a filer who itemizes for California only.
+        PacketMember("sch_a_for_ca"),
     ),
 )
 

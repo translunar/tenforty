@@ -32,6 +32,12 @@ _ROW_STATUSES = (_MFJ, _HOH)
 _PERSONAL_COUNT = {_MFJ: 2, _HOH: 1}
 
 
+def _line_32(status, federal_agi):
+    return f540.compute(
+        year=_YEAR, filing_status=status, federal_agi=federal_agi,
+        ca_agi=50_000, ca540=CA540Return())["f540_exemption_credit"]
+
+
 class StatusRowParamsTests(unittest.TestCase):
     """MFJ/HoH rows against the real TY2025 params, via the accessor."""
 
@@ -82,22 +88,17 @@ class StatusRowParamsTests(unittest.TestCase):
                     f540._compute_renters_credit(_YEAR, status, threshold + 1),
                     0)
 
-    def test_phaseout_gate_reads_status_column(self):
+    def test_phaseout_reads_status_column(self):
         for status in _ROW_STATUSES:
-            threshold = self.params.for_status(status).agi_phaseout_threshold
+            view = self.params.for_status(status)
+            threshold = view.agi_phaseout_threshold
             with self.subTest(status=status):
                 self.assertNotEqual(threshold,
                                     self.single.agi_phaseout_threshold)
-                result = f540.compute(year=_YEAR, filing_status=status,
-                                      federal_agi=threshold, ca_agi=50_000,
-                                      ca540=CA540Return())
-                self.assertIsInstance(result, dict)
-                with self.assertRaises(NotImplementedError) as ctx:
-                    f540.compute(year=_YEAR, filing_status=status,
-                                 federal_agi=threshold + 1, ca_agi=50_000,
-                                 ca540=CA540Return())
-                self.assertNotIsInstance(ctx.exception, UnsupportedStatusError)
-                self.assertIn(f"{threshold}", str(ctx.exception))
+                self.assertEqual(_line_32(status, threshold),
+                                 view.exemption_credit)
+                self.assertLess(_line_32(status, threshold + 1),
+                                view.exemption_credit)
 
 
 class SparsePhaseoutColumnRefusalTests(unittest.TestCase):
@@ -154,31 +155,20 @@ class SentinelColumnReadTests(unittest.TestCase):
         params = dataclasses.replace(ca_params.load(_YEAR), **fields)
         return mock.patch.object(ca_params, "load", return_value=params)
 
-    def test_phaseout_gate_reads_status_column(self):
+    def test_phaseout_reads_status_column(self):
         single_threshold, status_threshold = 100_000, 300_000
         column = {_S.value: single_threshold}
         column.update({s.value: status_threshold for s in _ROW_STATUSES})
-        self.assertNotEqual(single_threshold, status_threshold)
         between = single_threshold + 1
         with self._patched(agi_phaseout_threshold=column):
-            with self.assertRaises(NotImplementedError):
-                f540.compute(year=_YEAR, filing_status=_S,
-                             federal_agi=between, ca_agi=50_000,
-                             ca540=CA540Return())
+            self.assertLess(_line_32(_S, between),
+                            _line_32(_S, single_threshold))
             for status in _ROW_STATUSES:
                 with self.subTest(status=status):
-                    result = f540.compute(
-                        year=_YEAR, filing_status=status,
-                        federal_agi=between, ca_agi=50_000,
-                        ca540=CA540Return())
-                    self.assertIsInstance(result, dict)
-                    with self.assertRaises(NotImplementedError) as ctx:
-                        f540.compute(year=_YEAR, filing_status=status,
-                                     federal_agi=status_threshold + 1,
-                                     ca_agi=50_000, ca540=CA540Return())
-                    self.assertNotIsInstance(ctx.exception,
-                                             UnsupportedStatusError)
-                    self.assertIn(f"{status_threshold}", str(ctx.exception))
+                    full = f540.compute_exemption_credit(_YEAR, status)
+                    self.assertEqual(_line_32(status, between), full)
+                    self.assertLess(
+                        _line_32(status, status_threshold + 1), full)
 
     def test_standard_deduction_reads_status_column(self):
         column = {_S.value: 1_000}

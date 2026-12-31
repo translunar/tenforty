@@ -6,19 +6,50 @@ in tenforty/params/california/y{year}.py modules, loaded via the
 manifest-gated params.california.load().
 
 The exemption credit returned here is the un-phased-out lookup;
-the AGI phaseout (when federal AGI exceeds the per-year threshold)
-is gated in the final-liability compute, not here.
+``_exemption_credits`` reduces it when federal AGI is over the year's line.
 """
 
 import datetime
 import math
 from collections.abc import Mapping, Sequence
 
+from tenforty import voluntary_contributions
 from tenforty.attestations import refund_direct_deposit
 from tenforty.forms.presentation_dates import mm_dd_yyyy as _mm_dd_yyyy
 from tenforty.models import CA540Return, FilingStatus, parse_filing_status
 from tenforty.params import california as ca_params
 from tenforty.rounding import irs_round
+
+
+# As each year's form prints it.
+_LINE_62_NAME = {
+    **dict.fromkeys((2021, 2022, 2023, 2024), "Mental Health Services Tax"),
+    2025: "Behavioral Health Services Tax",
+}
+
+
+def _exemption_credits(
+        params: ca_params.CaliforniaParams, filing_status: FilingStatus,
+        federal_agi: int, num_seniors: int, num_dependents: int) -> int:
+    """Form 540 line 32: lines 7, 9 and 10, less the AGI Limitation Worksheet's
+    reduction (booklet, line 32 instructions). Line 8 (blind) is not modeled.
+
+    Each full or partial step of AGI over the filing status's line takes a
+    fixed amount off per exemption. Lines 7-9 and line 10 are reduced apart,
+    each to no less than zero.
+    """
+    view = params.for_status(filing_status)
+    personal = view.exemption_credit
+    personal += _senior_exemption_credit(params) * num_seniors
+    dependent = params.dependent_exemption_amount * num_dependents
+    over = federal_agi - view.agi_phaseout_threshold
+    if over <= 0:
+        return personal + dependent
+    steps = -(-over // view.exemption_credit_reduction_agi_step)
+    each = steps * params.exemption_credit_reduction_per_step
+    count = _PERSONAL_EXEMPTION_COUNT[filing_status] + num_seniors
+    return (max(0, personal - each * count)
+            + max(0, dependent - each * num_dependents))
 
 
 def compute_standard_deduction(year: int, filing_status: FilingStatus) -> int:
@@ -172,13 +203,14 @@ def compute(
     num_dependents: int = 0,
     num_seniors: int = 0,
     ca_itemized: int | None = None,
+    spouse_itemizes: bool | None = None,
     renter_credit_eligible: bool = False,
     ca_withholding: float = 0,
 ) -> dict[str, int | FilingStatus | None]:
     """California Form 540 final-liability compute.
 
-    Pipeline: AGI phaseout gate → deduction selection → taxable income →
-    CA tax → exemption credit (base + dependent) → renter's credit (CA AGI
+    Pipeline: deduction selection → taxable income →
+    CA tax → exemption credits (reduced over the AGI line) → renter's credit (CA AGI
     gate per oracle Q4) → voluntary contributions → final liability.
 
     The ``ca540`` dataclass carries the user-supplied CA-return inputs
@@ -192,6 +224,8 @@ def compute(
     reason ``num_dependents`` is.
     ``ca_itemized`` stays a separate kwarg because it's a scenario-time
     decision (Sch CA-derived), not stored on CA540Return.
+    ``spouse_itemizes`` (separate filers) takes the choice away: true uses the
+    itemized total even when smaller, false uses the standard deduction.
     ``renter_credit_eligible`` likewise stays a kwarg pending its
     promotion to a CA540Return field (v1 follow-up). ``ca_withholding``
     is Form 540 line 71 — the sum of CA-attributed W-2 box-17 withholding
@@ -203,32 +237,23 @@ def compute(
     Returns flat dict keyed by ``f540_<semantic>``; all values are int
     (post-``irs_round`` where the input is float).
 
-    Raises NotImplementedError if ``federal_agi`` exceeds the year's
-    AGI_PHASEOUT_THRESHOLD (exemption-credit phaseout formula deferred
-    from v1 per plan).
+    Raises NotImplementedError when taxable income is high enough to owe the
+    line 62 tax, which is not modeled.
     """
     params = ca_params.load(year)
 
-    # AGI phaseout gate. A status with no threshold column raises
-    # UnsupportedStatusError here — never single's threshold.
-    phaseout_threshold = params.for_status(filing_status).agi_phaseout_threshold
-    if federal_agi > phaseout_threshold:
-        raise NotImplementedError(
-            f"Federal AGI ${federal_agi} exceeds CA exemption-credit phaseout "
-            f"threshold ${phaseout_threshold} for tax year {year}; "
-            f"phaseout formula not implemented in v1."
-        )
-
     # Form 540 takes whole dollars, so each line rounds half up here, once,
-    # and everything below works from the printed amounts. An amount that
-    # several items feed (withholding, contributions) arrives as a sum that
-    # still has its cents.
+    # and everything below works from the printed amounts. Withholding, which
+    # several W-2s feed, arrives as a sum that still has its cents.
     estimated_payments = irs_round(ca540.estimated_payments)
     use_tax = irs_round(ca540.use_tax)
     estimated_tax_penalty = irs_round(ca540.estimated_tax_penalty)
     withholding = irs_round(ca_withholding)
-    voluntary_total = irs_round(
-        sum(vc.amount for vc in ca540.voluntary_contributions))
+    # Each fund prints on its own line; line 110 adds the printed lines.
+    fund_lines = voluntary_contributions.fund_lines(
+        ca540.voluntary_contributions, year, num_seniors,
+        params.senior_exemption_credit)
+    voluntary_total = sum(fund_lines.values())
     # Line 112: rounded, stays None when unstated (the emit step
     # decides whether unstated is acceptable). Deliberately NOT part of
     # f540_total_liability, which is the tax position.
@@ -238,17 +263,25 @@ def compute(
     ptet_credit = irs_round(ca540.ptet_credit)
 
     std_ded = compute_standard_deduction(year, filing_status)
-    deduction = max(std_ded, ca_itemized or 0)
+    if spouse_itemizes is None:
+        deduction = max(std_ded, ca_itemized or 0)
+    else:
+        deduction = (ca_itemized or 0) if spouse_itemizes else std_ded
     taxable_income = max(0, ca_agi - deduction)
+    if taxable_income > params.line_62_income_threshold:
+        raise NotImplementedError(
+            f"California taxable income of ${taxable_income:,} is over "
+            f"${params.line_62_income_threshold:,}, so this return owes the "
+            f"{_LINE_62_NAME[year]} (Form 540 line 62), which tenforty "
+            f"does not calculate. Prepare this California return outside "
+            f"tenforty.")
     ca_tax = compute_ca_tax(year, filing_status, taxable_income)
 
     # Exemption credits: line 7 (personal) + line 9 (senior) + line 10
-    # (dependents); line 8 (blind) is not modeled. The phaseout gate above
-    # guards the whole credit, senior term included.
-    base = compute_exemption_credit(year, filing_status)
-    senior = _senior_exemption_credit(params) * num_seniors
-    dep = params.dependent_exemption_amount * num_dependents
-    exemption = base + senior + dep
+    # (dependents), reduced for a high federal AGI.
+    exemption = _exemption_credits(
+        params, filing_status, irs_round(federal_agi),
+        num_seniors, num_dependents)
 
     # Renter's credit
     renters = _compute_renters_credit(year, filing_status, ca_agi) if renter_credit_eligible else 0
@@ -324,6 +357,8 @@ def compute(
         "f540_renter_credit": renters,
         "f540_ptet_credit": ptet_credit,
         "f540_total_credits": irs_round(total_credits),
+        **{voluntary_contributions.result_key(code): amount
+           for code, amount in fund_lines.items()},
         "f540_voluntary_contributions": voluntary_total,
         "f540_use_tax": use_tax,
         "f540_estimated_tax_penalty": estimated_tax_penalty,
@@ -370,8 +405,8 @@ def presentation_keys(
     * Line 10 = number of dependents x the year's dependent exemption amount;
       omitted entirely at zero (blank-by-design). Line 8 (blind) not modeled —
       no input.
-    * Line 11 = line 7 + line 9 + line 10, so it equals
-      ``f540_exemption_credit`` (line 32) by construction.
+    * Line 11 = line 7 + line 9 + line 10, before any reduction for a high
+      federal AGI. ``f540_exemption_credit`` (line 32) is after it.
     * Line 12 = the sum of W-2 box 16 (``W2.state_wages``) across all W-2s, per
       the 540 instruction "State wages from your federal Form(s) W-2, box 16".
       Printed only when the return has W-2s. (The CA compute does not aggregate

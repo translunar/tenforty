@@ -349,12 +349,14 @@ READERS = {
     "attestations.py:_premiums_missing_from_block",
     # Schedule A's caller passes the effective block; 1098s hold no gifts.
     "charitable.py:deductible_gifts",
-    "charitable.py:refuse_over_california_limit",
+    "charitable.py:ask_about_gifts_for_california",
     "forms/f1040_spine.py:_nonitemizer_gift",
     "forms/sch_a.py:compute",
     "mortgage_insurance.py:form_1098_premiums",
     "mortgage_insurance.py:stated_premiums",
     "oracle/flattener.py:_flatten_1098s",
+    # Starts from _scenario_with_effective_itemized, then adds the 2021 gift.
+    "orchestrator.py:_california_itemized",
     # Refuses premiums the workbook would drop.
     "orchestrator.py:_compute_1040_via_workbook",
     "orchestrator.py:_compute_native_schedules",

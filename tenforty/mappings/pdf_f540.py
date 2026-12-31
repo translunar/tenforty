@@ -37,6 +37,7 @@ known-brittle FTB encoding anomaly from caller code.
 
 from collections.abc import Callable, Mapping
 
+from tenforty import voluntary_contributions
 from tenforty.forms import f540 as _f540
 from tenforty.mappings.registry import PdfFormMapping
 from tenforty.models import FilingStatus
@@ -558,7 +559,7 @@ _MAPPING_2021: dict[str, str] = {
     "f540_deduction":                "2010",
     "f540_taxable_income":           "2011",
     "f540_ca_tax":                   "2016",
-    # Line 32 "Exemption credits" (the APPLIED credit). The compute emits the applied exemption credit and REFUSES above the AGI phaseout threshold (phaseout not implemented), so below that threshold line 11 == line 32 by construction. Line 11 "Exemption amount" (box 2003) is intentionally UNMAPPED — no compute key feeds it; populating both boxes from one key is a ledgered cross-year CA follow-up (federal-1z-family form-completeness hygiene), not this pack.
+    # Line 32 "Exemption credits" (the APPLIED credit). It is less than line 11 when federal AGI is over the high-income line. Line 11 "Exemption amount" (box 2003) is intentionally UNMAPPED — no compute key feeds it; populating both boxes from one key is a ledgered cross-year CA follow-up (federal-1z-family form-completeness hygiene), not this pack.
     "f540_exemption_credit":         "2017",
     # Page 3 — Credits + payments + use tax
     "f540_renter_credit":            "2031",
@@ -726,8 +727,8 @@ _MAPPING_2022: dict[str, str] = {
     "f540_taxable_income":           "2025",  # line 19
     "f540_ca_tax":                   "2030",  # line 31
     # Line 32 "Exemption credits" (box 2031, the APPLIED credit): compute emits
-    # the applied exemption credit and refuses above the AGI phaseout threshold,
-    # so below it line 11 == line 32 by construction. Line 11 "Exemption amount"
+    # the applied exemption credit, less than line 11 when federal AGI is over
+    # the high-income line. Line 11 "Exemption amount"
     # (box 2017) is intentionally UNMAPPED — no compute key feeds it; populating
     # both boxes from one key is a ledgered cross-year CA follow-up, not this pack.
     "f540_exemption_credit":         "2031",  # line 32 (applied credit)
@@ -972,6 +973,27 @@ AMENDED_RETURN_KEY = "f540_amended_return_checkbox"
 AMENDED_RETURN_ON = "/Yes"
 
 
+# Side 4 voluntary contributions: one box for each fund on that year's form, in
+# the form's order. Each box's own tooltip names its code.
+_FUND_BOXES = {
+    2021: ("4003", "4004", "4005", "4006", "4007", "4008", "4009", "4010",
+           "4011", "4012", "4013", "4014", "4015", "4016", "4017", "4018",
+           "4019", "4022", "4023", "4025", "4026"),
+    2022: ("4006", "4007", "4008", "4009", "4010", "4011", "4012", "4013",
+           "4014", "4015", "4016", "4017", "4018", "4019", "4020", "4021",
+           "4022", "4023", "4024", "4025"),
+    2023: ("4006", "4007", "4008", "4009", "4010", "4011", "4012a", "4013",
+           "4014", "4015", "4016", "4017", "4018", "4020", "4021", "4022",
+           "4023", "4024"),
+    2024: ("4006", "4007", "4008", "4009", "4010", "4011", "4012", "4013",
+           "4014", "4015", "4016", "4017", "4018", "4019", "4020", "4021",
+           "4022", "4023"),
+    2025: ("4006", "4007", "4008", "4009", "4010", "4011", "4012", "4013",
+           "4014", "4015", "4016", "4017", "4018", "4019", "4020", "4021",
+           "4022", "4023"),
+}
+
+
 def _install_presentation(year, mapping, derivations):
     (prefix, l7, l10, l11, l12, name_fields, ssn_fields,
      (use_tax_radio, no_use_tax), (designee_radio, designee_no)) = _YEAR_PRESENTATION[year]
@@ -989,6 +1011,10 @@ def _install_presentation(year, mapping, derivations):
         "f540_line11_exemption_amount": prefix + l11,
         "f540_line12_state_wages": prefix + l12,
     })
+    mapping.update({
+        voluntary_contributions.result_key(code): prefix + box
+        for code, box in zip(voluntary_contributions.for_year(year),
+                             _FUND_BOXES[year], strict=True)})
     l14, l15, l16, l71 = _ADJUSTMENT_LINES[year]
     mapping["f540_line71_ca_withholding"] = prefix + l71
     derivations[prefix + l14] = lambda c: c["sch_ca_total_subtractions"]

@@ -21,14 +21,10 @@ class CaliforniaParams:
     standard_deduction: dict[str, int]
     exemption_credit: dict[str, int]
     dependent_exemption_amount: int
-    # Form 540 line 32 gate, per filing status: federal AGI above the
-    # status's threshold triggers the exemption-credit phaseout; v1 raises
-    # NotImplementedError there.
-    # This same threshold ALSO gates the Schedule CA Part II itemized-deduction
-    # AGI limitation (Sch CA line 29): the two are printed as the same figure
-    # on the 2024–2025 CA tax booklet (verified coincident via the params
-    # attestation), so the existing f540 NotImplementedError scopes out the
-    # line-29 reduction too. If FTB ever decouples them, this field must split
+    # The high-income line, per filing status. Federal AGI above it reduces
+    # the exemption credits (Form 540 line 32) and limits itemized deductions
+    # (Schedule CA (540) line 29). Both are printed as the same figure.
+    # If FTB ever decouples them, this field must split
     # into separate exemption-phaseout and itemized-limitation thresholds.
     agi_phaseout_threshold: dict[str, int]
     # (threshold_inclusive, marginal_rate_at_or_above_threshold) entries
@@ -50,6 +46,43 @@ class CaliforniaParams:
     # can qualify ("must be less than $X+1"). INCLUSIVE. Exerciser record
     # (R-S8-15): the per-year boundary pairs in tests/test_caleitc_gate.py.
     caleitc_max_earned_income: int
+    # Form 540 line 32, AGI Limitation Worksheet: each exemption credit falls
+    # by `per_step` for every `agi_step` (or part of one) of federal AGI over
+    # the threshold.
+    exemption_credit_reduction_agi_step: dict[str, int] | None
+    exemption_credit_reduction_per_step: int | None
+    # Schedule CA (540) line 29, Itemized Deductions Worksheet: the reduction
+    # is the smaller of these rates times the unprotected deductions and times
+    # federal AGI over the threshold.
+    itemized_limit_deduction_rate: float | None
+    itemized_limit_agi_rate: float | None
+    # Schedule CA (540) line 24: the share of federal AGI that lines 19-21
+    # must exceed.
+    misc_deduction_agi_floor_rate: float | None
+    # Schedule CA (540) lines 11 and 12: the share of federal AGI that gifts
+    # may reach.
+    charitable_agi_limit_rate: float | None
+    # Form 540 line 62: taxable income over this amount owes a further tax,
+    # which tenforty does not calculate.
+    line_62_income_threshold: int | None
+    # --- Schedule P (540), the alternative minimum tax ---
+    # Line 2: the share of federal AGI that caps the medical add-back.
+    amt_medical_agi_rate: float | None
+    # Line 17: business items are excluded when gross receipts from all trades
+    # and businesses are LESS THAN this. One amount for every filing status.
+    amt_business_receipts_limit: int | None
+    # Line 22 and its Exemption Worksheet: the exemption, the income (line 21)
+    # it starts to shrink above, the rate it shrinks at, and the income at or
+    # above which it is zero.
+    amt_exemption: dict[str, int] | None
+    amt_exemption_reduction_start: dict[str, int] | None
+    amt_exemption_reduction_rate: float | None
+    amt_exemption_gone_at: dict[str, int] | None
+    # Exemption Worksheet line 7: for certain children under 24, the exemption
+    # is limited to this plus their earned income.
+    amt_child_exemption_base: int | None
+    # Line 24: the tentative minimum tax rate.
+    amt_rate: float | None
 
     def for_status(self, status: "FilingStatus | str") -> "StatusView":
         """Projection of these params onto one filing status. Per-status
@@ -69,6 +102,10 @@ PER_STATUS_CALIFORNIA_FIELDS: tuple[str, ...] = (
     "rate_schedule",
     "renter_credit_agi_threshold",
     "renter_credit_amount",
+    "exemption_credit_reduction_agi_step",
+    "amt_exemption",
+    "amt_exemption_reduction_start",
+    "amt_exemption_gone_at",
 )
 
 
