@@ -91,7 +91,9 @@ def _stock_sale(gain, *, short_term=False, **adjustment):
 def _rental(rents, **expenses):
     return RentalProperty(
         address="100 Synthetic Ave", property_type=1, fair_rental_days=365,
-        personal_use_days=0, rents_received=rents, **expenses)
+        personal_use_days=0, rents_received=rents,
+        actively_participated=True,
+        materially_participated_as_real_estate_professional=False, **expenses)
 
 
 class _NiitCase(unittest.TestCase):

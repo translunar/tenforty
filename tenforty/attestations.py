@@ -1679,7 +1679,6 @@ _DEPRECIATION_FORM_TRIGGER_REFUSALS: tuple[ScopedRefusal, ...] = (
 
 # What the two predicates below read from a Form 8582 result block.
 _F8582_BLOCK_KEYS: tuple[str, ...] = (
-    "f8582_line_1a_activities_with_income",
     "f8582_line_1b_activities_with_loss",
     "f8582_line_1c_prior_year_unallowed_loss",
     "f8582_line_11_allowed_loss",
@@ -1713,23 +1712,12 @@ def _unapplied_passive_loss_limitation(schedule_results) -> list[str]:
 
     Schedule 1 line 5 deducts every current-year passive loss in full
     (Schedule E line 26 + Part II line 32) and no prior-year unallowed loss.
-    That is right only when all three hold:
-      * nothing is suspended by Form 8582's own figure;
-      * there is no prior-year loss at all (an allowed one is never deducted);
-      * the non-rental passive boxes do not net to a loss while the passive
-        activities net to a loss overall. forms/f8582 applies the rental
-        real estate special allowance to the whole loss pool, but the
-        allowance may only excuse a rental real estate net loss. With R the
-        rental real estate net and N the non-rental net (box by box across
-        the passive K-1s), the pooled figure and the correct one can differ
-        only when R + N < 0 and N < 0. With no overall loss everything is
-        absorbed and the limitation is moot; with N >= 0 the whole loss is
-        rental real estate. This refuses on exactly that pair of conditions,
-        which is every case where they differ and some where they do not."""
+    That is right only when nothing is suspended by Form 8582's own figure,
+    and there is no prior-year loss at all (an allowed one is never
+    deducted)."""
     f8582 = _f8582_block(schedule_results)
     if f8582 is None:
         return []
-    income = f8582["f8582_line_1a_activities_with_income"]
     current = f8582["f8582_line_1b_activities_with_loss"]
     prior = f8582["f8582_line_1c_prior_year_unallowed_loss"]
     allowed = f8582["f8582_line_11_allowed_loss"]
@@ -1742,17 +1730,12 @@ def _unapplied_passive_loss_limitation(schedule_results) -> list[str]:
             f"{suspended:,.0f} of passive loss is not allowed this year "
             f"(Form 8582 allows {allowed:,.0f} of {current + prior:,.0f}), "
             f"yet the return deducts every current-year loss in full")
-    # `current > income` reads CURRENT-YEAR figures only. That is sound only
-    # because any prior-year loss trips the `prior > 0` leg below on its own;
-    # if that leg is ever narrowed, this conjunct must count `prior` too.
-    if non_rental_loss > non_rental_income and current > income:
-        reasons.append(
-            f"non-rental passive losses of {non_rental_loss:,.0f} exceed "
-            f"non-rental passive income of {non_rental_income:,.0f} on a "
-            f"return whose passive activities net to a loss, and "
-            f"tenforty's Form 8582 applies the rental real estate special "
-            f"allowance to all passive losses alike, so its allowed figure "
-            f"may excuse a loss the allowance does not cover")
+        if non_rental_loss > non_rental_income:
+            reasons.append(
+                f"non-rental passive losses of {non_rental_loss:,.0f} exceed "
+                f"non-rental passive income of {non_rental_income:,.0f}, and "
+                f"the rental real estate special allowance does not cover "
+                f"them")
     if prior > 0:
         reasons.append(
             f"a prior-year unallowed loss of {prior:,.0f} enters Form 8582 "
@@ -1780,6 +1763,97 @@ def _materially_participating_k1s_with(s: Scenario, box: str) -> list[str]:
     return [f"schedule_k1s[{i}] ({k1.entity_name})"
             for i, k1 in enumerate(s.schedule_k1s)
             if k1.material_participation and getattr(k1, box)]
+
+
+def _participation_answers_the_tax_needs(schedule_results) -> list[str]:
+    f8582 = _f8582_block(schedule_results) or {}
+    return f8582.get("f8582_participation_unanswered", [])
+
+
+def _participation_questions(s: Scenario) -> list[tuple[str, bool | None]]:
+    """(input, answer) for each rental, and each passive K-1 with rental real
+    estate."""
+    return [
+        *((f"rental_properties[{i}].actively_participated",
+           rental.actively_participated)
+          for i, rental in enumerate(s.rental_properties)),
+        *((f"schedule_k1s[{i}].actively_participated",
+           k1.actively_participated)
+          for i, k1 in enumerate(s.schedule_k1s)
+          if k1.net_rental_real_estate and not k1.material_participation)]
+
+
+def _participation_answers_the_form_needs(s: Scenario) -> list[str]:
+    unanswered = [where for where, answer in _participation_questions(s)
+                  if answer is None]
+    if not unanswered:
+        return []
+    from tenforty.forms import f8582       # it imports this module
+    return unanswered if f8582.is_needed(s) else []
+
+
+_PROFESSIONAL = "materially_participated_as_real_estate_professional"
+
+
+def _professional_answers(s: Scenario) -> list[tuple[str, bool | None]]:
+    return [(f"rental_properties[{i}].{_PROFESSIONAL}",
+             getattr(rental, _PROFESSIONAL))
+            for i, rental in enumerate(s.rental_properties)]
+
+
+def _professional_answers_the_tax_needs(schedule_results) -> list[str]:
+    f8582 = _f8582_block(schedule_results) or {}
+    return f8582.get("f8582_professional_unanswered", [])
+
+
+def _professional_answers_the_form_needs(s: Scenario) -> list[str]:
+    unanswered = [where for where, answer in _professional_answers(s)
+                  if answer is None]
+    if not unanswered:
+        return []
+    from tenforty.forms import f8582       # it imports this module
+    return unanswered if f8582.is_needed(s) else []
+
+
+def _unusable_passive_activity_answers(s: Scenario) -> list[str]:
+    return [
+        f"{where} must be true or false, without quotes; got {answer!r}"
+        for where, answer in (
+            *((f"{section}[{i}].actively_participated",
+               item.actively_participated)
+              for section in ("rental_properties", "schedule_k1s")
+              for i, item in enumerate(getattr(s, section))),
+            *_professional_answers(s))
+        if answer is not None and not isinstance(answer, bool)]
+
+
+# From 26 U.S.C. 469(i)(6) and the Form 8582 instructions, "Active
+# participation".
+_ACTIVE_PARTICIPATION_TEST = (
+    "Answer true or false for each. Active participation means taking a "
+    "significant and genuine part, for example by making management decisions "
+    "(approving tenants, rental terms or repairs) or arranging for others to "
+    "provide services. A spouse's participation counts. The answer is false "
+    "if, at any time in the year, the filer's interest, counted together "
+    "with a spouse's, was less than 10 percent of the whole by value; and it "
+    "is generally false for an interest held as a limited partner (26 U.S.C. "
+    "469(i)(6)).")
+
+
+# From 26 U.S.C. 469(c)(7) and the Form 8582 instructions, "Activities That
+# Are Not Passive Activities". "More than 5 percent" is section
+# 416(i)(1)(B)'s "5-percent owner".
+_REAL_ESTATE_PROFESSIONAL_TEST = (
+    "Answer true for a rental only if both are so. First, the filer is a real "
+    "estate professional (26 U.S.C. 469(c)(7)): more than half of the "
+    "personal services the filer performed in trades or businesses in the "
+    "year, and more than 750 hours, were in real property trades or "
+    "businesses in which the filer materially participated. On a joint "
+    "return, one spouse must meet both conditions alone. Work as an employee "
+    "does not count unless that person owned more than 5 percent of the "
+    "employer. Second, the filer materially participated in that rental, "
+    "judged by itself unless the filer elected to treat all rental real "
+    "estate as one activity. Otherwise answer false.")
 
 
 _PASSIVE_LOSS_REFUSALS: tuple[ScopedRefusal, ...] = (
@@ -1815,6 +1889,27 @@ _PASSIVE_LOSS_REFUSALS: tuple[ScopedRefusal, ...] = (
         exception=NotImplementedError,
         whole_return=True,
     ),
+    ScopedRefusal(
+        name="passive_activity_answer_unusable",
+        stage="load",
+        offenders=_unusable_passive_activity_answers,
+        message=lambda o: f"{'; '.join(o)}.",
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="real_estate_professional_not_modeled",
+        stage="load",
+        offenders=lambda s: [where for where, answer
+                             in _professional_answers(s) if answer is True],
+        message=lambda o: (
+            f"{_join(o)}: true. tenforty does not model the rule that makes "
+            f"a real estate professional's rental nonpassive (26 U.S.C. "
+            f"469(c)(7)), so it cannot prepare this return. Do not change "
+            f"the answer just to get past this message: an untrue answer can "
+            f"make the tax wrong."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
     # FIRST: with MAGI unknown, the allowed-loss figure the next entry reads
     # means nothing.
     ScopedRefusal(
@@ -1831,6 +1926,54 @@ _PASSIVE_LOSS_REFUSALS: tuple[ScopedRefusal, ...] = (
             f"allowance. This return cannot be produced."),
         exception=NotImplementedError,
     ),
+    # Before the limitation: until this is answered, the allowed loss is not
+    # known.
+    ScopedRefusal(
+        name="active_participation_unanswered",
+        stage="schedules",
+        offenders=_participation_answers_the_tax_needs,
+        message=lambda o: (
+            f"The tax on this return depends on {_join(o)}, which the "
+            f"scenario does not state. Form 8582 allows some rental real "
+            f"estate losses only if the filer actively participated in the "
+            f"rental. {_ACTIVE_PARTICIPATION_TEST}"),
+        exception=NotImplementedError,
+    ),
+    ScopedRefusal(
+        name="form_8582_participation_unanswered",
+        stage="emit",
+        offenders=_participation_answers_the_form_needs,
+        message=lambda o: (
+            f"This return cannot be printed until the scenario states "
+            f"{_join(o)}. Form 8582 lists rentals the filer actively "
+            f"participated in apart from other passive activities. "
+            f"{_ACTIVE_PARTICIPATION_TEST}"),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="real_estate_professional_unanswered",
+        stage="schedules",
+        offenders=_professional_answers_the_tax_needs,
+        message=lambda o: (
+            f"The tax on this return depends on {_join(o)}, which the "
+            f"scenario does not state. Income from a real estate "
+            f"professional's rental may not be passive, and then it cannot "
+            f"cover passive losses. {_REAL_ESTATE_PROFESSIONAL_TEST}"),
+        exception=NotImplementedError,
+    ),
+    ScopedRefusal(
+        name="form_8582_real_estate_professional_unanswered",
+        stage="emit",
+        offenders=_professional_answers_the_form_needs,
+        message=lambda o: (
+            f"This return cannot be printed until the scenario states "
+            f"{_join(o)}. Form 8582 lists passive activities, and a real "
+            f"estate professional's rental may not be one. "
+            f"{_REAL_ESTATE_PROFESSIONAL_TEST}"),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
     ScopedRefusal(
         name="passive_loss_limitation_not_applied",
         stage="schedules",
@@ -1844,9 +1987,7 @@ _PASSIVE_LOSS_REFUSALS: tuple[ScopedRefusal, ...] = (
             f"result to Schedule E lines 22, 25 and 26 and to Schedule 1 is "
             f"tracked as a follow-up; until then tenforty produces only "
             f"returns on which every passive loss is deductible in full: "
-            f"none suspended, no net non-rental passive loss on a return "
-            f"whose passive activities net to a loss, and no prior-year "
-            f"unallowed loss carried in."),
+            f"none suspended, and no prior-year unallowed loss carried in."),
         exception=NotImplementedError,
     ),
 )

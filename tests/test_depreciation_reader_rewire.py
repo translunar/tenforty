@@ -38,7 +38,9 @@ def _rental(*, rents: float, assets=(), **extra) -> RentalProperty:
     return RentalProperty(
         address="100 Example Street", property_type=1, fair_rental_days=365,
         personal_use_days=0, rents_received=rents,
-        depreciable_assets=list(assets), **extra)
+        depreciable_assets=list(assets), actively_participated=True,
+        materially_participated_as_real_estate_professional=False,
+        **extra)
 
 
 def _scenario(*rentals: RentalProperty, year: int = YEAR):

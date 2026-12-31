@@ -50,7 +50,9 @@ def _rental(n, rents, personal_use_days=0, **expenses):
         address=f"{n} Synthetic Way", property_type=1,
         fair_rental_days=365 - personal_use_days,
         personal_use_days=personal_use_days, rents_received=rents,
-        acknowledges_depreciation_stated_outside_macrs=True, **expenses)
+        acknowledges_depreciation_stated_outside_macrs=True,
+        actively_participated=True,
+        materially_participated_as_real_estate_professional=False, **expenses)
 
 
 def _every_expense(scale):

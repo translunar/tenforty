@@ -168,6 +168,18 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_material_participation_rental::RefusalTests::test_a_loss_or_income_refuses_in_every_year",
     "material_participation_with_other_rental":
         "tests.test_material_participation_rental::RefusalTests::test_a_loss_or_income_refuses_in_every_year",
+    "passive_activity_answer_unusable":
+        "tests.test_active_participation::LoadTests::test_an_unusable_answer_refuses",
+    "real_estate_professional_not_modeled":
+        "tests.test_real_estate_professional::ComputeTests::test_yes_refuses_even_without_a_loss",
+    "real_estate_professional_unanswered":
+        "tests.test_real_estate_professional::ComputeTests::test_unanswered_refuses_when_the_income_covers_a_loss",
+    "form_8582_real_estate_professional_unanswered":
+        "tests.test_real_estate_professional::FormTests::test_it_is_asked_before_form_8582_prints",
+    "active_participation_unanswered":
+        "tests.test_active_participation::ComputeTests::test_unanswered_refuses_by_name_before_any_figure",
+    "form_8582_participation_unanswered":
+        "tests.test_active_participation::PrintTests::test_an_answer_that_only_picks_the_list_is_asked_at_print",
     "passive_loss_allowance_unknown_magi":
         "tests.test_passive_loss_limitation_refusal::UnknownMagiRefusalTests::test_emit_refuses_a_results_dict_without_magi",
     "passive_loss_limitation_not_applied":
@@ -545,7 +557,13 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "unacknowledged_listed_property",
                 "material_participation_with_rental_real_estate",
                 "material_participation_with_other_rental",
+                "passive_activity_answer_unusable",
+                "real_estate_professional_not_modeled",
                 "passive_loss_allowance_unknown_magi",
+                "active_participation_unanswered",
+                "form_8582_participation_unanswered",
+                "real_estate_professional_unanswered",
+                "form_8582_real_estate_professional_unanswered",
                 "passive_loss_limitation_not_applied",
                 "sch_e_line_27_prior_year_unallowed_loss",
                 "form_3115_not_a_mapping",
@@ -646,6 +664,10 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "unacknowledged_listed_property",
              "material_participation_with_rental_real_estate",
              "material_participation_with_other_rental",
+             "passive_activity_answer_unusable",
+             "real_estate_professional_not_modeled",
+             "form_8582_participation_unanswered",
+             "form_8582_real_estate_professional_unanswered",
              "depreciation_audit_unbuildable",
              "form_1095a_tax_exempt_interest",
              "invalid_tax_exempt_interest",

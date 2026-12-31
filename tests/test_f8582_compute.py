@@ -18,6 +18,7 @@ def _passive_k1_loss(name: str, loss: float, carryforward: float = 0.0) -> Sched
         material_participation=False,
         net_rental_real_estate=-abs(loss),
         prior_year_passive_loss_carryforward=carryforward,
+        actively_participated=True,
     )
 
 
@@ -37,25 +38,27 @@ class F8582SpecialAllowanceSingleTests(unittest.TestCase):
         self.s.config.filing_status = FilingStatus.SINGLE
         self.s.rental_properties = [RentalProperty(
             address="1 Test St", property_type=1, fair_rental_days=365,
-            personal_use_days=0, rents_received=10_000.0, mortgage_interest=20_000.0,
+            personal_use_days=0, rents_received=10_000.0, mortgage_interest=50_000.0,
+            actively_participated=True,
+            materially_participated_as_real_estate_professional=False,
         )]
 
     def test_magi_under_100k_full_25k(self):
-        # Rental net loss = 10000. 8582 MAGI = agi + 10000. Pass agi=70000
+        # Rental net loss = 40000. 8582 MAGI = agi + 40000. Pass agi=40000
         # so 8582 MAGI = 80000 < 100000 threshold → full $25k allowance.
-        out = _run(self.s, magi=70_000)
+        out = _run(self.s, magi=40_000)
         self.assertEqual(out["f8582_special_allowance"], 25_000)
 
     def test_magi_125k_half_phaseout(self):
-        # Rental net loss = 10000. 8582 MAGI = agi + 10000. Pass agi=115000
+        # Rental net loss = 40000. 8582 MAGI = agi + 40000. Pass agi=85000
         # so 8582 MAGI = 125000 → allowance = 25000 - 0.5*(125000-100000) = 12500.
-        out = _run(self.s, magi=115_000)
+        out = _run(self.s, magi=85_000)
         self.assertEqual(out["f8582_special_allowance"], 12_500)
 
     def test_magi_over_150k_zero(self):
-        # Rental net loss = 10000. 8582 MAGI = agi + 10000. Pass agi=150000
+        # Rental net loss = 40000. 8582 MAGI = agi + 40000. Pass agi=120000
         # so 8582 MAGI = 160000 >= 150000 phaseout → $0 allowance.
-        out = _run(self.s, magi=150_000)
+        out = _run(self.s, magi=120_000)
         self.assertEqual(out["f8582_special_allowance"], 0)
 
 
@@ -66,29 +69,31 @@ class F8582SpecialAllowanceMFSTests(unittest.TestCase):
         s.config.mfs_lived_with_spouse_any_time = lived_with_spouse
         s.rental_properties = [RentalProperty(
             address="1 Test St", property_type=1, fair_rental_days=365,
-            personal_use_days=0, rents_received=10_000.0, mortgage_interest=20_000.0,
+            personal_use_days=0, rents_received=10_000.0, mortgage_interest=50_000.0,
+            actively_participated=True,
+            materially_participated_as_real_estate_professional=False,
         )]
         return s
 
     def test_mfs_apart_full_year_full_12_5k_under_50k(self):
-        # Rental net loss = 10000. 8582 MAGI = agi + 10000. Pass agi=30000
+        # Rental net loss = 40000. 8582 MAGI = agi + 40000. Pass agi=0
         # so 8582 MAGI = 40000 < 50000 threshold → full $12.5k allowance.
         s = self._mfs_scenario(lived_with_spouse=False)
-        out = _run(s, magi=30_000)
+        out = _run(s, magi=0)
         self.assertEqual(out["f8582_special_allowance"], 12_500)
 
     def test_mfs_apart_phaseout_band(self):
-        # Rental net loss = 10000. 8582 MAGI = agi + 10000. Pass agi=52500
+        # Rental net loss = 40000. 8582 MAGI = agi + 40000. Pass agi=22500
         # so 8582 MAGI = 62500 → allowance = 12500 - 0.5*(62500-50000) = 6250.
         s = self._mfs_scenario(lived_with_spouse=False)
-        out = _run(s, magi=52_500)
+        out = _run(s, magi=22_500)
         self.assertEqual(out["f8582_special_allowance"], 6_250)
 
     def test_mfs_apart_over_75k_zero(self):
-        # Rental net loss = 10000. 8582 MAGI = agi + 10000. Pass agi=70000
+        # Rental net loss = 40000. 8582 MAGI = agi + 40000. Pass agi=40000
         # so 8582 MAGI = 80000 >= 75000 phaseout → $0 allowance.
         s = self._mfs_scenario(lived_with_spouse=False)
-        out = _run(s, magi=70_000)
+        out = _run(s, magi=40_000)
         self.assertEqual(out["f8582_special_allowance"], 0)
 
     def test_mfs_lived_with_spouse_zero_regardless_of_magi(self):
@@ -109,6 +114,8 @@ class F8582AllowedLossTests(unittest.TestCase):
         s.rental_properties = [RentalProperty(
             address="1 Test St", property_type=1, fair_rental_days=365,
             personal_use_days=0, rents_received=5_000.0, mortgage_interest=2_000.0,
+            actively_participated=True,
+            materially_participated_as_real_estate_professional=False,
         )]
         out = _run(s, magi=53_000)
         self.assertEqual(out["f8582_line_11_allowed_loss"], 28_000)
@@ -133,7 +140,9 @@ class F8582AllowedLossTests(unittest.TestCase):
 def _rentals_at(*addresses: str) -> list[RentalProperty]:
     return [RentalProperty(
         address=address, property_type=1, fair_rental_days=365,
-        personal_use_days=0, rents_received=0.0) for address in addresses]
+        personal_use_days=0, rents_received=0.0,
+        actively_participated=True,
+        materially_participated_as_real_estate_professional=False) for address in addresses]
 
 
 def _run_with_line_21s(addresses, line_21s):

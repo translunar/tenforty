@@ -207,6 +207,8 @@ class ScheduleK1:
     # answered, which is not zero: see forms/sch_d. Collectibles can be a loss.
     collectibles_gain: float | None = None
     unrecaptured_section_1250_gain: float | None = None
+    # For a passive K-1 with `net_rental_real_estate`: see RentalProperty.
+    actively_participated: bool | None = None
 
     def __post_init__(self) -> None:
         # YAML loaders yield plain strings; coerce to the typed enum so all
@@ -381,6 +383,11 @@ class RentalProperty:
     depreciable_assets: list[DepreciableAsset] = field(default_factory=list)
     acknowledges_depreciation_stated_outside_macrs: bool = False
     depreciation_override: DepreciationOverride | None = None
+    # Active participation (26 U.S.C. 469(i)(6)). None means not answered.
+    actively_participated: bool | None = None
+    # True only for a real estate professional (26 U.S.C. 469(c)(7)) who also
+    # materially participated in this rental. None means not answered.
+    materially_participated_as_real_estate_professional: bool | None = None
 
     @property
     def property_type_code(self) -> str:

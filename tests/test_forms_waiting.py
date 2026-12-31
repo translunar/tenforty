@@ -44,7 +44,9 @@ def _rental(**changes):
     return RentalProperty(**{
         "address": "100 Synthetic Ave", "property_type": 1,
         "fair_rental_days": 365, "personal_use_days": 0,
-        "rents_received": 18_000.0, "taxes": 2_500.0, **changes})
+        "rents_received": 18_000.0, "taxes": 2_500.0,
+        "actively_participated": True,
+        "materially_participated_as_real_estate_professional": False, **changes})
 
 
 def _business(profit):
