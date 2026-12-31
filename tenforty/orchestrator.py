@@ -3079,12 +3079,18 @@ class ReturnOrchestrator:
             # row dict already bakes its row index and PDF field path into its
             # keys, so a flat merge onto one field_mapping resolves all per-box
             # keys correctly for a FLAT fill.
+            # Page 2 needs no name: page 1 is the other side of the sheet.
+            f8949_fill = fill_spec_for(PdfF8949, year).flattened()
+            name, names_refusal = _names_or_refusal(
+                scenario.config, _fed("f8949.pdf"),
+                f8949_fill.mapping["taxpayer_name"], "Form 8949")
             specs.append(_FederalFormSpec(
                 name="f8949", template=_fed("f8949.pdf"),
                 output_name=f"f8949_{year}.pdf",
                 form=("federal", "f8949"), key=year,
-                fill_spec=fill_spec_for(PdfF8949, year).flattened(),
-                values=upstream["f8949"],
+                fill_spec=f8949_fill,
+                values={**upstream["f8949"], "taxpayer_name": name},
+                refusal=names_refusal,
             ))
 
         sch_e_values: dict = {}
@@ -3096,7 +3102,11 @@ class ReturnOrchestrator:
             merged = form_sch_e_part_ii.merge_with_part_i(part_i, part_ii_fields)
             # Derive page-2 header fields for the mapping layer without
             # polluting compute outputs with PDF-template structure.
-            merged["taxpayer_name_page2"] = merged.get("taxpayer_name")
+            merged["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f1040se.pdf"),
+                PdfSchE.get_mapping(year)["scalars"]["taxpayer_name"],
+                "Schedule E")
+            merged["taxpayer_name_page2"] = merged["taxpayer_name"]
             merged["taxpayer_ssn_page2"] = merged.get("taxpayer_ssn")
             sch_e_values = merged
             # Every Schedule E field path lives in the canonical spec; only
@@ -3160,18 +3170,24 @@ class ReturnOrchestrator:
                 # a flat fill; Schedule E's repeaters are empty.
                 fill_spec=fill_spec_for(PdfSchE, year).flattened(),
                 values=sch_e_spec_values,
+                refusal=names_refusal,
             ))
 
         if (self._should_emit_sch_a(scenario, {"f1040": results})
                 and _prepare("sch_a")):
+            sch_a_fill = fill_spec_for(PdfSchA, year)
+            sch_a_values = form_sch_a.compute(
+                _scenario_with_effective_itemized(scenario),
+                upstream=upstream)
+            sch_a_values["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f1040sa.pdf"),
+                sch_a_fill.mapping["scalars"]["taxpayer_name"], "Schedule A")
             specs.append(_FederalFormSpec(
                 name="sch_a", template=_fed("f1040sa.pdf"),
                 output_name=f"f1040sa_{year}.pdf",
                 form=("federal", "sch_a"), key=year,
-                fill_spec=fill_spec_for(PdfSchA, year),
-                values=form_sch_a.compute(
-                    _scenario_with_effective_itemized(scenario),
-                    upstream=upstream),
+                fill_spec=sch_a_fill, values=sch_a_values,
+                refusal=names_refusal,
             ))
 
         sch_1_values = form_sch_1.compute(
@@ -3192,12 +3208,17 @@ class ReturnOrchestrator:
             ))
 
         if self._should_emit_sch_2(scenario, results) and _prepare("sch_2"):
+            sch_2_fill = fill_spec_for(PdfSch2, year)
+            sch_2_values = form_sch_2.compute(scenario, upstream=upstream)
+            sch_2_values["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f1040s2.pdf"),
+                sch_2_fill.mapping["taxpayer_name"], "Schedule 2")
             specs.append(_FederalFormSpec(
                 name="sch_2", template=_fed("f1040s2.pdf"),
                 output_name=f"f1040s2_{year}.pdf",
                 form=("federal", "sch_2"), key=year,
-                fill_spec=fill_spec_for(PdfSch2, year),
-                values=form_sch_2.compute(scenario, upstream=upstream),
+                fill_spec=sch_2_fill, values=sch_2_values,
+                refusal=names_refusal,
             ))
 
         # Schedule C — one PDF per business, ALWAYS indexed (sch_c_1,
@@ -3245,10 +3266,16 @@ class ReturnOrchestrator:
             if form_4562.is_required_for(activity, year)]
         if copies and not _prepare("4562"):
             copies = []
+        if copies:
+            f4562_fill = fill_spec_for(Pdf4562, year)
+            name, names_refusal = _names_or_refusal(
+                scenario.config, _fed("f4562.pdf"),
+                f4562_fill.mapping["scalars"]["taxpayer_name"], "Form 4562")
+            header = {**scenario.config.pdf_header(), "taxpayer_name": name}
         for recon_key, activity in copies:
             try:
                 copy_values = form_4562.compute_for(
-                    activity, year, scenario.config.pdf_header(),
+                    activity, year, header,
                     mid_quarter=mid_quarter)
             except (NotImplementedError, ValueError) as error:
                 raise type(error)(
@@ -3262,26 +3289,31 @@ class ReturnOrchestrator:
                     name="f4562", template=_fed("f4562.pdf"),
                     output_name=f"f4562_{year}.pdf",
                     form=("federal", "4562"), key=year,
-                    fill_spec=fill_spec_for(Pdf4562, year),
-                    values=copy_values,
+                    fill_spec=f4562_fill, values=copy_values,
+                    refusal=names_refusal,
                 ))
             else:
                 specs.append(_FederalFormSpec(
                     name=f"f4562_{recon_key}", template=_fed("f4562.pdf"),
                     output_name=f"f4562_{year}_{recon_key}.pdf",
                     form=("federal", "4562"), key=year, copy_id=recon_key,
-                    fill_spec=fill_spec_for(Pdf4562, year),
-                    values=copy_values,
+                    fill_spec=f4562_fill, values=copy_values,
+                    refusal=names_refusal,
                 ))
 
         if (self._should_emit_8959(scenario, {"f1040": results})
                 and _prepare("8959")):
+            f8959_fill = fill_spec_for(Pdf8959, year).flattened()
+            f8959_values = form_8959.compute(scenario, upstream=upstream)
+            f8959_values["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f8959.pdf"),
+                f8959_fill.mapping["taxpayer_name"], "Form 8959")
             specs.append(_FederalFormSpec(
                 name="8959", template=_fed("f8959.pdf"),
                 output_name=f"f8959_{year}.pdf",
                 form=("federal", "8959"), key=year,
-                fill_spec=fill_spec_for(Pdf8959, year).flattened(),
-                values=form_8959.compute(scenario, upstream=upstream),
+                fill_spec=f8959_fill, values=f8959_values,
+                refusal=names_refusal,
             ))
 
         if self._should_emit_8962(scenario, results) and _prepare("f8962"):
@@ -3290,12 +3322,17 @@ class ReturnOrchestrator:
             # f8962_ui_box_checked) into it when a 1095-A is computed, so no
             # re-compute is needed. checkbox_states carries the 2021 UI-box
             # on-token; derivations hardwire the always-on 4c poverty-table box.
+            f8962_fill = fill_spec_for(PdfF8962, year).flattened()
+            name, names_refusal = _names_or_refusal(
+                scenario.config, _fed("f8962.pdf"),
+                f8962_fill.mapping["taxpayer_name"], "Form 8962")
             specs.append(_FederalFormSpec(
                 name="8962", template=_fed("f8962.pdf"),
                 output_name=f"f8962_{year}.pdf",
                 form=("federal", "f8962"), key=year,
-                fill_spec=fill_spec_for(PdfF8962, year).flattened(),
-                values=results,
+                fill_spec=f8962_fill,
+                values={**results, "taxpayer_name": name},
+                refusal=names_refusal,
             ))
 
         # Form 8995 is required whenever the QBI deduction is claimed,
@@ -3313,12 +3350,18 @@ class ReturnOrchestrator:
             if has_qbi_source else {}
         )
         if self._should_emit_8995(f8995_values) and _prepare("f8995"):
+            f8995_fill = fill_spec_for(PdfF8995, year).flattened()
+            name, names_refusal = _names_or_refusal(
+                scenario.config, _fed("f8995.pdf"),
+                f8995_fill.mapping["taxpayer_name"], "Form 8995")
             specs.append(_FederalFormSpec(
                 name="f8995", template=_fed("f8995.pdf"),
                 output_name=f"f8995_{year}.pdf",
                 form=("federal", "f8995"), key=year,
-                fill_spec=fill_spec_for(PdfF8995, year).flattened(),
-                values=PdfF8995.presentation_values(f8995_values),
+                fill_spec=f8995_fill,
+                values={**PdfF8995.presentation_values(f8995_values),
+                        "taxpayer_name": name},
+                refusal=names_refusal,
             ))
 
         if self._should_emit_8582(scenario, upstream) and _prepare("f8582"):
