@@ -3314,9 +3314,9 @@ class ReturnOrchestrator:
             # emitted (e.g. only passive K-1 activity, no rental property).
             if not sch_e_values:
                 sch_e_values = form_sch_e.compute(scenario, upstream=upstream)
-            f8582_values = form_f8582.compute(scenario, upstream={
-                **upstream, "sch_e": sch_e_values,
-            })
+            f8582_upstream = {**upstream, "sch_e": sch_e_values}
+            f8582_values = form_f8582.compute(
+                scenario, upstream=f8582_upstream)
             # The same refusal the native compute runs, re-checked against
             # the Form 8582 about to print: `results` may not have come
             # through the native schedule computes (the workbook path).
@@ -3326,7 +3326,7 @@ class ReturnOrchestrator:
                 output_name=f"f8582_{year}.pdf",
                 form=("federal", "f8582"), key=year,
                 fill_spec=fill_spec_for(PdfF8582, year).flattened(),
-                values=f8582_values,
+                values=form_f8582.printed_values(scenario, f8582_upstream),
             ))
 
         owed = (forms_owed_to_lines(scenario, results, needed)
@@ -4890,14 +4890,14 @@ class ReturnOrchestrator:
         self, scenario: Scenario, upstream: UpstreamState,
     ) -> bool:
         """Emit 8582 when any passive activity has a loss or carryforward,
-        OR when any Sch E Part I rental runs a net loss. Reads the typed
-        K1FanoutData sidecar — no re-classification of per-K-1 fields."""
+        OR when any Sch E Part I rental or a K-1's rental real estate box
+        runs a net loss, even beside a larger profit on the same K-1."""
         fanout = upstream["k1_fanout"]
         if any(
             a.loss or a.prior_carryforward for a in fanout.passive_activities
         ):
             return True
-        return form_sch_e.has_any_net_loss(scenario)
+        return form_f8582.is_needed(scenario)
 
     def _should_emit_8959(self, scenario: Scenario, results: dict) -> bool:
         """Emit 8959 only when the computed 1040 says it's required.

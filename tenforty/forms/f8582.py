@@ -30,7 +30,7 @@ from itertools import chain, combinations
 
 from tenforty.forms import sch_e as form_sch_e
 from tenforty.forms import sch_e_part_ii as form_sch_e_part_ii
-from tenforty.models import FilingStatus, K1FanoutData, Scenario
+from tenforty.models import FilingStatus, K1FanoutData, Scenario, ScheduleK1
 from tenforty.rounding import irs_round
 
 
@@ -221,6 +221,9 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     }
 
 
+_LIST_ROWS = 5      # activities each of Parts IV, V and VI has room for
+
+
 # --- Each passive activity on its own ---------------------------------------
 
 
@@ -340,8 +343,132 @@ def _income_that_may_not_be_passive(
 
 
 def is_needed(scenario: Scenario) -> bool:
-    """Whether any passive activity has a loss, now or carried in."""
+    """Whether any passive activity has a loss, now or carried in. A K-1's
+    rental real estate box is judged apart from the rest of the K-1, as
+    `_activities` lists it: other income there does not hide its loss."""
+    def has_loss(k1: ScheduleK1) -> bool:
+        rental = irs_round(k1.net_rental_real_estate)
+        return bool(
+            rental < 0 or form_sch_e_part_ii._k1_row_total(k1) < rental
+            or irs_round(k1.prior_year_passive_loss_carryforward))
     return form_sch_e.has_any_net_loss(scenario) or any(
-        form_sch_e_part_ii._k1_row_total(k1) < 0
-        or irs_round(k1.prior_year_passive_loss_carryforward)
-        for k1 in scenario.schedule_k1s if not k1.material_participation)
+        has_loss(k1) for k1 in scenario.schedule_k1s
+        if not k1.material_participation)
+
+
+def _refuse_a_full_list(part: str, activities: list[_Activity]) -> None:
+    if len(activities) > _LIST_ROWS:
+        raise NotImplementedError(
+            f"form_8582_list_full: Form 8582 {part} has room for "
+            f"{_LIST_ROWS} activities and this return has "
+            f"{len(activities)}: {', '.join(a.name for a in activities)}. "
+            f"tenforty does not add pages to the form. Prepare this form "
+            f"outside tenforty.")
+
+
+def _shares(total: int, losses: list[int]) -> list[int]:
+    """``total`` divided in proportion to ``losses``, in whole dollars that
+    add up to it: the largest fractions are rounded up."""
+    whole = sum(losses)
+    shares = [total * loss // whole for loss in losses]
+    by_fraction = sorted(range(len(losses)),
+                         key=lambda i: -(total * losses[i] % whole))
+    for i in by_fraction[:total - sum(shares)]:
+        shares[i] += 1
+    return shares
+
+
+def _group_values(list_key: str, lines: tuple[str, str, str, str],
+                  activities: list[_Activity]) -> dict:
+    """One group's list (Part IV or V) and its four Part I lines. A group with
+    no activity stays blank."""
+    if not activities:
+        return {}
+    out: dict = {}
+    for n, a in enumerate(activities, 1):
+        kind, overall = (("income", "overall_gain") if a.net > 0
+                         else ("loss", "overall_loss"))
+        out |= {f"{list_key}_{n}_name": a.name,
+                f"{list_key}_{n}_{kind}": abs(a.net),
+                f"{list_key}_{n}_{overall}": abs(a.net)}
+    income = sum(a.net for a in activities if a.net > 0)
+    loss = sum(-a.net for a in activities if a.net < 0)
+    # A prior-year loss never gets here: the return is refused.
+    for column, line, amount in zip(
+            ("income", "loss", "prior_loss"), lines, (income, loss, 0)):
+        out[f"{list_key}_total_{column}"] = out[line] = amount
+    out[lines[3]] = income - loss
+    return out
+
+
+def printed_values(scenario: Scenario, upstream: dict[str, dict]) -> dict:
+    """What the form prints. Unlike `compute`, lines 1a to 1c hold only rental
+    real estate with active participation; other activities go on 2a to 2c.
+
+    Call it after the passive_loss_limitation_not_applied check: every loss is
+    then allowed in full, so Parts VII to IX, which divide a loss that is not
+    allowed, have nothing to show and stay blank."""
+    activities = _activities(
+        scenario, upstream["sch_e"], upstream["k1_fanout"])
+    if unanswered := [a.question for a in activities if a.active is None]:
+        raise ValueError(
+            f"Form 8582 was about to print without {', '.join(unanswered)}. "
+            f"The emit refusals must run first.")
+    rentals = [a for a in activities if a.active]
+    others = [a for a in activities if not a.active]
+    _refuse_a_full_list("Part IV", rentals)
+    _refuse_a_full_list("Part V", others)
+    net = sum(a.net for a in (*rentals, *others))
+    out = {
+        **scenario.config.pdf_header(),
+        **_group_values("rental", (
+            "f8582_line_1a_activities_with_income",
+            "f8582_line_1b_activities_with_loss",
+            "f8582_line_1c_prior_year_unallowed_loss",
+            "f8582_line_1d_combine"), rentals),
+        **_group_values("other", (
+            "f8582_other_income", "f8582_other_loss",
+            "f8582_other_prior_year_unallowed_loss",
+            "f8582_other_combine"), others),
+        "f8582_overall_gain_or_loss": net,
+    }
+    if net >= 0:        # "If this line is zero or more, stop here"
+        return out
+
+    limit, _, ceiling = _allowance_terms(scenario.config.filing_status)
+    loss = max(0, min(-sum(a.net for a in rentals), -net))          # line 4
+    magi = max(0, irs_round(
+        _agi_for_line_6(scenario, upstream["f1040"]) - net))       # line 6
+    out |= {"f8582_loss_for_allowance": loss,
+            "f8582_allowance_income_ceiling": irs_round(ceiling),
+            "f8582_modified_agi": magi}
+    allowance = 0
+    if magi < ceiling:
+        below = irs_round(ceiling) - magi
+        most = irs_round(min(limit, below * 0.5))
+        allowance = min(loss, most)
+        out |= {"f8582_income_below_ceiling": below,
+                "f8582_allowance_limit": most}
+    income = sum(a.net for a in (*rentals, *others) if a.net > 0)
+    if income + allowance != income - net:
+        raise ValueError(
+            f"Form 8582 line 11 would allow {income + allowance:,} of "
+            f"{income - net:,} in passive losses. A limited loss must be "
+            f"refused before the form is filled.")
+    out |= {"f8582_special_allowance_printed": allowance,
+            "f8582_total_income": income,
+            "f8582_line_11_allowed_loss": income + allowance}
+
+    with_loss = [a for a in rentals if a.net < 0]
+    whole = sum(-a.net for a in with_loss)
+    shares = _shares(allowance, [-a.net for a in with_loss])
+    for n, (a, share) in enumerate(zip(with_loss, shares), 1):
+        out |= {f"allowance_{n}_name": a.name,
+                f"allowance_{n}_reported_on": a.reported_on,
+                f"allowance_{n}_loss": -a.net,
+                f"allowance_{n}_ratio": f"{-a.net / whole:.4f}",
+                f"allowance_{n}_share": share,
+                f"allowance_{n}_remaining": -a.net - share}
+    return out | {"allowance_total_loss": whole,
+                  "allowance_total_share": allowance,
+                  "allowance_total_remaining": whole - allowance}
