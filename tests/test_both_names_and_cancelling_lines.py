@@ -1,4 +1,5 @@
-"""Both spouses on Schedules D and 1 and Form 8582."""
+"""Both spouses on Schedules D and 1 and Form 8582, and a Schedule 1 whose
+lines cancel out."""
 import unittest
 
 from pypdf import PdfReader
@@ -6,9 +7,9 @@ from pypdf import PdfReader
 from tenforty.mappings.pdf_f8582 import PdfF8582
 from tenforty.mappings.pdf_sch_1 import PdfSch1
 from tenforty.mappings.pdf_sch_d import PdfSchD
-from tenforty.models import Form1099B
+from tenforty.models import Form1099B, Form1099G
 from tenforty.verification.fill import fill_spec_for
-from tests.passive_returns import YEARS, PassiveCase, passive, rental
+from tests.passive_returns import YEARS, PassiveCase, k1, passive, rental
 
 _JOINT = {"filing_status": "married_filing_jointly", "spouse_first_name": "Blake",
           "spouse_last_name": "Rivers", "spouse_ssn": "000-00-0001",
@@ -57,6 +58,34 @@ class NameTests(_Printed):
     def test_other_returns_name_the_filer(self):
         self.assertEqual(self._names(self._return(2025)),
                          dict.fromkeys(_FORMS, "Ada Sample"))
+
+
+class CancellingLinesTests(_Printed):
+    def _return(self, year):
+        scenario = passive(year=year, k1s=[k1(
+            "Own LLC", materially=True, ordinary_business_income=-5_000.0)])
+        scenario.form1099_g = [Form1099G(
+            payer="Example State", unemployment_compensation=5_000.0)]
+        return scenario
+
+    def test_schedule_1_prints_when_its_lines_cancel_out(self):
+        for year in YEARS:
+            with self.subTest(year):
+                results, emitted = self._emit(self._return(year))
+                self.assertEqual(results["agi"], 62_000)
+                self.assertIn("sch_1", emitted)
+                cells, fields = _cells(PdfSch1, year), _fields(
+                    emitted["sch_1"])
+                self.assertEqual(
+                    [fields[cells[key]] for key in (
+                        "sch_1_line_7_unemployment",
+                        "sch_1_line_5_rental_re_royalty",
+                        "sch_1_line_10_total_additional_income")],
+                    ["5000", "-5000", "0"])
+
+    def test_a_return_with_nothing_on_it_prints_no_schedule_1(self):
+        for scenario in (passive(), passive(k1s=[k1()])):
+            self.assertNotIn("sch_1", self._emit(scenario)[1])
 
 
 if __name__ == "__main__":

@@ -3173,8 +3173,9 @@ class ReturnOrchestrator:
 
         sch_1_values = form_sch_1.compute(
             scenario, upstream={**upstream, "sch_e": sch_e_values})
-        if (self._should_emit_sch_1(scenario, {"f1040": results})
-                and _prepare("sch_1")):
+        # Its lines are needed even when they cancel out on line 10.
+        if ((self._should_emit_sch_1(scenario, {"f1040": results})
+             or form_sch_1.has_entries(sch_1_values)) and _prepare("sch_1")):
             sch_1_fill = fill_spec_for(PdfSch1, year)
             sch_1_values["taxpayer_name"], names_refusal = _names_or_refusal(
                 scenario.config, _fed("f1040s1.pdf"),
