@@ -585,11 +585,11 @@ class K1FanoutData:
 
 @dataclass(frozen=True)
 class VoluntaryContribution:
-    """A single CA 540 voluntary-contribution line item. Declared in Pass 1
-    for Sub-plan 3's CA540PersonalOverlay; no Pass 1 consumer.
+    """A gift to one of the funds on Form 540, side 4.
 
-    fund_code follows FTB-defined fund abbreviations (e.g. "WLD" = California
-    Seniors Special Fund; "KID" = Child Victims of Human Trafficking Fund).
+    ``fund_code`` is the code printed beside the fund on that year's form,
+    e.g. "401". The funds change from year to year; see
+    ``voluntary_contributions.py``.
     """
     fund_code: str
     amount: float
@@ -1479,6 +1479,9 @@ class CASchCAAdjustment:
     federal_source: str | None = None  # legacy; no longer populated — provenance now lives on catalog_id
     pub1001_ref: str | None = None  # legacy; no longer populated — provenance now lives on catalog_id
     catalog_id: str | None = None  # CA divergence catalog row id — CATALOG_AUTO / USER
+    # "business" or "rental": which activity a depreciation entry is for.
+    # Needed only when the return has both.
+    activity: str | None = None
     # User-facing provenance note carried from an id-keyed scenario divergence
     # ({id, amount, note?}). Optional; never consumed by compute.
     note: str | None = None
@@ -1536,6 +1539,32 @@ class CA540Return:
     # them; the taxpayer supplies the PFL-only amount here so the kernel
     # can route it as an §B 7 Col B subtraction (FTB Pub 1001 p.17).
     pfl_amount: float | None = None
+    # Married filing separately only: does the spouse itemize on their OWN
+    # CALIFORNIA return? Both must itemize or both take the standard deduction.
+    # The California choice is made separately from the federal one, so the
+    # answer can differ from what the spouse did on the federal return.
+    # None means unstated; asked for when the filer has something to itemize.
+    # Once tenforty can prepare a separate filer's federal return, one with
+    # nothing to itemize needs asking too: if the spouse itemizes, California
+    # does not allow them the standard deduction.
+    spouse_itemizes: bool | None = None
+    # Filers under 24 only: these decide whether the lower exemption for
+    # children applies in the alternative minimum tax check. Asked for only
+    # when the answer decides whether the tax is owed.
+    both_parents_deceased: bool | None = None
+    full_time_student: bool | None = None
+    earned_over_half_of_support: bool | None = None
+    # Whether gross receipts from every business the filer owns or has a share
+    # in are under the limit in Schedule P (540) General Information G. Asked
+    # for only when the answer decides whether the minimum tax is owed.
+    business_receipts_under_limit: bool | None = None
+    # Whether the filer has any of `attestations.CA_MINIMUM_TAX_ITEMS`. Needed
+    # with a business, rental, K-1 or California investment interest entry.
+    other_minimum_tax_items: bool | None = None
+    # Whether any depreciation typed in as a total is on property placed in
+    # service before 1999, or on a method faster than 150% declining balance.
+    # If so, the whole total counts as the most the adjustment can be.
+    typed_depreciation_old_or_accelerated: bool | None = None
     divergences: list[CASchCAAdjustment] = field(default_factory=list)
     # Catalog ids the user has explicitly reviewed (spec §2.2 `reviewed:` list).
     # Every id is validated against the year's catalog at load; carried for

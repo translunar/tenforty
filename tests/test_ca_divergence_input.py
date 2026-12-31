@@ -57,7 +57,17 @@ _ONLY_2024_ID = "ca-microbusiness-covid-19-relief-grant-ca-excludes"
 
 
 # Part II lines tenforty adjusts by itself. Line 8d is a row only in 2021.
-AUTOMATIC = ("Part II 5a", "Part II 5e", "Part II 8d")
+AUTOMATIC = ("Part II 5a", "Part II 5e", "Part II 8d", "Part II 29")
+# The 50% gift limit, on lines with other rows the filer does enter.
+AUTOMATIC_IDS = ("cash-charitable-deduction-cap-federal-60-agi-ca-50-of",
+                 "cash-charitable-deduction-cap-federal-60-agi-ca-50-of-2")
+# Part II lines whose entries are calculated; the rest are refused.
+CALCULATED = ("Part II 4", "Part II 6", "Part II 8a", "Part II 9", "Part II 11",
+              "Part II 12", "Part II 13", "Part II 15",
+              "Part II 16", "Part II 19", "Part II 20", "Part II 21",
+              "Part II 27")
+# California joined the federal rule in 2025, so there is nothing to adjust.
+SEATING_ID = "college-athletic-seating-rights-disallowed-federally-tcja"
 
 
 class ResolveDivergenceIdTests(unittest.TestCase):
@@ -188,6 +198,16 @@ def _part_ii_rows():
             if entry.sch_ca_line.startswith("Part II ")]
 
 
+def _refused_rows():
+    return [(year, entry) for year, entry in _part_ii_rows()
+            if entry.sch_ca_line not in CALCULATED or entry.entry_refused
+            or entry.id in AUTOMATIC_IDS]
+
+
+def _is_automatic(entry):
+    return entry.sch_ca_line in AUTOMATIC or entry.id in AUTOMATIC_IDS
+
+
 def _block(entry, amount=1_000.0):
     """The scenario entry a filer would write for one catalog row."""
     both = entry.direction is CatalogDirection.BOTH
@@ -213,8 +233,9 @@ class PartIIRefusalTests(unittest.TestCase):
         return str(ctx.exception)
 
     def test_part_ii_user_divergence_rejected(self):
-        rows = _part_ii_rows()
-        self.assertEqual(len(rows), 148)
+        self.assertEqual(len(_part_ii_rows()), 173)
+        rows = _refused_rows()
+        self.assertEqual(len(rows), 43)
         for year, entry in rows:
             with self.subTest(year=year, id=entry.id):
                 message = self._refusal(_block(entry), year)
@@ -222,11 +243,42 @@ class PartIIRefusalTests(unittest.TestCase):
                 self.assertIn(entry.sch_ca_line, message)
                 self.assertEqual(
                     "already makes this adjustment" in message,
-                    entry.sch_ca_line in AUTOMATIC)
+                    _is_automatic(entry))
                 self.assertEqual(
-                    "itemized deductions" in message
+                    "cannot apply yet" in message
                     and "`reviewed:`" in message,
-                    entry.sch_ca_line not in AUTOMATIC)
+                    not _is_automatic(entry)
+                    and entry.entry_refused is None)
+
+    def test_seating_rights_are_refused_with_the_reason_in_2025_only(self):
+        block = {"id": SEATING_ID, "amount": 500.0}
+        message = self._refusal(block, 2025)
+        self.assertIn("does not apply", message)
+        self.assertIn("January 1, 2025", message)
+        self.assertNotIn("outside tenforty", message)
+        for year in range(2021, 2025):
+            with self.subTest(year=year):
+                loaded, = _load_ca540(
+                    {"divergences": [block]}, year).divergences
+                self.assertEqual(loaded.sch_ca_line, "Part II 11")
+
+    def test_seating_rights_still_load_as_reviewed_in_2025(self):
+        loaded = _load_ca540({"reviewed": [SEATING_ID]}, 2025)
+        self.assertEqual(loaded.reviewed_divergence_ids, (SEATING_ID,))
+
+    def test_every_calculated_row_loads_on_its_own_line(self):
+        refused = {(y, e.id) for y, e in _refused_rows()}
+        seen = 0
+        for year, entry in _part_ii_rows():
+            if (year, entry.id) not in refused:
+                seen += 1
+                with self.subTest(year=year, id=entry.id):
+                    loaded, = _load_ca540(
+                        {"divergences": [_block(entry, 5_000.0)]},
+                        year).divergences
+                    self.assertEqual(loaded.sch_ca_line, entry.sch_ca_line)
+                    self.assertEqual(loaded.amount, 5_000.0)
+        self.assertEqual(seen, 130)
 
     def test_a_reviewed_part_ii_id_changes_nothing(self):
         federal = {"agi": 80_000.0}
@@ -254,7 +306,9 @@ class PartIIRefusalTests(unittest.TestCase):
 
     def test_an_entry_from_a_resolved_file_gets_the_same_message(self):
         # Written by tenforty itself, then copied into a California file.
-        for year, entry in _part_ii_rows():
+        for year, entry in _refused_rows():
+            if entry.sch_ca_line in CALCULATED:
+                continue  # asked for an `id` first, like a Part I entry
             with self.subTest(year=year, id=entry.id):
                 written, = _ca540_to_yaml_dict(CA540Return(divergences=[
                     CASchCAAdjustment(
@@ -267,7 +321,7 @@ class PartIIRefusalTests(unittest.TestCase):
                                  self._refusal(_block(entry), year))
 
     def test_a_hand_written_line_without_an_id_gets_the_message(self):
-        for line, applied in (("Part II 11", False), ("Part II line 11", False),
+        for line, applied in (("Part II 8", False), ("Part II line 8", False),
                               ("Part II 5a", True), ("Part II line 5e", True),
                               ("Part II 8d", True)):
             with self.subTest(line=line):
@@ -280,10 +334,15 @@ class PartIIRefusalTests(unittest.TestCase):
     def test_a_part_i_entry_without_an_id_still_asks_for_one(self):
         self.assertIn("must be a mapping with an `id` key", self._refusal(
             {"sch_ca_line": _SUB_LINE, "amount": 5.0}, 2025))
+        for line in CALCULATED:
+            with self.subTest(line=line):
+                self.assertIn("must be a mapping with an `id` key",
+                              self._refusal({"sch_ca_line": line,
+                                             "amount": 5.0}, 2025))
 
     def test_both_california_files_refuse(self):
         entry = next(e for y, e in _part_ii_rows()
-                     if y == 2025 and e.sch_ca_line == "Part II 11")
+                     if y == 2025 and e.id == SEATING_ID)
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             combined = yaml.safe_load(

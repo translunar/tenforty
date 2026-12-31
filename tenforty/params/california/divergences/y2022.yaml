@@ -1765,10 +1765,10 @@
   pub1001_page: 22
   ircrtc: "IRC §164 (TCJA)"
 
-# ── Part II 8 ─────────────────────────────────────────────────────────────────
+# ── Part II 8a ────────────────────────────────────────────────────────────────
 
 - id: "acquisition-debt-cap-federal-750k-375k-tcja-ca-1m-500k"
-  sch_ca_line: "Part II 8"
+  sch_ca_line: "Part II 8a"
   section_title: "Home Mortgage Interest"
   description: "Acquisition debt cap: federal $750k/$375k (TCJA); CA $1M/$500k"
   direction: "Add"
@@ -1777,7 +1777,7 @@
   ircrtc: "IRC §163(h)(3)(F) (TCJA)"
 
 - id: "100k-hel-interest-suspended-federally-unless-used-for"
-  sch_ca_line: "Part II 8"
+  sch_ca_line: "Part II 8a"
   section_title: "Home Mortgage Interest"
   description: "$100k HEL interest suspended federally unless used for improvement; CA doesn't conform"
   direction: "Add"
@@ -1786,7 +1786,7 @@
   ircrtc: "IRC §163(h)(3)(C) (TCJA)"
 
 - id: "federal-mortgage-interest-credit-reduces-deduction-no-ca"
-  sch_ca_line: "Part II 8"
+  sch_ca_line: "Part II 8a"
   section_title: "Home Mortgage Interest"
   description: "Federal mortgage-interest credit reduces deduction; no CA credit — restore full deduction"
   direction: "Add"
@@ -1833,6 +1833,7 @@
   common: false
   pub1001_page: 22
   ircrtc: "R&TC 17053.86"
+  entry_refused: "it goes with the College Access Tax Credit, which tenforty cannot calculate. If it applies to this filer, prepare this California return outside tenforty"
 
 - id: "postsecondary-charitable-deduction-ca-disallows-for"
   sch_ca_line: "Part II 11"
@@ -1861,7 +1862,7 @@
   direction: "Sub"
   common: false
   pub1001_page: null
-  source_citation: "2023-edition FTB Pub 1001 p.24; absent from 2022 edition (Pub non-exhaustive)"
+  source_citation: "R&TC 17024.5 (federal code as of January 1, 2015); 2024-edition FTB Pub 1001 p.24; absent from 2022 edition (Pub non-exhaustive). Statute read on a third-party copy"
   ircrtc: "IRC §170(b)(1)(E)"
 
 - id: "postsecondary-charitable-deduction-ca-disallows-for-2"
@@ -1891,7 +1892,7 @@
   direction: "Sub"
   common: false
   pub1001_page: null
-  source_citation: "2023-edition FTB Pub 1001 p.24; absent from 2022 edition (Pub non-exhaustive)"
+  source_citation: "R&TC 17024.5 (federal code as of January 1, 2015); example of the five years: Appeal of Ledson, 2025-OTA-147 (nonprecedential); 2024-edition FTB Pub 1001 p.24; absent from 2022 edition (Pub non-exhaustive). Statute and decision read on third-party copies"
   ircrtc: "IRC §170(b)(1)(E)"
 
 - id: "pre-1-1-2002-stock-to-private-foundation-federal-fmv-ca"
@@ -1958,7 +1959,7 @@
   sch_ca_line: "Part II 19"
   section_title: "Misc Itemized Deductions"
   description: "2% misc itemized deductions suspended federally (TCJA); CA doesn't conform (source conflict: Pub Both / instructions Add / prior-catalog Sub)"
-  direction: "Both"
+  direction: "Add"
   common: true
   pub1001_page: 24
   ircrtc: "IRC §67 (TCJA)"
@@ -1969,7 +1970,7 @@
   sch_ca_line: "Part II 20"
   section_title: "Tax Preparation Fees"
   description: "Tax preparation fees suspended federally (TCJA); CA doesn't conform (source conflict: Pub Both / instructions Add / prior-catalog Sub)"
-  direction: "Both"
+  direction: "Add"
   common: true
   pub1001_page: 24
   ircrtc: "IRC §67 (TCJA)"
@@ -1980,7 +1981,7 @@
   sch_ca_line: "Part II 21"
   section_title: "Other Expenses"
   description: "'Other expenses' 2% floor suspended federally (TCJA); CA doesn't conform (source conflict: Pub Both / instructions Add / prior-catalog Sub)"
-  direction: "Both"
+  direction: "Add"
   common: true
   pub1001_page: 24
   ircrtc: "IRC §67 (TCJA)"
@@ -1995,6 +1996,59 @@
   common: false
   pub1001_page: 24
   ircrtc: "—"
+  entry_refused: "this row covers several different adjustments. Enter the one that applies: utility-loan-interest-ca-allows, expenses-of-income-taxed-only-by-ca, expenses-of-income-not-taxed-by-ca, state-legislator-travel-ca-overnight-only or adoption-expenses-claimed-as-ca-credit"
+
+- id: "utility-loan-interest-ca-allows"
+  sch_ca_line: "Part II 27"
+  section_title: "Utility Loan Interest"
+  description: "Interest on a public utility loan for energy-efficient equipment in a California home; no federal deduction"
+  direction: "Add"
+  common: false
+  pub1001_page: 24
+  source_citation: "2022 Schedule CA (540) instructions, Part II line 27"
+  ircrtc: "—"
+
+- id: "expenses-of-income-taxed-only-by-ca"
+  sch_ca_line: "Part II 27"
+  section_title: "Expenses of Income Taxed Only by California"
+  description: "Expenses of producing income taxed by California but not federally"
+  direction: "Add"
+  common: false
+  pub1001_page: 24
+  source_citation: "2022 Schedule CA (540) instructions, Part II line 27"
+  ircrtc: "—"
+
+- id: "expenses-of-income-not-taxed-by-ca"
+  sch_ca_line: "Part II 27"
+  section_title: "Expenses of Income Not Taxed by California"
+  description: "Expenses deducted on the federal Schedule A for income California does not tax"
+  direction: "Sub"
+  common: false
+  pub1001_page: 24
+  source_citation: "2022 Schedule CA (540) instructions, Part II line 27"
+  ircrtc: "—"
+
+- id: "state-legislator-travel-ca-overnight-only"
+  sch_ca_line: "Part II 27"
+  section_title: "State Legislator Travel"
+  description: "State legislator travel: California allows only overnight travel away from home"
+  direction: "Sub"
+  common: false
+  pub1001_page: 24
+  source_citation: "2022 Schedule CA (540) instructions, Part II line 27"
+  ircrtc: "—"
+  entry_refused: "it reduces a travel deduction on the federal Schedule A, and tenforty has no federal amount for one, so there is nothing to remove"
+
+- id: "adoption-expenses-claimed-as-ca-credit"
+  sch_ca_line: "Part II 27"
+  section_title: "Adoption Expenses"
+  description: "Adoption expenses also claimed as the California adoption cost credit"
+  direction: "Sub"
+  common: false
+  pub1001_page: 24
+  source_citation: "2022 Schedule CA (540) instructions, Part II line 27"
+  ircrtc: "—"
+  entry_refused: "it goes with the California adoption cost credit, which tenforty cannot calculate. If it applies to this filer, prepare this California return outside tenforty"
 
 # ── Sch D 540 ─────────────────────────────────────────────────────────────────
 

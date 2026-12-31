@@ -8,11 +8,16 @@ import pypdf
 import yaml
 
 from tenforty import attestations as _attestations
+from tenforty import voluntary_contributions
 from tenforty import years as _years
 from tenforty.attestations import validate_load_time
 from tenforty.ca_divergences import (
     is_part_ii_line,
+    check_activity,
     materialize_user_divergence,
+    REPEATABLE_LINES,
+    is_calculated_part_ii_line,
+    refuse_blocked_entry,
     refuse_part_ii_divergence,
     resolve_divergence_id,
 )
@@ -922,16 +927,22 @@ def _load_s_corp_return(data: dict | None) -> SCorpReturn | None:
     )
 
 
-def _load_voluntary_contribution(data: dict) -> VoluntaryContribution:
+def _load_voluntary_contribution(data: dict, year: int) -> VoluntaryContribution:
+    if not isinstance(data, dict) or set(data) != {"fund_code", "amount"}:
+        raise ValueError(
+            "Each ca540 `voluntary_contributions` entry needs exactly two "
+            "keys: `fund_code`, the code printed beside the fund on that "
+            f"year's Form 540, and `amount`. Got {data!r}.")
     return VoluntaryContribution(
-        fund_code=data["fund_code"],
+        fund_code=voluntary_contributions.fund_code(data["fund_code"], year),
         amount=float(data["amount"]),
     )
 
 
 # Keys recognized inside each id-keyed `divergences` entry (spec §2.2). The
 # loader is fail-closed: an unknown key raises rather than silently dropping.
-_KNOWN_DIVERGENCE_KEYS: frozenset[str] = frozenset({"id", "amount", "note", "direction"})
+_KNOWN_DIVERGENCE_KEYS: frozenset[str] = frozenset(
+    {"id", "amount", "note", "direction", "activity"})
 
 
 def _load_ca_divergence(data: dict, year: int) -> "CASchCAAdjustment":
@@ -943,10 +954,14 @@ def _load_ca_divergence(data: dict, year: int) -> "CASchCAAdjustment":
     with it. Unknown keys, an unknown id, a non-positive amount, and the
     direction-key rules all fail closed (see ``ca_divergences``)."""
     if (isinstance(data, dict) and "id" not in data
-            and is_part_ii_line(data.get("sch_ca_line"))):
+            and is_part_ii_line(data.get("sch_ca_line"))
+            and not is_calculated_part_ii_line(data["sch_ca_line"])):
         # Copied from a resolved snapshot, or written by hand: asking for an
         # id would only lead to this refusal.
-        refuse_part_ii_divergence(data["sch_ca_line"], data.get("catalog_id"))
+        catalog_id = data.get("catalog_id")
+        if catalog_id is not None:
+            refuse_blocked_entry(resolve_divergence_id(year, catalog_id))
+        refuse_part_ii_divergence(data["sch_ca_line"], catalog_id)
     if not isinstance(data, dict) or "id" not in data:
         raise ValueError(
             "Each ca540.divergences entry must be a mapping with an `id` key "
@@ -962,10 +977,20 @@ def _load_ca_divergence(data: dict, year: int) -> "CASchCAAdjustment":
             f"ca540 divergence {data['id']!r} is missing required key `amount`.")
     entry = resolve_divergence_id(year, data["id"])
     adj = materialize_user_divergence(entry, float(data["amount"]), data.get("direction"))
+    if (activity := data.get("activity")) is not None:
+        check_activity(entry.id, activity)
+        adj.activity = activity
     note = data.get("note")
     if note is not None:
         adj.note = note
     return adj
+
+
+# Yes-or-no answers in the `ca540` block; each may be left out.
+_CA540_ANSWERS = ("spouse_itemizes", "both_parents_deceased",
+                  "full_time_student", "earned_over_half_of_support",
+                  "business_receipts_under_limit", "other_minimum_tax_items",
+                  "typed_depreciation_old_or_accelerated")
 
 
 def _load_ca540(data: dict | None, year: int) -> CA540Return | None:
@@ -973,15 +998,31 @@ def _load_ca540(data: dict | None, year: int) -> CA540Return | None:
         return None
 
     raw_divergences = data.get("divergences", [])
+    seen: set[tuple[str, str]] = set()
     seen_ids: set[str] = set()
+    seen_activities: set[tuple[str, str | None]] = set()
     divergences: list["CASchCAAdjustment"] = []
     for d in raw_divergences:
         adj = _load_ca_divergence(d, year)
-        if adj.catalog_id in seen_ids:
+        if adj.sch_ca_line in REPEATABLE_LINES:
+            note = str(adj.note or "").strip().casefold()
+            if adj.catalog_id in seen_ids and (
+                    not note or (adj.catalog_id, note) in seen
+                    or (adj.catalog_id, "") in seen):
+                raise ValueError(
+                    f"ca540 divergence {adj.catalog_id!r} appears more than "
+                    f"once. Give each entry a different `note` saying what it "
+                    f"is, or combine the amounts.")
+            seen.add((adj.catalog_id, note))
+        elif adj.catalog_id in seen_ids and (
+                adj.activity is None
+                or (adj.catalog_id, None) in seen_activities
+                or (adj.catalog_id, adj.activity) in seen_activities):
             raise ValueError(
                 f"Duplicate ca540 divergence id {adj.catalog_id!r} in "
                 f"`divergences` (each catalog id may appear at most once).")
         seen_ids.add(adj.catalog_id)
+        seen_activities.add((adj.catalog_id, adj.activity))
         divergences.append(adj)
 
     # Validate EVERY id in the `reviewed` list against the year's catalog too
@@ -1001,9 +1042,13 @@ def _load_ca540(data: dict | None, year: int) -> CA540Return | None:
                 "silently corrected to 0 — state 0 (filed and paid on time) "
                 "or the amount owed.")
 
+    answers = {name: _load_stated_bool(data[name], f"ca540.{name}")
+               for name in _CA540_ANSWERS if data.get(name) is not None}
+
     return CA540Return(
+        **answers,
         voluntary_contributions=[
-            _load_voluntary_contribution(vc)
+            _load_voluntary_contribution(vc, year)
             for vc in data.get("voluntary_contributions", [])
         ],
         estimated_payments=float(data.get("estimated_payments", 0.0)),

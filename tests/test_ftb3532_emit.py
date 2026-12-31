@@ -501,5 +501,6 @@ class Ftb3532PacketPartitionTests(unittest.TestCase):
 
     def test_ftb3532_follows_schedule_d_540(self):
         keys = [m.key for m in pdf_packet.CALIFORNIA.members]
-        self.assertEqual(keys[-1], "ftb3532")
+        # Only the attached federal Schedule A comes after the state forms.
+        self.assertEqual(keys[-2:], ["ftb3532", "sch_a_for_ca"])
         self.assertEqual(keys.index("ftb3532"), keys.index("sch_d_540") + 1)

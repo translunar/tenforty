@@ -40,8 +40,10 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_charitable_limits::QuestionTests::test_the_election_when_it_matters",
     "charitable_2021_election_wrong_year":
         "tests.test_charitable_limits::QuestionTests::test_the_election_belongs_to_2021",
-    "california_charitable_limit":
-        "tests.test_charitable_limits::CaliforniaTests::test_over_half_of_agi_refuses",
+    "california_gift_kinds_unanswered":
+        "tests.test_ca_gift_limit::QuestionTests::test_unanswered_refuses_the_california_return_only",
+    "california_gifts_not_all_cash":
+        "tests.test_ca_gift_limit::QuestionTests::test_not_all_cash_is_refused_for_california",
     "negative_mortgage_insurance_premium":
         "tests.test_mortgage_insurance::QuestionTests::test_a_negative_premium",
     "mortgage_insurance_premiums_not_in_block":
@@ -254,6 +256,8 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_direct_deposit::LoadRefusalTests::test_account_type_must_be_checking_or_savings",
     "direct_deposit_in_amendment_packet":
         "tests.test_direct_deposit::AmendmentPacketRefusalTests::test_fields_on_either_scenario_refuse",
+    "contributions_changed_in_amendment_packet":
+        "tests.test_amendment_packet_emit::AmendedContributionTests::test_a_changed_gift_is_refused_before_anything_is_written",
     "depreciation_audit_unbuildable":
         "tests.test_depreciation_audit_refusal::UnbuildableRefusalTests::test_mirror_mismatch_fires",
 }
@@ -581,6 +585,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "direct_deposit_account_number_invalid",
                 "direct_deposit_account_type_invalid",
                 "direct_deposit_in_amendment_packet",
+                "contributions_changed_in_amendment_packet",
                 "depreciation_audit_unbuildable",
                 "form_1095a_tax_exempt_interest",
                 "invalid_tax_exempt_interest",
@@ -616,7 +621,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "charitable_gifts_not_all_cash",
                 "charitable_2021_election_unanswered",
                 "charitable_2021_election_wrong_year",
-                "california_charitable_limit",
+                "california_gift_kinds_unanswered",
+                "california_gifts_not_all_cash",
                 "nonitemizer_gift_exceeds_itemized_gifts",
                 "nonitemizer_gift_not_stated",
                 "itemized_deduction_limitation",
@@ -663,7 +669,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "charitable_gifts_not_all_cash",
              "charitable_2021_election_unanswered",
              "charitable_2021_election_wrong_year",
-             "california_charitable_limit",
+             "california_gift_kinds_unanswered",
+             "california_gifts_not_all_cash",
              "nonitemizer_gift_exceeds_itemized_gifts",
              "nonitemizer_gift_not_stated",
              "itemized_deduction_limitation",

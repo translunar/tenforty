@@ -303,7 +303,7 @@ class TotalAmountDueEmitTests(unittest.TestCase):
                     emit_ca(make_ca_scenario(year, state_tax_withheld=4_000.0),
                             ca540={"interest_and_penalties": None,
                                    "voluntary_contributions": [
-                                       {"fund_code": "WLD", "amount": 50.0}]})
+                                       {"fund_code": "403", "amount": 50.0}]})
                 self.assertIn("interest_and_penalties", str(ctx.exception))
 
     def test_refund_with_a_penalty_emits_once_line_112_is_stated(self):

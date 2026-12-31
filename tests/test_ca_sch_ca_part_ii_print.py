@@ -157,12 +157,20 @@ class PartIIMappingCellsTests(unittest.TestCase):
     def test_part_ii_keys_map_to_the_cells_their_tooltips_name(self):
         for year in CA_YEARS:
             cells = part_ii_cells(_template(year))
-            tokens = {*_expected(year), "5cA", "12A"}
+            tokens = {*_expected(year), "4C", "19", "20", "22", "23", "24",
+                      "25", "5cA", "8aC", "8eB", "8eC", "13C",
+                      *(line + col for line in (
+                          "6", "9", "10", "11", "12", "14", "15", "16")
+                        for col in "ABC")}
             if year == 2021:
-                tokens |= {"8dA", "8dB", "8eB", "10B"}
+                tokens |= {"8dA", "8dB"}
             mapping = PdfSchCa.get_mapping(year)
             placed = {k: v for k, v in mapping.items()
-                      if k.startswith("sch_ca_line_part_ii_")}
+                      if k.startswith("sch_ca_line_part_ii_")
+                      # Lines 6, 21 and 27 have a type box and an amount box; see
+                      # tests/test_ca_part_ii_adjustments.py.
+                      and "_type" not in k
+                      and not k.endswith(("_ii_21", "_ii_27"))}
             with self.subTest(year=year):
                 self.assertEqual(
                     placed,
@@ -276,20 +284,9 @@ class IndependentlyWorkedReturnTests(unittest.TestCase):
         self.assertEqual(results["sch_ca_ca_agi"], 105_200)
 
 
-class Line29LimitationIsRefusedTests(unittest.TestCase):
-    """Line 29 prints line 28 unreduced. That is only right while federal AGI
-    is at or under the line-29 threshold; above it the return must not emit."""
-
-    def test_itemizer_above_the_threshold_is_refused(self):
-        for year in CA_YEARS:
-            wages = float(ca_params.load(year).for_status(
-                FilingStatus.SINGLE).agi_phaseout_threshold + 1_000)
-            scenario = itemizing_scenario(
-                year, wages=wages, ss_wages=wages, medicare_wages=wages,
-                state_wages=wages)
-            with self.subTest(year=year):
-                with self.assertRaises(NotImplementedError):
-                    emit_ca(scenario)
+class Line29ThresholdTests(unittest.TestCase):
+    """The high-income reduction on line 29 starts at the amount the form
+    prints there. The reduction is tested in test_ca_high_income_limits."""
 
     def test_threshold_param_is_the_single_amount_printed_on_line_29(self):
         for year in CA_YEARS:

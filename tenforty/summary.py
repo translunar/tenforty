@@ -477,6 +477,8 @@ _VOCABULARY: tuple[tuple[str, str, Callable[[Mapping], _Cell | None], bool], ...
      _key("qualified_contributions_elected"), True),
     ("Next year", "Gifts carried to later years",
      _key("charitable_carryforward"), False),
+    ("Next year", "Gifts carried to later years, California",
+     _key("ca_charitable_carryover"), False),
     ("Amendment", "1040-X bottom line", _f1040x_bottom_line, True),
     ("Amendment", "Schedule X bottom line", _schedule_x_bottom_line, True),
 )

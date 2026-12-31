@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from tenforty import charitable, mortgage_insurance
+from tenforty import ca_minimum_tax, charitable, mortgage_insurance
 from tenforty.attestations import (
     enforce_compute_time, enforce_form_3115_refusals,
     enforce_named_refusal, enforce_scoped_refusals, refund_direct_deposit,
@@ -48,9 +48,13 @@ from tenforty.forms import f1120s as form_f1120s
 from tenforty.forms import f100s as form_f100s
 from tenforty.forms import f100s_k1 as form_f100s_k1
 from tenforty.forms import sch_ca as form_sch_ca
+from tenforty.ca_minimum_tax_items import refuse_minimum_tax_answers
+from tenforty.california_answers import refuse_problem_answers
 from tenforty.ca_divergences import (
     check_unaddressed_divergences,
+    place_depreciation,
     entry_citation,
+    check_reclassified_premiums,
     resolve_divergence_id,
 )
 from tenforty.models import (
@@ -96,6 +100,7 @@ from tenforty.mappings.pdf_f1120s import PdfF1120S
 from tenforty.mappings.pdf_f1120s_k1 import PdfF1120SK1
 from tenforty.filing.statement_199a import render_199a_statement_a
 from tenforty.filing.statement_sch_1_8z import render_sch_1_8z_statement
+from tenforty.filing.statement_sch_ca import render_sch_ca_statement
 from tenforty.filing.statement_other_deductions import (
     render_ca_100s_other_deductions_statement,
     render_other_deductions_statement,
@@ -122,6 +127,7 @@ from tenforty.models import (
     CA540Return,
     EntityType,
     FilingStatus,
+    CASchCAAdjustment,
     ItemizedDeductions,
     K1Allocation,
     K1AllocationEntity,
@@ -567,6 +573,14 @@ def _ca540_to_yaml_dict(ca540: CA540Return) -> dict:
         "ptet_credit": ca540.ptet_credit,
         "rrb_tier_1_2_amount": ca540.rrb_tier_1_2_amount,
         "pfl_amount": ca540.pfl_amount,
+        "spouse_itemizes": ca540.spouse_itemizes,
+        "both_parents_deceased": ca540.both_parents_deceased,
+        "full_time_student": ca540.full_time_student,
+        "earned_over_half_of_support": ca540.earned_over_half_of_support,
+        "business_receipts_under_limit": ca540.business_receipts_under_limit,
+        "other_minimum_tax_items": ca540.other_minimum_tax_items,
+        "typed_depreciation_old_or_accelerated":
+            ca540.typed_depreciation_old_or_accelerated,
         "voluntary_contributions": [
             # Same keys the CA YAML loader reads, so the snapshot's list can
             # be pasted back into a `ca540:` block.
@@ -583,6 +597,7 @@ def _ca540_to_yaml_dict(ca540: CA540Return) -> dict:
                 "federal_source": d.federal_source,
                 "pub1001_ref": d.pub1001_ref,
                 "catalog_id": d.catalog_id,
+                "activity": d.activity,
                 "note": d.note,
             }
             for d in ca540.divergences
@@ -3565,7 +3580,8 @@ class ReturnOrchestrator:
         written and the key is absent from the result.
 
         Returns a dict mapping ``"f540"`` and ``"sch_ca"`` (always) and
-        ``"sch_d_540"`` (only when required) to the filled PDF paths.
+        ``"sch_d_540"`` (only when required) to the filled PDF paths. A filer
+        who itemizes for California only also gets ``"sch_a_for_ca"``.
         """
         year = scenario.config.year
         # Full-year health-care-coverage attestation (Form 540 line 92). An
@@ -3635,6 +3651,22 @@ class ReturnOrchestrator:
                             fill_spec_for(mapping_cls, year), template,
                             output_path, ca_results, recorder, filler=filler)
             emitted[basename] = output_path
+
+        for line in form_sch_ca.STATEMENT_LINES:
+            rows = ca_results.get(f"sch_ca_line_part_ii_{line}_statement_rows")
+            if rows:
+                emitted[f"sch_ca_line_{line}_stmt"] = render_sch_ca_statement(
+                    ca_results["sch_ca_taxpayer_name"],
+                    ca_results["sch_ca_taxpayer_ssn"], year, line, rows,
+                    output_dir / f"sch_ca_line_{line}_stmt_{year}.pdf")
+
+        schedule_a = ca_results.get(form_sch_ca.ATTACHED_SCHEDULE_A)
+        if schedule_a:
+            emitted["sch_a_for_ca"] = chokepoint_fill(
+                ("federal", "sch_a"), year, fill_spec_for(PdfSchA, year),
+                _PDFS_ROOT / "federal" / str(year) / "f1040sa.pdf",
+                output_dir / f"f1040sa_for_ca_{year}.pdf", schedule_a,
+                recorder, filler=filler)
 
         # Post-condition (spec §6.4): the 3532 is in the CA packet iff HoH.
         if ("ftb3532" in emitted) != ftb3532_required:
@@ -4003,6 +4035,8 @@ class ReturnOrchestrator:
         # 3. Build effective CA540Return — ca_yaml is authoritative, but conflict-detect.
         effective_ca540 = self._build_effective_ca540(
             scenario.ca540, ca_yaml, scenario.config.year)
+        # Placed here as well as in the compute, so the saved copy agrees.
+        effective_ca540 = place_depreciation(scenario, effective_ca540)
 
         # 3b. Detect-and-explain guard for the retired `.ca.fods` worksheet.
         #     Divergences now live in the `.ca.yaml` (spec §3); a leftover
@@ -4035,6 +4069,74 @@ class ReturnOrchestrator:
 
         return ca_results, ca_pdfs
 
+    @staticmethod
+    def _california_itemized(
+        scenario: Scenario,
+        ca540: CA540Return,
+        part_ii: list[CASchCAAdjustment],
+        federal_results: dict,
+    ) -> dict:
+        """Schedule CA Part II, or {} when it stays blank.
+
+        It is filled in when the federal return itemizes, and when the filer
+        itemizes for California only: their California total beats the standard
+        deduction, or their spouse itemizes on a separate return. The second
+        case checks the box at the top of Part II and attaches the federal
+        Schedule A its instructions ask for. Never changes a federal figure.
+        """
+        config = scenario.config
+        effective = _scenario_with_effective_itemized(scenario)
+        block = effective.itemized_deductions
+        spouse_itemizes = ca540.spouse_itemizes
+        if config.filing_status is not FilingStatus.MARRIED_FILING_SEPARATELY:
+            if spouse_itemizes is not None:
+                raise ValueError(
+                    "ca540 `spouse_itemizes` is only for "
+                    "`filing_status: married_filing_separately`. Remove it.")
+        elif spouse_itemizes is None and (block is not None or part_ii):
+            raise ValueError(
+                "ca540 `spouse_itemizes` must be true or false. California "
+                "makes married people who file separately either both itemize "
+                "or both take the standard deduction (Schedule CA (540) line "
+                "29 instructions), and this filer has amounts to itemize. "
+                "State what your spouse does on their California return, which "
+                "can differ from their federal return.")
+        if block is None and not part_ii and not spouse_itemizes:
+            return {}
+
+        # A cash gift deducted without itemizing (2021 line 12b) is still a
+        # gift for California. The larger amount, never the sum: both fields
+        # can describe the same gift.
+        block = block or ItemizedDeductions()
+        federal_itemizes = form_sch_ca.federal_itemization_applied(
+            federal_results)
+        if not federal_itemizes:
+            block = dataclasses.replace(block, charitable_contributions=max(
+                block.charitable_contributions,
+                config.charitable_cash_nonitemizer or 0.0))
+        schedule_a = form_sch_a.compute(
+            dataclasses.replace(effective, itemized_deductions=block),
+            {"f1040": federal_results})
+        result = form_sch_ca.compute_part_ii_itemized(
+            schedule_a, part_ii, params_california.load(config.year),
+            config.filing_status,
+            full_gifts=irs_round(block.charitable_contributions))
+        standard = form_f540.compute_standard_deduction(
+            config.year, config.filing_status)
+        itemizes = (result["ca_itemized_total"] > standard
+                    if spouse_itemizes is None else spouse_itemizes)
+        if itemizes:
+            charitable.ask_about_gifts_for_california(
+                dataclasses.replace(effective, itemized_deductions=block),
+                federal_results["agi"],
+                form_sch_ca.gifts_only_california_counts(part_ii))
+        if federal_itemizes:
+            return result
+        if not itemizes:
+            return {}
+        return {**result, form_sch_ca.ITEMIZES_FOR_CA_ONLY: True,
+                form_sch_ca.ATTACHED_SCHEDULE_A: schedule_a}
+
     def _compute_ca_results(
         self,
         scenario: Scenario,
@@ -4052,8 +4154,9 @@ class ReturnOrchestrator:
         sources it from ``scenario.ca540``. Both feed the SAME compute here so
         the amended 540 can never drift from a normally-filed 540.
 
-        ``f540.compute`` raises NotImplementedError above the CA AGI phaseout
-        threshold; that propagates unwrapped.
+        ``f540.compute`` raises NotImplementedError when the return owes the
+        line 62 tax; that propagates unwrapped. So does the refusal from
+        ``ca_minimum_tax.check``.
         """
         refuse_caleitc_not_modeled(scenario)
         # Acknowledgment gate (spec §2.5): a gated + triggered Schedule CA
@@ -4063,22 +4166,19 @@ class ReturnOrchestrator:
         # no gate.)
         check_unaddressed_divergences(
             scenario, effective_ca540, scenario.config.year)
+        check_reclassified_premiums(
+            effective_ca540.divergences,
+            scenario.config.acknowledges_no_ic_worker_reclassification)
+        refuse_problem_answers(scenario, effective_ca540)
+        refuse_minimum_tax_answers(scenario, effective_ca540)
+        effective_ca540 = place_depreciation(scenario, effective_ca540)
+        part_i, part_ii = form_sch_ca.split_parts(effective_ca540.divergences)
         sch_ca_results = form_sch_ca.compute(
-            effective_ca540, federal_results, scenario.config.year)
+            dataclasses.replace(effective_ca540, divergences=part_i),
+            federal_results, scenario.config.year)
         sch_d_540_results = form_sch_d_540.compute(federal_results)
-        # Schedule CA Part II — CA itemized deductions, computed only when the
-        # federal return actually APPLIED itemized deductions (see
-        # sch_ca.federal_itemization_applied). Inherits sch_a.compute's scope
-        # gates (only the 2025 SALT-phaseout gate can fire for a CA resident).
-        ca_part_ii: dict = {}
-        if form_sch_ca.federal_itemization_applied(federal_results):
-            sch_a_full = form_sch_a.compute(
-                _scenario_with_effective_itemized(scenario),
-                {"f1040": federal_results},
-            )
-            charitable.refuse_over_california_limit(
-                scenario, federal_results["agi"])
-            ca_part_ii = form_sch_ca.compute_part_ii_itemized(sch_a_full)
+        ca_part_ii = self._california_itemized(
+            scenario, effective_ca540, part_ii, federal_results)
         # Attribution guard for CA 540 line 71. There are TWO CA-return entry
         # points and this covers the one __post_init__ CANNOT:
         #   1. scenario.ca540 is not None (combined-YAML / programmatic) —
@@ -4115,6 +4215,7 @@ class ReturnOrchestrator:
             num_seniors=form_f540.ca_senior_count(
                 scenario.config, params_california.load(scenario.config.year)),
             ca_itemized=ca_part_ii.get("ca_itemized_total"),
+            spouse_itemizes=effective_ca540.spouse_itemizes,
             ca_withholding=ca_withholding,
         )
         header_keys = {
@@ -4141,7 +4242,9 @@ class ReturnOrchestrator:
         # amendment paths alike; the mappings only translate.
         return {**merged,
                 **form_f540.printed_line_keys(scenario.config.year, merged),
-                **form_sch_ca.part_ii_line_30_keys(merged)}
+                **form_sch_ca.part_ii_line_30_keys(merged),
+                **ca_minimum_tax.check(
+                    scenario, effective_ca540, merged, federal_results)}
 
     def run_amendment_packet(
         self,
@@ -4186,6 +4289,15 @@ class ReturnOrchestrator:
         # Nor direct deposit: there is none on a paper-filed amended return.
         enforce_named_refusal("direct_deposit_in_amendment_packet", {
             "original": original_scenario, "amended": amended_scenario})
+        # Nor changed voluntary contributions (Form 540, side 4).
+        enforce_named_refusal("contributions_changed_in_amendment_packet", {
+            "original": original_scenario, "amended": amended_scenario})
+        # The California compute asks this too, but only after the 1040-X is
+        # written.
+        if amended_scenario.ca540 is not None:
+            refuse_problem_answers(amended_scenario, amended_scenario.ca540)
+            refuse_minimum_tax_answers(
+                amended_scenario, amended_scenario.ca540)
 
         output_dir.mkdir(parents=True, exist_ok=True)
         year = amended_scenario.config.year
@@ -4333,6 +4445,12 @@ class ReturnOrchestrator:
                     f"sch_ca_{year}.pdf",
                     "California Schedule CA (amended)",
                     "complete amended return"))
+                for line in form_sch_ca.STATEMENT_LINES:
+                    if statement := ca_pdfs.get(f"sch_ca_line_{line}_stmt"):
+                        mailed.append(MailedFile(
+                            statement.name,
+                            f"California Schedule CA line {line} statement",
+                            "complete amended return"))
                 if "sch_d_540" in ca_pdfs:
                     mailed.append(MailedFile(
                         f"sch_d_540_{year}.pdf",
@@ -4344,6 +4462,12 @@ class ReturnOrchestrator:
                         "California FTB 3532 Head of Household Filing "
                         "Status Schedule",
                         "complete amended return"))
+                if "sch_a_for_ca" in ca_pdfs:
+                    mailed.append(MailedFile(
+                        ca_pdfs["sch_a_for_ca"].name,
+                        "Federal Schedule A, attached to the California "
+                        "return only",
+                        "complete amended return"))
             else:
                 caveats.append(_CA_COMPUTE_ONLY_NOTE)
 
@@ -4351,6 +4475,9 @@ class ReturnOrchestrator:
         # an S corporation K-1 loss) are named so the preparer adds them.
         caveats.extend(form_sch_e_part_ii.hand_attachment_notes(eff_amended))
         caveats.extend(charitable.notes(corrected_federal))
+        if amended_scenario.ca540 is not None:
+            caveats.extend(charitable.california_notes(corrected_ca))
+            caveats.extend(ca_minimum_tax.notes(corrected_ca))
         manifest = PacketManifest(
             year=year, mailed_files=tuple(mailed),
             dropped=dropped, caveats=tuple(caveats),
