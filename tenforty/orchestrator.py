@@ -1982,6 +1982,8 @@ class ReturnOrchestrator:
         with _positions.recording() as consulted:
             results = self._compute_1040_pipeline_core(effective_scenario)
         results = {**results, **depreciation_recon_keys(effective_scenario)}
+        form_8959.warn_of_uncounted_withholding(
+            effective_scenario, bool(results.get("f8959_required")))
         if consulted:
             results[_positions.RESULTS_KEY] = consulted
         niit_ceiling = unmodeled_niit_ceiling(effective_scenario, results)

@@ -121,6 +121,24 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     return result
 
 
+def warn_of_uncounted_withholding(scenario: Scenario, required: bool) -> None:
+    """Say so when Medicare withholding over 1.45% of the wages is left out of
+    the payments because Form 8959 is not filed. Up to a dollar for each W-2 is
+    taken for rounding."""
+    extra = (sum(w.medicare_tax_withheld for w in scenario.w2s)
+             - _REGULAR_MEDICARE_RATE
+             * sum(w.medicare_wages for w in scenario.w2s))
+    if required or extra <= max(1, len(scenario.w2s)):
+        return
+    log.warning(
+        "$%s of Medicare tax withheld is more than 1.45%% of the Medicare "
+        "wages, and tenforty has not counted it as a payment, because this "
+        "return does not file Form 8959. There are two usual causes. One "
+        "employer may have withheld Additional Medicare Tax and split the "
+        "wages across several W-2s. Or an employer withheld too much regular "
+        "Medicare tax: ask that employer for it first.", f"{extra:,.2f}")
+
+
 def _cross_check(result: dict, key: str, oracle_value, oracle_name: str) -> None:
     if oracle_value is None:
         return

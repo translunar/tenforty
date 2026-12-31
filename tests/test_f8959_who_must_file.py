@@ -5,6 +5,7 @@ plus self-employment income over the filing status's threshold. Owing the tax
 is not a condition, and neither is having extra withholding.
 """
 import dataclasses
+import logging
 import unittest
 
 from pypdf import PdfReader
@@ -108,6 +109,40 @@ class ReturnTests(PassiveCase):
                 self.assertEqual(f8959.compute(
                     _return(*wages, **_HEAD), upstream={})["f8959_required"],
                     files)
+
+
+class UncountedWithholdingTests(PassiveCase):
+    def _warnings(self, scenario):
+        with self.assertLogs("tenforty", "WARNING") as logs:
+            logging.getLogger("tenforty").warning("(always one)")
+            self.orch.compute_federal(scenario)
+        return [text for text in logs.output if "Medicare" in text]
+
+    def test_it_warns_when_the_form_is_not_filed(self):
+        for year in YEARS:
+            for wages in ((120_000.0, 90_000.0), (180_000.0,)):
+                with self.subTest(year=year, wages=wages):
+                    found = self._warnings(_return(
+                        *wages, extra=270.5, year=year, **_JOINT))
+                    self.assertEqual(len(found), 1)
+                    for words in ("$270.50", "has not counted it",
+                                  "across several W-2s",
+                                  "too much regular Medicare tax"):
+                        self.assertIn(words, found[0])
+
+    def test_it_is_silent_otherwise(self):
+        for name, scenario in {
+                "filed": _return(230_000.0, extra=270, **_JOINT),
+                "nothing extra": _return(120_000.0, 90_000.0, **_JOINT),
+                "rounding": _return(120_000.0, 90_000.0, extra=1.9, **_JOINT),
+                "too little": _return(120_000.0, extra=-50.0)}.items():
+            with self.subTest(name):
+                self.assertEqual(self._warnings(scenario), [])
+
+    def test_a_dollar_for_each_w2_is_rounding(self):
+        self.assertEqual(self._warnings(_return(120_000.0, extra=0.99)), [])
+        self.assertEqual(
+            len(self._warnings(_return(120_000.0, extra=1.01))), 1)
 
 
 class SelfEmploymentTests(unittest.TestCase):
