@@ -1926,6 +1926,20 @@ _PASSIVE_LOSS_REFUSALS: tuple[ScopedRefusal, ...] = (
             f"allowance. This return cannot be produced."),
         exception=NotImplementedError,
     ),
+    # Before the questions: no answer to them would help.
+    ScopedRefusal(
+        name="rental_income_maybe_not_passive",
+        stage="schedules",
+        offenders=lambda results: (_f8582_block(results) or {}).get(
+            "f8582_income_maybe_not_passive", []),
+        message=lambda o: (
+            f"{_join(o)}: this profit may not count as passive income, and "
+            f"then it cannot absorb the passive losses on this return. See "
+            f"\"Recharacterization of Passive Income\" in the Form 8582 "
+            f"instructions. tenforty does not work that out, so it cannot "
+            f"prepare this return."),
+        exception=NotImplementedError,
+    ),
     # Before the limitation: until this is answered, the allowed loss is not
     # known.
     ScopedRefusal(

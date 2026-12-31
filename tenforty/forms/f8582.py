@@ -154,11 +154,15 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
                 scenario.config.mfs_lived_with_spouse_any_time))
 
     activities = _activities(scenario, sch_e_upstream, fanout)
-    allowance, unanswered = _capped_to_active_rentals(
+    allowance, flags = _capped_to_active_rentals(
         irs_round(most_at(magi)), activities, prior_carryforward_total)
     if needed := _professional_answers_needed(
             activities, prior_carryforward_total, agi, most_at):
-        unanswered["f8582_professional_unanswered"] = needed
+        flags["f8582_professional_unanswered"] = needed
+
+    if maybe := _income_that_may_not_be_passive(
+            scenario, sch_e_upstream, activities, prior_carryforward_total):
+        flags["f8582_income_maybe_not_passive"] = maybe
 
     total_passive_loss = passive_loss_total + prior_carryforward_total
     allowed_loss = min(
@@ -196,7 +200,7 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
         "per_activity_carryforwards": per_activity_carryforwards,
         # Present only when unknown, so a known-MAGI result is unchanged.
         **({} if magi_known else {"f8582_magi_unknown": True}),
-        **unanswered,
+        **flags,
     }
 
 
@@ -293,6 +297,29 @@ def _professional_answers_needed(
         for others in map(frozenset, chain.from_iterable(
             combinations([o for o in questions if o != q], n)
             for n in range(len(questions)))))]
+
+
+# Schedule E line 1b codes whose net income may be recharacterized as not
+# passive: "Rental of property if less than 30% of the unadjusted basis of the
+# property is subject to depreciation", and "Rental of property to a nonpassive
+# activity".
+_MAYBE_NONPASSIVE_INCOME = {5: "land", 7: "self-rental"}
+
+
+def _income_that_may_not_be_passive(
+        scenario: Scenario, sch_e: dict, activities: list[_Activity],
+        prior: float) -> list[str]:
+    """Rentals whose profit might not be able to absorb the passive losses.
+    With no passive loss, now or carried in, it makes no difference."""
+    if not prior and all(a.net >= 0 for a in activities):
+        return []
+    return [
+        f"rental_properties[{i}] (type {rental.property_type}, "
+        f"{_MAYBE_NONPASSIVE_INCOME[rental.property_type]})"
+        for i, (rental, (_, net)) in enumerate(zip(
+            scenario.rental_properties, _rental_nets(scenario, sch_e),
+            strict=True))
+        if net > 0 and rental.property_type in _MAYBE_NONPASSIVE_INCOME]
 
 
 def is_needed(scenario: Scenario) -> bool:

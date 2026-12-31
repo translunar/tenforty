@@ -176,6 +176,8 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_real_estate_professional::ComputeTests::test_unanswered_refuses_when_the_income_covers_a_loss",
     "form_8582_real_estate_professional_unanswered":
         "tests.test_real_estate_professional::FormTests::test_it_is_asked_before_form_8582_prints",
+    "rental_income_maybe_not_passive":
+        "tests.test_recharacterized_rental_income::RefusalTests::test_a_profit_beside_another_rentals_loss",
     "active_participation_unanswered":
         "tests.test_active_participation::ComputeTests::test_unanswered_refuses_by_name_before_any_figure",
     "form_8582_participation_unanswered":
@@ -560,6 +562,7 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "passive_activity_answer_unusable",
                 "real_estate_professional_not_modeled",
                 "passive_loss_allowance_unknown_magi",
+                "rental_income_maybe_not_passive",
                 "active_participation_unanswered",
                 "form_8582_participation_unanswered",
                 "real_estate_professional_unanswered",
