@@ -11,7 +11,7 @@ from unittest import mock
 
 from tests import _printed_lines as engine
 from tests._printed_lines import (
-    MISSING, TEXT, WRONG_PLACE, BoxRow, CaptionRow, LineRow, Problem,
+    MISSING, TEXT, WRONG_PLACE, BoxRow, CaptionRow, GridRow, LineRow, Problem,
     TableError, check, load_table,
 )
 from tests.helpers import REPO_ROOT
@@ -397,6 +397,111 @@ class BoxTests(unittest.TestCase):
             "Head of household (HOH)")
 
 
+class WrappedColumnHeadingTests(unittest.TestCase):
+    """Schedule D prints "Proceeds" over "(sales price)"."""
+
+    def test_a_heading_over_two_rows(self):
+        grid = f"{_P1}.Table_PartII[0].Row9[0]"
+        for column, own in (("Proceeds (sales price)", "f1_31[0]"),
+                            ("Cost (or other basis)", "f1_32[0]"),
+                            ("(sales price)", "f1_31[0]"),
+                            ("(sales price) Proceeds", None),
+                            ("Proceeds (or other basis)", None)):
+            for leaf in ("f1_31[0]", "f1_32[0]"):
+                with self.subTest(column=column, leaf=leaf):
+                    problem = check(LineRow(
+                        "9", "Totals for all transactions reported on",
+                        "Long-Term Capital Gains and Losses—Generally Assets "
+                        "Held More Than One Year", column=column),
+                        f"{grid}.{leaf}", _2026 / "f1040sd.pdf")
+                    self.assertEqual(problem is None, leaf == own)
+
+
+class LongColumnHeadingTests(unittest.TestCase):
+    """Form 8962 wraps its column headings over up to five rows."""
+
+    def test_each_heading_fits_only_its_own_column(self):
+        part = ("Premium Tax Credit Claim and Reconciliation of Advance "
+                "Payment of Premium Tax Credit")
+        headings = (
+            "(c) Monthly contribution amount (amount from line 8b or "
+            "alternative marriage monthly calculation)",
+            "(d) Monthly maximum premium assistance (subtract (c) from (b); "
+            "if zero or less, enter -0-)")
+        for n, heading in enumerate(headings):
+            for place in range(6):
+                with self.subTest(heading, place=place):
+                    self.assertEqual(check(
+                        LineRow("13", "February", part, heading),
+                        f"{_P1}.Part2_Table2[0].BodyRow2[0].f1_{24 + place}[0]",
+                        _2026 / "f8962.pdf") is None, place == n + 2)
+
+
+class PartHeadingTests(unittest.TestCase):
+    def test_a_closing_see_instructions_is_not_part_of_the_heading(self):
+        heading = ("Short-Term Capital Gains and Losses—Generally Assets "
+                   "Held One Year or Less")
+        for part, sound in ((heading, True),
+                            (f"{heading} (see instructions)", True),
+                            (heading.replace("Short", "Long"), False),
+                            (heading.removesuffix(" or Less"), False)):
+            with self.subTest(part=part):
+                problem = check(
+                    LineRow("7", "Net short-term capital gain or (loss).",
+                            part), f"{_P1}.f1_22[0]", _2026 / "f1040sd.pdf")
+                self.assertEqual(problem is None, sound)
+
+
+    def test_a_closing_continued_is_not_part_of_the_heading(self):
+        # Schedule 2's page 2 goes on with Part II.
+        for part, sound in (("Additional Taxes", True),
+                            ("Additional Taxes (continued)", True),
+                            ("Tax", False), ("Taxes", False),
+                            ("Additional", False)):
+            with self.subTest(part=part):
+                problem = check(
+                    LineRow("15", "Add lines 4 through 11 and line 14", part),
+                    "form1[0].Page2[0].f2_07[0]", _2026 / "f1040s2.pdf")
+                self.assertEqual(problem is None, sound)
+
+
+class BoxOfANumberedQuestionTests(unittest.TestCase):
+    """Schedule D's lines 20 and 22 print the same words beside "Yes"."""
+    FORM = _2026 / "f1040sd.pdf"
+    WORDS = "Yes. Complete the Qualified Dividends and Capital Gain"
+    YES_20 = "topmostSubform[0].Page2[0].c2_2[0]"
+    YES_22 = "topmostSubform[0].Page2[0].c2_3[0]"
+
+    def _check(self, path, line, words=WORDS):
+        return check(BoxRow(words, "right", line=line), path, self.FORM, "/1")
+
+    def test_the_line_tells_them_apart(self):
+        for path, line, other in ((self.YES_20, "20", "22"),
+                                  (self.YES_22, "22", "20")):
+            with self.subTest(line=line):
+                self.assertIsNone(self._check(path, line))
+                self.assertEqual(self._check(path, other).kind, WRONG_PLACE)
+
+    def test_without_the_line_the_row_says_too_little(self):
+        with self.assertRaisesRegex(TableError, "more than one box"):
+            self._check(self.YES_20, None)
+
+    def test_the_words_still_count(self):
+        self.assertEqual(self._check(
+            self.YES_20, "20", "No. Complete the Schedule D").kind,
+            WRONG_PLACE)
+
+    def test_a_lettered_line(self):
+        # Schedule E lines A and B: one "Yes" and one "No" on each row.
+        for box, own in (("c1_1[0]", "A"), ("c1_2[0]", "B")):
+            for line in "AB":
+                with self.subTest(box=box, line=line):
+                    problem = check(BoxRow("Yes", "right", line=line),
+                                    f"{_P1}.{box}", _2026 / "f1040se.pdf",
+                                    "/1")
+                    self.assertEqual(problem is None, line == own)
+
+
 class CaptionTests(unittest.TestCase):
     def _check(self, words, side, leaf):
         return check(CaptionRow(words, side), f"{_P1}.{leaf}", _F1040)
@@ -404,6 +509,18 @@ class CaptionTests(unittest.TestCase):
     def test_above(self):
         self.assertIsNone(self._check("Last name", "above", "f1_15[0]"))
         self.assertIsNotNone(self._check("Last name", "above", "f1_14[0]"))
+
+    def test_above_after_the_letter_of_its_line(self):
+        form = _2026 / "f1040sc.pdf"
+        words = "Principal business or profession, including product"
+        self.assertIsNone(check(CaptionRow(words, "above"),
+                                f"{_P1}.f1_3[0]", form))
+        for wrong, leaf in ((words, "f1_5[0]"),
+                            ("business or profession, including", "f1_3[0]"),
+                            ("C " + words, "f1_3[0]")):
+            with self.subTest(wrong, leaf=leaf):
+                self.assertIsNotNone(check(CaptionRow(wrong, "above"),
+                                           f"{_P1}.{leaf}", form))
 
     def test_left_over_a_wrapped_caption(self):
         self.assertIsNone(self._check(
@@ -415,17 +532,258 @@ class CaptionTests(unittest.TestCase):
         self.assertIsNotNone(self._check("Rollover", "left", "f1_67[0]"))
 
 
+class LetteredRowTests(unittest.TestCase):
+    """Schedule E's lists: a caption over the column, a letter on each row."""
+
+    _FORM = _2026 / "f1040se.pdf"
+    _AF, _GK = f"{_P2}.Table_Line28a-f[0]", f"{_P2}.Table_Line28g-k[0]"
+    # caption: the list, and its spaces from row A down
+    _COLUMNS = {
+        "Number and street": (f"{_P1}.Line1aTable[0]", (3, 8, 13)),
+        "Apt. no.": (f"{_P1}.Line1aTable[0]", (4, 9, 14)),
+        "ZIP code": (f"{_P1}.Line1aTable[0]", (7, 12, 17)),
+        "Type of property (from list below)": (
+            f"{_P1}.Table_Line1b[0]", (18, 19, 20)),
+        "(a) Name": (_AF, (6, 9, 12, 15)),
+        "(b) Enter P for partnership; S for S": (_AF, (7, 10, 13, 16)),
+        "(d) Employer identification number": (_AF, (8, 11, 14, 17)),
+    }
+
+    def _spaces(self):
+        for caption, (table, leaves) in self._COLUMNS.items():
+            page = "f1" if table.startswith(_P1) else "f2"
+            for letter, n in zip("ABCD", leaves):
+                yield caption, letter, f"{table}.Row{letter}[0].{page}_{n}[0]"
+
+    def test_each_space_passes_only_under_its_caption_and_letter(self):
+        spaces = list(self._spaces())
+        self.assertEqual(len(spaces), 24)
+        for caption, letter, _ in spaces:
+            for own_caption, own_letter, path in spaces:
+                with self.subTest(caption=caption, letter=letter, path=path):
+                    self.assertEqual(
+                        check(CaptionRow(caption, "above", letter), path,
+                              self._FORM) is None,
+                        (caption, letter) == (own_caption, own_letter))
+
+    def test_without_a_letter_only_the_top_row_passes(self):
+        for caption, letter, path in self._spaces():
+            with self.subTest(caption=caption, letter=letter):
+                self.assertEqual(
+                    check(CaptionRow(caption, "above"), path, self._FORM)
+                    is None, letter == "A")
+
+    def test_a_second_list_under_the_first_is_not_its_column(self):
+        # Columns (a) and (g) start at the same left edge.
+        self.assertIsNotNone(check(
+            CaptionRow("(a) Name", "above", "A"),
+            f"{self._GK}.RowA[0].f2_18[0]", self._FORM))
+
+    def test_a_checkbox_under_a_caption_wider_than_itself(self):
+        captions = {
+            "(c) Check if foreign partnership": (2, 5, 8, 11),
+            "(e) Check if basis computation is required": (3, 6, 9, 12),
+            "(f) Check if any amount is not at risk": (4, 7, 10, 13)}
+        boxes = [(caption, letter, f"{self._AF}.Row{letter}[0].c2_{n}[0]")
+                 for caption, leaves in captions.items()
+                 for letter, n in zip("ABCD", leaves)]
+        for caption, letter, _ in boxes:
+            for own_caption, own_letter, path in boxes:
+                with self.subTest(caption=caption, letter=letter, path=path):
+                    self.assertEqual(
+                        check(BoxRow(caption, "above", letter), path,
+                              self._FORM, "/1") is None,
+                        (caption, letter) == (own_caption, own_letter))
+
+
+class LineWordsAmongHeadingsTests(unittest.TestCase):
+    """A line whose own words share their rows with the column headings."""
+
+    _FORM = _2026 / "f1040se.pdf"
+    _DAYS = f"{_P1}.Table_Line2[0]"
+    _GK = f"{_P2}.Table_Line28g-k[0]"
+
+    def _check(self, path, **changes):
+        line_2 = LineRow(
+            "2", "For each rental real estate property listed above,",
+            part="Income or Loss From Rental Real Estate and Royalties",
+            column="Personal use days", row=1)
+        return check(dataclasses.replace(line_2, **changes), path, self._FORM)
+
+    def test_words_that_wrap_beside_a_heading(self):
+        path = f"{self._DAYS}.RowB[0].f1_24[0]"
+        self.assertIsNone(self._check(path, row=2))
+        self.assertIsNotNone(self._check(path, row=1))
+        self.assertIsNotNone(self._check(path, row=2,
+                                         column="Fair rental days"))
+        self.assertIsNotNone(self._check(path, row=2, line="3"))
+        for words in ("above, report the number of fair rental",
+                      "For each rental real estate property owned",
+                      "Personal use", "Type of property"):
+            with self.subTest(words):
+                self.assertIsNotNone(self._check(path, row=2, words=words))
+
+    def test_words_printed_a_row_below_the_number(self):
+        columns = {
+            "(g) Passive loss allowed (attach Form 8582 if required)": 18,
+            "(i) Nonpassive loss allowed (see Schedule K-1)": 20,
+            "(k) Nonpassive income from Schedule K-1": 22}
+        line_28 = dict(
+            line="28", words="(a) Name",
+            part="Income or Loss From Partnerships and S Corporations")
+        for column in columns:
+            for leaf in columns.values():
+                for n, letter in enumerate("ABCD"):
+                    path = f"{self._GK}.Row{letter}[0].f2_{leaf + 5 * n}[0]"
+                    with self.subTest(column=column, path=path):
+                        self.assertEqual(
+                            self._check(path, **line_28, column=column,
+                                        row=2) is None,
+                            leaf == columns[column] and letter == "B")
+
+    def test_a_total_under_the_list_is_not_its_line(self):
+        self.assertIsNotNone(self._check(
+            f"{_P2}.f2_42[0]", line="28", words="(a) Name",
+            part="Income or Loss From Partnerships and S Corporations",
+            column="(k) Nonpassive income from Schedule K-1", row=5))
+
+
+class PropertyGridTests(unittest.TestCase):
+    """Schedule E lines 5 to 12 under columns A, B and C. The letters are
+    also printed higher on the page, beside lines 1a, 1b and 2."""
+
+    _LINES = {"8": ("Commissions", 43), "9": ("Insurance", 46),
+              "10": ("Legal and other professional fees", 49),
+              "11": ("Management fees", 52)}
+
+    def test_each_cell_passes_only_on_its_line_and_column(self):
+        for line, (words, _) in self._LINES.items():
+            for column in "ABC":
+                row = LineRow(
+                    line, words, column=column,
+                    part="Income or Loss From Rental Real Estate and Royalties")
+                for own_line, (_, leaf) in self._LINES.items():
+                    for n, own_column in enumerate("ABC"):
+                        path = (f"{_P1}.Table_Expenses[0].Line{own_line}[0]"
+                                f".f1_{leaf + n}[0]")
+                        with self.subTest(line=line, column=column, path=path):
+                            self.assertEqual(
+                                check(row, path, _2026 / "f1040se.pdf")
+                                is None,
+                                (line, column) == (own_line, own_column))
+
+
+class GridTests(unittest.TestCase):
+    """Form 8582's lists of activities, whose rows have no number or letter."""
+
+    _FORM = _2026 / "f8582.pdf"
+    _IV = "Complete This Part Before Part I, Lines 1a, 1b, and 1c."
+    _VI = "Use This Part if an Amount Is Shown on Part II, Line 9."
+    _VII = "Allocation of Unallowed Losses."
+
+    def _cells(self):
+        """(part, column, row) -> field, over three lists."""
+        place = ("Form or schedule and line number to be reported on "
+                 "(see instructions)")
+        for part, table, leaf, columns, totals in (
+                (self._IV, f"{_P1}.Table_PartIV[0]", 20, (
+                    "Name of activity", "(a) Net income (line 1a)",
+                    "(b) Net loss (line 1b)", "(c) Unallowed loss (line 1c)",
+                    "(d) Gain", "(e) Loss"),
+                 {"(a) Net income (line 1a)": "Table_PartIV[0].Row6[0].f1_50",
+                  "(c) Unallowed loss (line 1c)":
+                      "Table_PartIV[0].Row6[0].f1_52"}),
+                (self._VI, f"{_P2}.Table_PartVI[0]", 36, (
+                    "Name of activity", place, "(a) Loss", "(b) Ratio",
+                    "(c) Special allowance",
+                    "(d) Subtract column (c) from column (a)."),
+                 {"(a) Loss": "f2_66", "(c) Special allowance": "f2_68",
+                  "(d) Subtract column (c) from column (a).": "f2_69"}),
+                (self._VII, f"{_P2}.Table_PartVII[0]", 70, (
+                    "Name of activity", place, "(a) Loss", "(b) Ratio",
+                    "(c) Unallowed loss"),
+                 {"(a) Loss": "f2_95", "(c) Unallowed loss": "f2_97"})):
+            page = table.split(".Table")[0]
+            for row in range(5):
+                for n, column in enumerate(columns):
+                    number = leaf + len(columns) * row + n
+                    yield (part, column, str(row + 1)), (
+                        f"{table}.Row{row + 1}[0]."
+                        f"f{1 if page == _P1 else 2}_{number}[0]")
+            for column, name in totals.items():
+                yield (part, column, "Total"), f"{page}.{name}[0]"
+
+    def test_each_cell_passes_only_in_its_own_place(self):
+        cells = list(self._cells())
+        self.assertEqual(len(cells), 92)
+        for place, _ in cells:
+            for own, path in cells:
+                with self.subTest(place=place, path=path):
+                    part, column, row = place
+                    self.assertEqual(check(GridRow(part, column, row), path,
+                                           self._FORM) is None, place == own)
+
+    def test_a_list_with_no_column_headings(self):
+        """Schedule C Part V. Its two columns cannot be told apart."""
+        form = _2026 / "f1040sc.pdf"
+        part = ("Other Expenses. List below business expenses not included "
+                "on lines 8–27a, or line 30.")
+        for row in range(1, 10):
+            for place in range(1, 10):
+                for leaf in (13 + 2 * place, 14 + 2 * place):
+                    with self.subTest(row=row, leaf=leaf):
+                        self.assertEqual(check(
+                            GridRow(part, None, str(row)),
+                            f"{_P2}.f2_{leaf}[0]", form) is None,
+                            row == place)
+        for wrong, leaf in ((GridRow(part, None, "10"), 33),       # line 48
+                            (GridRow(part, "Amount", "1"), 16),
+                            (GridRow("Cost of Goods Sold", None, "1"), 16)):
+            with self.subTest(wrong):
+                self.assertIsNotNone(check(wrong, f"{_P2}.f2_{leaf}[0]", form))
+
+    def test_a_heading_left_out_of_the_row_is_not_overlooked(self):
+        self.assertIsNotNone(check(
+            GridRow(self._VI, None, "1"),
+            f"{_P2}.Table_PartVI[0].Row1[0].f2_40[0]", self._FORM))
+
+    def test_part_of_a_heading_is_not_enough(self):
+        path = f"{_P2}.Table_PartVI[0].Row1[0].f2_40[0]"
+        self.assertIsNone(check(
+            GridRow(self._VI, "(c) Special allowance", "1"), path, self._FORM))
+        for column in ("allowance", "(c) Special", "Special allowance"):
+            with self.subTest(column):
+                self.assertIsNotNone(check(
+                    GridRow(self._VI, column, "1"), path, self._FORM))
+
+
 class LoadTableTests(unittest.TestCase):
-    def _load(self, text):
+    def _load(self, text, amounts=frozenset()):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "t.yaml"
             path.write_text(text)
-            return load_table(path)
+            return load_table(path, amounts)
 
     def test_a_good_table(self):
         self.assertEqual(
             self._load('k: {kind: line, line: "1a", words: "Wages"}'),
             {"k": LineRow("1a", "Wages")})
+
+    def test_a_grid(self):
+        for row in ("3", "Total"):
+            self.assertEqual(
+                self._load('k: {kind: grid, part: "P", column: "(a)", '
+                           f'row: "{row}"}}'), {"k": GridRow("P", "(a)", row)})
+        self.assertEqual(self._load('k: {kind: grid, part: "P", row: "1"}'),
+                         {"k": GridRow("P", None, "1")})
+
+    def test_printed_words_may_hold_an_amount_only_for_a_named_key(self):
+        text = 'k: {kind: line, line: "5", words: "Enter $1,000"}'
+        self.assertEqual(self._load(text, {"k"}),
+                         {"k": LineRow("5", "Enter $1,000")})
+        for keys in (set(), {"other"}):
+            with self.assertRaises(TableError):
+                self._load(text, keys)
 
     def test_bad_tables(self):
         for name, text in {
@@ -445,6 +803,8 @@ class LoadTableTests(unittest.TestCase):
             "bad side": 'k: {kind: caption, side: "below", words: "x"}',
             "row not a number":
                 'k: {kind: line, line: "1", words: "x", row: "last"}',
+            "grid row in words":
+                'k: {kind: grid, part: "P", column: "(a)", row: "last"}',
             "leftover questions": 'questions: ["unsure"]',
         }.items():
             with self.subTest(name), self.assertRaises(TableError):
