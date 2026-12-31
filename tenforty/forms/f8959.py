@@ -13,6 +13,10 @@ column (IRC §3101(b)(2)), read through ``params.for_status(status)``.
 
 Rates: 0.9% additional Medicare tax above the threshold; 1.45% regular
 Medicare tax on all Medicare wages (used in the line 21 reconciliation).
+
+``f8959_required`` follows the instructions' "Who Must File". Neither owing the
+tax nor having extra withholding is a condition. Line 24 counts as a payment
+only on a return that files the form.
 """
 
 import logging
@@ -25,6 +29,10 @@ log = logging.getLogger(__name__)
 
 _ADDITIONAL_MEDICARE_RATE = 0.009
 _REGULAR_MEDICARE_RATE = 0.0145
+# An employer withholds the tax on wages over this, whatever the filing status
+# (IRC §3102(f)(1)). It is not adjusted for inflation.
+_EMPLOYER_WITHHOLDING_LIMIT = 200_000.0
+
 
 def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     f1040 = upstream.get("f1040", {})
@@ -75,6 +83,10 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
 
     result: dict = {
         **scenario.config.pdf_header(),
+        "f8959_required": (
+            any(w.medicare_wages > _EMPLOYER_WITHHOLDING_LIMIT
+                for w in scenario.w2s)
+            or line_4 + max(0.0, line_8) > threshold),
         "f8959_line_1": irs_round(line_1),
         "f8959_line_2": irs_round(line_2),
         "f8959_line_3": irs_round(line_3),

@@ -22,7 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 YEARS = (2021, 2022, 2023, 2024, 2025)
 FORM = ("federal", "8959")
 LINE_KEYS = {f"f8959_line_{n}" for n in range(1, 25)}
-OUTPUT_KEYS = LINE_KEYS | {"taxpayer_name", "taxpayer_ssn"}
+OUTPUT_KEYS = LINE_KEYS | {"f8959_required", "taxpayer_name", "taxpayer_ssn"}
 
 
 class F8959DeclarationValidatesTests(unittest.TestCase):

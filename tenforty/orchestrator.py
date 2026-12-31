@@ -4898,21 +4898,16 @@ class ReturnOrchestrator:
         return form_sch_e.has_any_net_loss(scenario)
 
     def _should_emit_8959(self, scenario: Scenario, results: dict) -> bool:
-        """Emit 8959 only when the oracle says it's required (F8959_Reqd).
+        """Emit 8959 only when the computed 1040 says it's required.
 
-        Falls back to a wage-threshold heuristic if the oracle value isn't
-        available in results (e.g. tests that pass ``results={}``), using
-        the status's ``addl_medicare_threshold`` params column.
+        Falls back to the form's own rule, without self-employment income, if
+        the results don't say (e.g. tests that pass ``results={}``).
         """
-        f1040 = results.get("f1040") or {}
-        required = f1040.get("f8959_required")
-        if required is not None:
-            return bool(required)
-        from tenforty.params.federal import load as load_params
-        threshold = load_params(scenario.config.year).for_status(
-            scenario.config.filing_status).addl_medicare_threshold
-        medicare_wages = sum(w.medicare_wages for w in scenario.w2s)
-        return medicare_wages > threshold
+        required = (results.get("f1040") or {}).get("f8959_required")
+        if required is None:
+            required = form_8959.compute(
+                scenario, upstream={})["f8959_required"]
+        return bool(required)
 
     def _should_emit_sch_2(self, scenario: Scenario, results: dict) -> bool:
         """Emit Schedule 2 when the year is in the Schedule C family's year
