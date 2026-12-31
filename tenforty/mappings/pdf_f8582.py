@@ -1,7 +1,8 @@
 """PDF field mapping for IRS Form 8582 (Passive Activity Loss Limitations).
 
 Read by eye from a render of each blank with every field filled with its own
-name (2021, 2024, 2025; 2022 and 2023 have 2021's field names and positions).
+name (2021, 2024, 2025). 2022 and 2023 have 2021's field names and positions,
+except that 2023's line 3 sits a row lower, under one more row of words.
 The fields are numbered alike every year. 2024 leaves out the leading zeros,
 and 2025 names the tables "Part4" instead of "PartIV".
 
