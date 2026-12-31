@@ -1776,7 +1776,45 @@ def _passive_loss_with_unknown_magi(schedule_results) -> list[str]:
     return found
 
 
+def _materially_participating_k1s_with(s: Scenario, box: str) -> list[str]:
+    return [f"schedule_k1s[{i}] ({k1.entity_name})"
+            for i, k1 in enumerate(s.schedule_k1s)
+            if k1.material_participation and getattr(k1, box)]
+
+
 _PASSIVE_LOSS_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="material_participation_with_rental_real_estate",
+        stage="load",
+        offenders=lambda s: _materially_participating_k1s_with(
+            s, "net_rental_real_estate"),
+        message=lambda o: (
+            f"{_join(o)}: the scenario states both `material_participation: "
+            f"true` and an amount in `net_rental_real_estate`. Rental real "
+            f"estate is a passive activity even when the filer materially "
+            f"participates (26 U.S.C. 469(c)(2) and (c)(4)). The exception "
+            f"is for a real estate professional (469(c)(7)), which tenforty "
+            f"does not model, so it cannot prepare this return. Do not "
+            f"change either answer just to get past this message: an untrue "
+            f"answer can make the tax wrong."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="material_participation_with_other_rental",
+        stage="load",
+        offenders=lambda s: _materially_participating_k1s_with(
+            s, "other_net_rental"),
+        message=lambda o: (
+            f"{_join(o)}: the scenario states both `material_participation: "
+            f"true` and an amount in `other_net_rental`. tenforty cannot tell "
+            f"whether the passive loss limit applies to this rental, so it "
+            f"cannot prepare this return. Do not change either answer just "
+            f"to get past this message: an untrue answer can make the tax "
+            f"wrong."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
     # FIRST: with MAGI unknown, the allowed-loss figure the next entry reads
     # means nothing.
     ScopedRefusal(

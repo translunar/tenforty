@@ -153,7 +153,8 @@ class Form7203AttestationTests(unittest.TestCase):
     def test_net_loss_row_with_no_box_1_loss_refuses_too(self):
         for label, k1 in (
             ("box 1 zero, rental loss",
-             dataclasses.replace(_k1(0.0), net_rental_real_estate=-70.0)),
+             dataclasses.replace(_k1(0.0), net_rental_real_estate=-70.0,
+                                 material_participation=False)),
             ("box 1 income, larger other loss",
              dataclasses.replace(_k1(10.0), other_income=-80.0)),
         ):

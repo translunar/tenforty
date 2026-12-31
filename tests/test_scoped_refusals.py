@@ -164,6 +164,10 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_mid_quarter_convention::StatedModeInteractionTests::test_fires_in_exactly_that_shape",
     "unacknowledged_listed_property":
         "tests.test_listed_property_acknowledgment::ListedPropertyAcknowledgmentTests::test_personal_property_without_the_acknowledgment_refuses",
+    "material_participation_with_rental_real_estate":
+        "tests.test_material_participation_rental::RefusalTests::test_a_loss_or_income_refuses_in_every_year",
+    "material_participation_with_other_rental":
+        "tests.test_material_participation_rental::RefusalTests::test_a_loss_or_income_refuses_in_every_year",
     "passive_loss_allowance_unknown_magi":
         "tests.test_passive_loss_limitation_refusal::UnknownMagiRefusalTests::test_emit_refuses_a_results_dict_without_magi",
     "passive_loss_limitation_not_applied":
@@ -539,6 +543,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "override_with_current_year_placement",
                 "unverifiable_mid_quarter_test",
                 "unacknowledged_listed_property",
+                "material_participation_with_rental_real_estate",
+                "material_participation_with_other_rental",
                 "passive_loss_allowance_unknown_magi",
                 "passive_loss_limitation_not_applied",
                 "sch_e_line_27_prior_year_unallowed_loss",
@@ -638,6 +644,8 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
             [r.name for r in attestations._SCOPED_REFUSALS if r.whole_return],
             ["unverifiable_mid_quarter_test",
              "unacknowledged_listed_property",
+             "material_participation_with_rental_real_estate",
+             "material_participation_with_other_rental",
              "depreciation_audit_unbuildable",
              "form_1095a_tax_exempt_interest",
              "invalid_tax_exempt_interest",

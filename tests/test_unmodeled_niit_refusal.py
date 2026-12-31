@@ -182,9 +182,9 @@ class NiitCeilingTests(_NiitCase):
                 schedule_k1s=[_k1(net_long_term_capital_gain=10_000.0)]),
             "K-1 royalties": dict(schedule_k1s=[_k1(royalties=10_000.0)]),
             "K-1 rental real estate": dict(
-                schedule_k1s=[_k1(net_rental_real_estate=10_000.0)]),
+                schedule_k1s=[_k1(material_participation=False, net_rental_real_estate=10_000.0)]),
             "K-1 other rental": dict(
-                schedule_k1s=[_k1(other_net_rental=10_000.0)]),
+                schedule_k1s=[_k1(material_participation=False, other_net_rental=10_000.0)]),
             "K-1 other income": dict(
                 schedule_k1s=[_k1(other_income=10_000.0)]),
             "passive K-1 business income": dict(schedule_k1s=[_k1(
@@ -223,7 +223,8 @@ class NiitCeilingTests(_NiitCase):
                 interest, form1099_b=[_stock_sale(-50_000.0)]),
             "rental loss, other rental": dict(rental_properties=rentals),
             "K-1 rental loss, K-1 royalties": dict(schedule_k1s=[
-                _k1(net_rental_real_estate=-10_000.0, royalties=10_000.0)]),
+                _k1(material_participation=False,
+                    net_rental_real_estate=-10_000.0, royalties=10_000.0)]),
             # The loss may be on a stake in an active business.
             "stock loss, stock gain": dict(form1099_b=[
                 _stock_sale(10_000.0), _stock_sale(-50_000.0)]),
@@ -270,7 +271,8 @@ class NiitCeilingTests(_NiitCase):
         # Schedule E prints the two rental boxes as one $14 row, and 3.8% of
         # 14 is 0.53. Rounded one by one they are 6 + 7 = 13, and 0.49.
         scenario = _scenario(wages=300_000.0, schedule_k1s=[
-            _k1(net_rental_real_estate=6.40, other_net_rental=7.40)])
+            _k1(material_participation=False, net_rental_real_estate=6.40,
+                other_net_rental=7.40)])
         results = self.orch.compute_federal(scenario)
         self.assertEqual(results["sche_line41"], 14)
         self.assertEqual(results[NIIT_NOT_COMPUTED_KEY], 1)
