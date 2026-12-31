@@ -146,6 +146,10 @@ def _always(s: Scenario) -> bool:
     return True
 
 
+def _has_scorp(s: Scenario) -> bool:
+    return s.s_corp_return is not None
+
+
 def _has_scorp_large_balance_sheet(s: Scenario) -> bool:
     if s.s_corp_return is None:
         return False
@@ -196,12 +200,12 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
             "election; tenforty v1 implements only the income-tax path. For "
             "filers in no-state-income-tax states (TX, FL, WA, NV, SD, WY, "
             "AK, TN, NH) the sales-tax election is usually the correct "
-            "choice and v1 cannot produce it. Set `false` if your state "
-            "levies an income tax (the income-tax path is correct for you). "
-            "Set `true` ONLY if you are in a no-income-tax state AND you "
-            "have reviewed the consequences — v1 will then raise "
-            "NotImplementedError from Sch A compute rather than silently "
-            "overstating your deduction."
+            "choice and v1 cannot produce it. In one of those states, an "
+            "itemized return depends on the answer. Set true to go ahead without it "
+            "(line 5a then leaves out sales tax, so your deduction may be too "
+            "low and your tax too high). Set false otherwise: Schedule A "
+            "compute then refuses. In a state with an income tax, either "
+            "answer computes."
         ),
         compute_error="",
     ),
@@ -228,13 +232,13 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
             "required and must be either true or false. Schedule E Part II "
             "continuation sheets (for more than 4 K-1s) are not implemented "
             "in tenforty v1; compute will raise NotImplementedError if more "
-            "than 4 K-1s are present and this attestation is False."
+            "than 4 K-1s are present, whatever the answer."
         ),
         compute_error=(
-            "Scenario has more than 4 K-1s; Schedule E Part II continuation "
-            "is not implemented in tenforty v1. Set "
-            "`acknowledges_no_more_than_four_k1s: true` to accept that rows "
-            "beyond D will be dropped, or reduce to 4 K-1s."
+            "`acknowledges_no_more_than_four_k1s`: this return has more than "
+            "four Schedule K-1s. Schedule E Part II has room for four, and "
+            "tenforty does not print a second copy. Prepare this return "
+            "outside tenforty."
         ),
     ),
     Attestation(
@@ -300,9 +304,10 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
             "section_179_deduction and this attestation is False."
         ),
         compute_error=(
-            "K-1 reports section 179 deduction. Section 179 at the 1040 "
-            "level is not implemented in tenforty v1; set "
-            "`acknowledges_no_section_179: true` if zero is correct."
+            "`acknowledges_no_section_179` is false and a K-1 reports a "
+            "section 179 deduction, which tenforty does not take. If the K-1 "
+            "is entered wrong, correct it. Otherwise prepare this return "
+            "outside tenforty."
         ),
     ),
     Attestation(
@@ -317,10 +322,11 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
             "False."
         ),
         compute_error=(
-            "Partnership K-1 reports SE earnings. Schedule SE is not "
-            "implemented in tenforty v1; set "
-            "`acknowledges_no_partnership_se_earnings: true` only if zero "
-            "is correct."
+            "`acknowledges_no_partnership_se_earnings` is false and a "
+            "partnership K-1 reports SE earnings. tenforty does not work "
+            "out the self-employment tax on them. If the K-1 is entered "
+            "wrong, correct it. Otherwise prepare this return outside "
+            "tenforty."
         ),
     ),
     Attestation(
@@ -527,16 +533,23 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
     ),
     Attestation(
         field="acknowledges_constant_shareholder_ownership",
-        triggered_when=_never,
+        triggered_when=_has_scorp,
         load_error=(
             "Scenario config field `acknowledges_constant_shareholder_ownership` "
             "is required and must be either true or false. tenforty v1 "
             "allocates S-corp pass-through items pro rata using shareholder "
             "ownership percentages that are assumed constant for the full "
             "tax year; mid-year ownership changes (per-day allocation under "
-            "IRC §1377) are not implemented."
+            "IRC §1377) are not implemented. Set false if anyone's share "
+            "changed: compute will then refuse the 1120-S."
         ),
-        compute_error="",
+        compute_error=(
+            "`acknowledges_constant_shareholder_ownership` is false: a "
+            "shareholder's ownership changed during the year. tenforty "
+            "splits the whole year by one set of percentages, so every "
+            "Schedule K-1 could be wrong. Prepare this Form 1120-S outside "
+            "tenforty."
+        ),
     ),
     Attestation(
         field="acknowledges_no_section_1375_tax",
@@ -607,18 +620,23 @@ _FEDERAL_ATTESTATIONS: tuple[Attestation, ...] = (
     ),
     Attestation(
         field="acknowledges_no_elective_payment_election",
-        triggered_when=_never,
+        triggered_when=_has_scorp,
         load_error=(
             "Scenario config field `acknowledges_no_elective_payment_election` "
             "is required and must be either true or false. Form 3800 "
             "elective payment elections (IRC §6417) are not computed by "
-            "tenforty v1. The 2025 Form 1120-S routes any elective payment "
-            "amount to line 24d via `s_corp_return.scope_outs.refundable_credits`; "
-            "set true to affirm awareness that v1 does not compute the "
-            "election and any value supplied externally must come from a "
-            "completed Form 3800 prepared off-platform."
+            "tenforty v1. From 2023, Form 1120-S line 24d takes an elective "
+            "payment amount from `s_corp_return.payments.refundable_credits`; "
+            "set true to affirm that there is no election, or that the amount "
+            "there comes from a completed Form 3800 you will attach. Set "
+            "false otherwise: compute will then refuse the 1120-S."
         ),
-        compute_error="",
+        compute_error=(
+            "`acknowledges_no_elective_payment_election` is false: this "
+            "corporation has an elective payment election, which is worked "
+            "out on Form 3800. tenforty does not prepare that form. Prepare "
+            "this Form 1120-S outside tenforty."
+        ),
     ),
 )
 
@@ -2798,6 +2816,119 @@ _SECTION_1231_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
+# --- Other K-1 amounts the answer says are not there -----------------------
+
+def _k1s_against_no_self_employment(s: Scenario) -> list[str]:
+    # A partnership amount with the answer false has its own refusal. An S
+    # corporation K-1 has no such box, so an amount there is always wrong.
+    return [f"{k1.entity_name!r} "
+            f"({k1.partnership_self_employment_earnings:,.2f})"
+            for k1 in s.schedule_k1s
+            if k1.partnership_self_employment_earnings
+            and (k1.entity_type != EntityType.PARTNERSHIP
+                 or s.config.acknowledges_no_partnership_se_earnings is True)]
+
+
+def _k1s_against_no_section_179(s: Scenario) -> list[str]:
+    if s.config.acknowledges_no_section_179 is not True:
+        return []
+    return [f"{k1.entity_name!r} ({k1.section_179_deduction:,.2f})"
+            for k1 in s.schedule_k1s if k1.section_179_deduction]
+
+
+def _active_k1s_with_a_passive_carryforward(s: Scenario) -> list[str]:
+    # A passive K-1's carryforward goes through Form 8582, which has its own
+    # refusal.
+    return [f"{k1.entity_name!r} "
+            f"({k1.prior_year_passive_loss_carryforward:,.2f})"
+            for k1 in s.schedule_k1s
+            if k1.material_participation
+            and k1.prior_year_passive_loss_carryforward]
+
+
+def _k1s_past_the_fourth(s: Scenario) -> list[int]:
+    return [len(s.schedule_k1s)] if _more_than_four_k1s(s) else []
+
+
+# The loader refuses this too; a return built in code never meets the loader.
+_FOREIGN_ACCOUNT_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="foreign_accounts_not_supported",
+        stage="compute",
+        offenders=lambda s: (
+            ["yes"] if s.config.has_foreign_accounts is True else []),
+        message=lambda o: (
+            "foreign_accounts_not_supported: config.has_foreign_accounts is "
+            "true. tenforty does not support Schedule B Part III for a filer "
+            "with a foreign account, or FinCEN Form 114 (FBAR), so it cannot "
+            "produce this return."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
+_K1_ANSWER_REFUSALS: tuple[ScopedRefusal, ...] = (
+    ScopedRefusal(
+        name="more_than_four_k1s",
+        stage="compute",
+        offenders=_k1s_past_the_fourth,
+        message=lambda o: (
+            f"more_than_four_k1s: this return has more than four Schedule "
+            f"K-1s ({o[0]}), counting any from an S corporation computed "
+            f"here. `acknowledges_no_more_than_four_k1s` says there are not. "
+            f"Schedule E Part II has room for four, and tenforty does not "
+            f"print a second copy. Prepare this return outside tenforty."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="section_179_answers_conflict",
+        stage="compute",
+        offenders=_k1s_against_no_section_179,
+        message=lambda o: (
+            f"section_179_answers_conflict: two answers in this scenario "
+            f"conflict. `acknowledges_no_section_179` is true, but a Schedule "
+            f"K-1 shows a section 179 deduction: {_join(o)}. The return would "
+            f"leave the deduction out. If the K-1 is entered wrong, correct "
+            f"it. Otherwise prepare this return outside tenforty, which does "
+            f"not take that deduction."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="active_k1_passive_carryforward",
+        stage="compute",
+        offenders=_active_k1s_with_a_passive_carryforward,
+        message=lambda o: (
+            f"active_k1_passive_carryforward: a Schedule K-1 with material "
+            f"participation also has a passive loss carried in from earlier "
+            f"years (`prior_year_passive_loss_carryforward`): {_join(o)}. "
+            f"tenforty would leave the loss out, though some or all of it may "
+            f"be deductible this year. If either entry is wrong, correct it. "
+            f"Otherwise prepare this return outside tenforty."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="self_employment_answers_conflict",
+        stage="compute",
+        offenders=_k1s_against_no_self_employment,
+        message=lambda o: (
+            f"self_employment_answers_conflict: a Schedule K-1 shows "
+            f"self-employment earnings that this scenario says are not "
+            f"there: {_join(o)}. Either "
+            f"`acknowledges_no_partnership_se_earnings` is true, or the K-1 "
+            f"is not from a partnership. The tax would leave out the "
+            f"self-employment tax. If the K-1 is entered wrong, correct it. "
+            f"Otherwise prepare this return outside tenforty, which does not "
+            f"work out self-employment tax on a K-1."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+)
+
+
 # --- Form 1062: installments on the tax from a farmland sale ---------------
 
 def _gains_that_could_be_farmland(s: Scenario) -> list[str]:
@@ -3175,21 +3306,58 @@ _PARTICIPATION_REFUSALS: tuple[ScopedRefusal, ...] = (
 )
 
 
-# --- Sales taxed at special rates ------------------------------------------
+# --- Gains taxed at special rates ------------------------------------------
 
-def _special_rate_message(sales: Sequence[tuple[str, bool]]) -> str:
+_FUND_GAIN_PARTS = {
+    "unrecaptured_section_1250_gain": "2b", "section_1202_gain": "2c",
+    "collectibles_gain": "2d"}
+
+
+def _unusable_special_rate_amounts(s: Scenario) -> list[str]:
+    found = []
+    entries = [
+        *((f"form1099_div[{i}] ({f.payer!r})", f, tuple(_FUND_GAIN_PARTS))
+          for i, f in enumerate(s.form1099_div)),
+        # Collectibles are a "gain (loss)" on a K-1, so that may be negative.
+        *((f"schedule_k1s[{i}] ({k.entity_name!r})", k, (
+            "unrecaptured_section_1250_gain", "collectibles_gain"))
+          for i, k in enumerate(s.schedule_k1s))]
+    for label, entry, fields in entries:
+        for field in fields:
+            amount = getattr(entry, field)
+            if amount is None:
+                continue
+            if (isinstance(amount, bool)
+                    or not isinstance(amount, (int, float))
+                    or not math.isfinite(amount)):
+                found.append(f"{label} has `{field}` {amount!r}, which is "
+                             f"not a number")
+            elif amount < 0 and not (
+                    label.startswith("schedule_k1s")
+                    and field == "collectibles_gain"):
+                found.append(f"{label} has `{field}` {amount!r}, which is "
+                             f"below zero")
+            elif (label.startswith("form1099_div")
+                  and amount > entry.capital_gain_distributions):
+                found.append(f"{label} has `{field}` {amount!r}, more than "
+                             f"its `capital_gain_distributions`; box "
+                             f"{_FUND_GAIN_PARTS[field]} is part of box 2a")
+    return found
+
+
+def _special_rate_message(gains: Sequence[tuple[str, bool]]) -> str:
     message = (
-        f"This return has a gain taxed at a special rate: form1099_b "
-        f"{_join([repr(name) for name, _ in sales])}. Its tax comes from the "
+        f"This return has a gain taxed at a special rate: "
+        f"{_join([name for name, _ in gains])}. Its tax comes from the "
         f"Schedule D Tax Worksheet, which tenforty does not calculate, so the "
         f"tax could be too low. ")
-    if any(is_1250 for _, is_1250 in sales):
+    if any(is_1250_sale for _, is_1250_sale in gains):
         message += (
             "Section 1250 gain should also come from Form 4797, which "
             "tenforty does not support. ")
     return message + (
-        "Prepare this return another way. Do not remove a true flag to get "
-        "past this.")
+        "Prepare this return another way. Do not remove a true flag or a "
+        "correct amount to get past this.")
 
 
 # Asked by name from forms/sch_d, before a result exists.
@@ -3197,9 +3365,41 @@ _SPECIAL_RATE_REFUSALS: tuple[ScopedRefusal, ...] = (
     ScopedRefusal(
         name="schedule_d_special_rate_gain",
         stage="schedules",
-        offenders=lambda r: r.get("sch_d", {}).get("special_rate_sales", []),
+        offenders=lambda r: r.get("sch_d", {}).get("special_rate_gains", []),
         message=_special_rate_message,
         exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="fund_section_1202_gain",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_d", {}).get("section_1202_gains", []),
+        message=lambda o: (
+            f"The 1099-DIV from {_join([repr(name) for name in o])} reports "
+            f"section 1202 gain (box 2c, `section_1202_gain`). Part of it may "
+            f"be excluded from income and the rest may be taxed at 28%. "
+            f"tenforty calculates neither, so the tax could be wrong. Prepare "
+            f"this return another way."),
+        exception=NotImplementedError,
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="special_rate_gain_unanswered",
+        stage="schedules",
+        offenders=lambda r: r.get("sch_d", {}).get(
+            "special_rate_unanswered", []),
+        message=lambda o: (
+            f"special_rate_gain_unanswered: part of a capital gain can be "
+            f"taxed at a higher rate, and the return does not say whether any "
+            f"of this one is. Look at {'; '.join(o)}. Enter each amount, or 0 "
+            f"if it is blank."),
+        whole_return=True,
+    ),
+    ScopedRefusal(
+        name="special_rate_amount_unusable",
+        stage="load",
+        offenders=_unusable_special_rate_amounts,
+        message=lambda o: f"{'; '.join(o)}. Copy the amount from the form.",
         whole_return=True,
     ),
 )
@@ -3480,8 +3680,10 @@ _SCOPED_REFUSALS: tuple[ScopedRefusal, ...] = (
     + _DEPRECIATION_AUDIT_REFUSALS + _TAX_EXEMPT_INTEREST_REFUSALS
     + _EIC_REFUSALS
     + _WORK_AUTHORIZATION_REFUSALS
+    + _FOREIGN_ACCOUNT_REFUSALS
     + _FOREIGN_TRUST_REFUSALS
     + _SECTION_1231_REFUSALS
+    + _K1_ANSWER_REFUSALS
     + _FORM_1062_REFUSALS
     + _PREMIUM_CREDIT_REFUSALS
     + _STATE_REFUND_REFUSALS

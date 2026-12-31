@@ -54,6 +54,8 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_mortgage_insurance::QuestionTests::test_unanswered",
     "mortgage_insurance_premiums_not_qualifying":
         "tests.test_mortgage_insurance::QuestionTests::test_not_qualifying",
+    "foreign_accounts_not_supported":
+        "tests.test_ignored_answers::ForeignAccountTests::test_yes_refuses_a_return_built_in_code",
     "foreign_trust_answer_unusable":
         "tests.test_foreign_trust_question::LoadTests::test_only_true_or_false_is_an_answer",
     "foreign_trust_not_answered":
@@ -62,6 +64,14 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_foreign_trust_question::LoadTests::test_yes_refuses",
     "section_1231_answers_conflict":
         "tests.test_form_1062_question::Section1231ConflictTests::test_the_two_answers_conflict",
+    "more_than_four_k1s":
+        "tests.test_ignored_answers::MoreThanFourK1sTests::test_five_refuse_whatever_the_answer",
+    "section_179_answers_conflict":
+        "tests.test_ignored_answers::Section179Tests::test_yes_with_an_amount_names_the_conflict",
+    "self_employment_answers_conflict":
+        "tests.test_ignored_answers::SelfEmploymentTests::test_yes_with_an_amount_names_the_conflict",
+    "active_k1_passive_carryforward":
+        "tests.test_ignored_answers::PassiveCarryforwardTests::test_an_active_k1_with_one_is_refused",
     "form_1062_election_not_ruled_out":
         "tests.test_form_1062_question::Form1062Tests::test_each_possible_farmland_gain_asks",
     "work_authorization_answer_unusable":
@@ -98,6 +108,12 @@ FIRING_PROOFS: dict[str, str] = {
         "tests.test_qbi_minimum_deduction::WholeReturnTests::test_an_unanswered_schedule_c_refuses",
     "schedule_d_special_rate_gain":
         "tests.test_special_rate_sales::SpecialRateSaleTests::test_a_whole_return_refuses_every_year",
+    "fund_section_1202_gain":
+        "tests.test_special_rate_fund_and_k1_gains::AmountTests::test_section_1202_gain_refuses_even_when_losses_exceed_it",
+    "special_rate_gain_unanswered":
+        "tests.test_special_rate_fund_and_k1_gains::QuestionTests::test_an_unanswered_fund_gain_refuses_every_year",
+    "special_rate_amount_unusable":
+        "tests.test_special_rate_fund_and_k1_gains::LoadTests::test_an_unusable_amount_refuses_naming_field_and_source",
     "schedule_c_not_materially_participating":
         "tests.test_material_participation::ScheduleCTests::test_no_refuses_at_load_in_every_year",
     "form_1095a_tax_exempt_interest":
@@ -575,10 +591,15 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "invalid_tax_exempt_interest",
                 "declines_eic_wrong_year",
                 "work_authorization_answer_unusable",
+                "foreign_accounts_not_supported",
                 "foreign_trust_answer_unusable",
                 "foreign_trust_not_answered",
                 "foreign_trust_not_supported",
                 "section_1231_answers_conflict",
+                "more_than_four_k1s",
+                "section_179_answers_conflict",
+                "active_k1_passive_carryforward",
+                "self_employment_answers_conflict",
                 "form_1062_election_not_ruled_out",
                 "ptc_answer_wrong_year",
                 "ptc_below_poverty_line",
@@ -592,6 +613,9 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
                 "schedule_c_loss_participation_unanswered",
                 "qbi_minimum_participation_unanswered",
                 "schedule_d_special_rate_gain",
+                "fund_section_1202_gain",
+                "special_rate_gain_unanswered",
+                "special_rate_amount_unusable",
                 "charitable_carryover_not_modeled",
                 "charitable_gift_kinds_unanswered",
                 "charitable_gifts_not_all_cash",
@@ -619,10 +643,15 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "invalid_tax_exempt_interest",
              "declines_eic_wrong_year",
              "work_authorization_answer_unusable",
+             "foreign_accounts_not_supported",
              "foreign_trust_answer_unusable",
              "foreign_trust_not_answered",
              "foreign_trust_not_supported",
              "section_1231_answers_conflict",
+             "more_than_four_k1s",
+             "section_179_answers_conflict",
+             "active_k1_passive_carryforward",
+             "self_employment_answers_conflict",
              "form_1062_election_not_ruled_out",
              "ptc_answer_wrong_year",
              "ptc_below_poverty_line",
@@ -632,6 +661,9 @@ class ScopedRefusalRegistryTests(unittest.TestCase):
              "opportunity_fund_answer_unusable",
              "opportunity_fund_disposition",
              "schedule_d_special_rate_gain",
+             "fund_section_1202_gain",
+             "special_rate_gain_unanswered",
+             "special_rate_amount_unusable",
              "charitable_carryover_not_modeled",
              "charitable_gift_kinds_unanswered",
              "charitable_gifts_not_all_cash",

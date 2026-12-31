@@ -19,10 +19,12 @@ from tenforty.mappings.pdf_sch_d import PdfSchD
 from tenforty.models import AmendmentCase, Form1099DIV
 from tenforty.orchestrator import ReturnOrchestrator
 from tests.fixtures.spine_battery import build_qbi_k1_deduction
-from tests.helpers import SPREADSHEETS_DIR
+from tests.helpers import (
+    NO_SPECIAL_RATE_FUND_GAIN, NO_SPECIAL_RATE_K1_GAIN, SPREADSHEETS_DIR)
 
 _FUND = Form1099DIV(payer="Synthetic Fund", ordinary_dividends=0.0,
-                    capital_gain_distributions=4_000.0)
+                    capital_gain_distributions=4_000.0,
+                    **NO_SPECIAL_RATE_FUND_GAIN)
 
 
 def _return(year, *gains, funds=()):
@@ -35,7 +37,8 @@ def _return(year, *gains, funds=()):
         schedule_k1s=[dataclasses.replace(
             base.schedule_k1s[0], entity_name=f"Synthetic S-Corp {n}",
             net_short_term_capital_gain=float(short),
-            net_long_term_capital_gain=float(long))
+            net_long_term_capital_gain=float(long),
+            **NO_SPECIAL_RATE_K1_GAIN)
             for n, (short, long) in enumerate(gains)],
         form1099_div=list(funds))
 

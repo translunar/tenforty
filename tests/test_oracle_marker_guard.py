@@ -20,6 +20,9 @@ TESTS_DIR = REPO_ROOT / "tests"
 # and justified.
 _MOCKED_ENGINE_ALLOWLIST = {
     "test_oracle_engine.py",  # patches subprocess.run; no real soffice
+    # Replaces the engine's compute with one that raises; the return must
+    # refuse before reaching it.
+    "test_special_rate_fund_and_k1_gains.py",
     # Answer cache: every test patches subprocess.run and stubs the recalculation
     # phases; the one real _recalculate call runs under a guard spy that raises
     # before the launch, so no real soffice is ever invoked.

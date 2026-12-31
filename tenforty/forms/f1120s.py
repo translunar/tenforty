@@ -29,7 +29,9 @@ from tenforty.filing.statement_other_deductions import (
     other_deductions_footing_problem,
 )
 from tenforty.rounding import irs_round
-from tenforty.years import f1120s_other_deductions_line
+from tenforty.years import (
+    SCORP_ELECTIVE_PAYMENT_FIRST_YEAR, f1120s_other_deductions_line,
+)
 
 
 # `int` (not `float`) values: each entry is the rounded form of 0.0 per
@@ -109,6 +111,30 @@ def _compute_income(r: SCorpReturn) -> dict:
     }
 
 
+def _attach_by_hand(lines: dict) -> tuple[str, ...]:
+    """Forms the printed 1120-S tells the filer to attach that tenforty does
+    not produce. The wording on lines 2 and 7 is the same on every year's
+    form; line 24d is there from 2023."""
+    notes = []
+    if lines["f1120s_cost_of_goods_sold"]:
+        notes.append(
+            "Form 1125-A (Cost of Goods Sold): Form 1120-S line 2 has an "
+            "amount and says to attach it. tenforty does not produce it.")
+    if lines["f1120s_compensation_of_officers"]:
+        notes.append(
+            "Form 1125-E (Compensation of Officers): Form 1120-S line 7 has "
+            "an amount and says \"see instructions--attach Form 1125-E\". "
+            "Check that year's instructions for whether this corporation "
+            "needs it. tenforty does not produce it.")
+    if lines["f1120s_refundable_credits"]:
+        notes.append(
+            "Form 3800 (General Business Credit): Form 1120-S line 24d has "
+            "an elective payment election amount, which comes from Form "
+            "3800. Attach the completed Form 3800 the amount came from. "
+            "tenforty does not produce it.")
+    return tuple(notes)
+
+
 def _compute_deductions(r: SCorpReturn, income: dict) -> dict:
     """Form 1120-S Deductions section (lines 7-21; 7-22 from 2023).
 
@@ -184,7 +210,8 @@ def _compute_total_tax(r: SCorpReturn) -> dict:
     }
 
 
-def _compute_payments_and_balance(r: SCorpReturn, total_tax: dict) -> dict:
+def _compute_payments_and_balance(
+        r: SCorpReturn, total_tax: dict, year: int) -> dict:
     """Form 1120-S Payments (line 23a-23e) + balance (line 24 / 26)
     + line 25 / line 27 placeholders.
 
@@ -196,6 +223,14 @@ def _compute_payments_and_balance(r: SCorpReturn, total_tax: dict) -> dict:
     out of scope for v1).
     """
     p = r.payments
+    if p.refundable_credits and year < SCORP_ELECTIVE_PAYMENT_FIRST_YEAR:
+        raise NotImplementedError(
+            f"`s_corp_return.payments.refundable_credits` is "
+            f"{p.refundable_credits:,.2f}, but the {year} Form 1120-S has no "
+            f"line for it. It would raise total payments and the refund with "
+            f"nothing on the form to show why. Set it to 0 or prepare this "
+            f"return outside tenforty."
+        )
     line_23a = irs_round(p.estimated_tax_payments)
     line_23b = irs_round(p.prior_year_overpayment_credited)
     line_23c = irs_round(p.tax_deposited_with_7004)
@@ -538,13 +573,17 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     deductions = _compute_deductions(r, income)
     total_tax = _compute_total_tax(r)
     schedule_k = _compute_schedule_k(deductions, r)
+    payments = _compute_payments_and_balance(
+        r, total_tax, scenario.config.year)
     return {
         **income,
         **deductions,
         **total_tax,
-        **_compute_payments_and_balance(r, total_tax),
+        **payments,
         **_compute_schedule_b(r),
         **schedule_k,
+        "f1120s_attach_by_hand": _attach_by_hand(
+            {**income, **deductions, **payments}),
         "f1120s_sch_k1_allocations":
             _compute_schedule_k1_allocations(r, schedule_k),
     }

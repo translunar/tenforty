@@ -42,7 +42,8 @@ from tenforty.models import (
 from tenforty.orchestrator import ReturnOrchestrator, _k1_positive_income
 from tenforty.params.federal import load as load_federal_params
 
-from tests.helpers import make_k1_scenario, make_simple_scenario
+from tests.helpers import (
+    NO_SPECIAL_RATE_K1_GAIN, make_k1_scenario, make_simple_scenario)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -386,7 +387,7 @@ def _hand_authored_k1(
         entity_ein="00-0000000",
         entity_type="s_corp",
         material_participation=True,
-        **income,
+        **{**NO_SPECIAL_RATE_K1_GAIN, **income},
     )
 
 

@@ -23,6 +23,8 @@ _EXPECTED_SCORP_FIELDS = frozenset({
 # only at load time. The runtime-triggered ones must have non-empty
 # compute_error.
 _RUNTIME_TRIGGERED_SCORP_FIELDS = frozenset({
+    "acknowledges_constant_shareholder_ownership",
+    "acknowledges_no_elective_payment_election",
     "acknowledges_no_1120s_schedule_l_needed",
     "acknowledges_no_1120s_schedule_m_needed",
     "acknowledges_no_section_1375_tax",

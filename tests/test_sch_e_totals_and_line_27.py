@@ -444,18 +444,20 @@ class Line27YesRefusalTests(_EmitCase):
     separate-line treatment, which is not produced: the emit refuses."""
 
     def test_nonpassive_k1_carryforward_refuses_the_emit(self):
-        # A carryforward on a materially-participating K-1 is dropped by
-        # compute (it never enters Form 8582), so the numbers compute and the
-        # return reaches the emit -- where line 27 could only be answered Yes.
+        # Compute refuses first (active_k1_passive_carryforward); the emit
+        # refusal stands behind it.
         clean = _scenario(k1s=[_k1()])
         self.orch._federal_individual_emit_specs(
             clean, self.orch.compute_federal(clean))  # twin: emits
         carrying = _scenario(k1s=[_k1(
             prior_year_passive_loss_carryforward=3_000.0)])
-        results = self.orch.compute_federal(carrying)  # compute still runs
+        with self.assertRaisesRegex(
+                NotImplementedError, "active_k1_passive_carryforward"):
+            self.orch.compute_federal(carrying)
         with self.assertRaisesRegex(
                 NotImplementedError, r"Schedule E line 27.*'Fake S-Corp Inc'"):
-            self.orch._federal_individual_emit_specs(carrying, results)
+            self.orch._federal_individual_emit_specs(
+                carrying, self.orch.compute_federal(clean))
 
     def test_passive_k1_carryforward_is_stopped_earlier_at_compute(self):
         # On a PASSIVE K-1 the carryforward enters Form 8582, whose result is
@@ -476,7 +478,6 @@ class Line27YesRefusalTests(_EmitCase):
         carrying = _scenario(k1s=[_k1(
             prior_year_passive_loss_carryforward=3_000.0)])
         enforce_scoped_refusals(carrying, "load")
-        enforce_scoped_refusals(carrying, "compute")
         with self.assertRaisesRegex(NotImplementedError, r"Schedule E line 27"):
             enforce_scoped_refusals(carrying, "emit")
         enforce_scoped_refusals(_scenario(k1s=[_k1()]), "emit")
@@ -486,7 +487,8 @@ class Line27YesRefusalTests(_EmitCase):
             with self.subTest(year=year):
                 carrying = _scenario(year, k1s=[_k1(
                     prior_year_passive_loss_carryforward=3_000.0)])
-                results = self.orch.compute_federal(carrying)
+                results = self.orch.compute_federal(
+                    _scenario(year, k1s=[_k1()]))
                 with self.assertRaisesRegex(
                         NotImplementedError, r"Schedule E line 27"):
                     self.orch._federal_individual_emit_specs(carrying, results)

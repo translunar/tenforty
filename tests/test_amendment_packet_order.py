@@ -22,7 +22,7 @@ from tenforty.models import (
 from tenforty.orchestrator import ReturnOrchestrator
 from tests.fixtures.spine_battery import (
     build_canonical_wage_investment_rental, build_wages_only)
-from tests.helpers import REPO_ROOT
+from tests.helpers import NO_SPECIAL_RATE_FUND_GAIN, REPO_ROOT
 
 FEDERAL = REPO_ROOT / "pdfs" / "federal"
 # Emitted key -> template file name.
@@ -125,7 +125,8 @@ class AmendedPacketTests(unittest.TestCase):
                     form1099_int=[Form1099INT(
                         payer="Synthetic Bank", interest=3_000.0)],
                     form1099_div=[dataclasses.replace(
-                        f, capital_gain_distributions=700.0)
+                        f, capital_gain_distributions=700.0,
+                        **NO_SPECIAL_RATE_FUND_GAIN)
                         for f in original.form1099_div],
                     schedule_c_businesses=[ScheduleCBusiness(
                         description="Example Route", business_code="541990",

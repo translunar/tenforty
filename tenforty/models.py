@@ -93,6 +93,11 @@ class Form1099DIV:
     # Box 12 (box 11 on the 2021 form); not part of box 1a. See
     # tenforty.tax_exempt_interest.
     exempt_interest_dividends: float = 0.0
+    # Boxes 2b, 2c and 2d. None means not answered, which is not zero: see
+    # forms/sch_d.
+    unrecaptured_section_1250_gain: float | None = None
+    section_1202_gain: float | None = None
+    collectibles_gain: float | None = None
 
 
 _LOT_ADJUSTMENT_FIELDS: tuple[str, ...] = (
@@ -198,6 +203,10 @@ class ScheduleK1:
     # `material_participation` is then an assumption, and must not support the
     # QBI minimum deduction. A K-1 entered by hand always states it.
     material_participation_stated: bool = True
+    # The parts of the K-1's gain taxed at special rates. None means not
+    # answered, which is not zero: see forms/sch_d. Collectibles can be a loss.
+    collectibles_gain: float | None = None
+    unrecaptured_section_1250_gain: float | None = None
 
     def __post_init__(self) -> None:
         # YAML loaders yield plain strings; coerce to the typed enum so all
@@ -800,9 +809,8 @@ class TaxReturnConfig:
     # Form 3800 elective payment election (IRC §6417) is out of scope; v1
     # does not compute or claim elective payment elections. Required at
     # load time so the user affirms awareness — the value reaches the PDF
-    # via line 24d only when supplied externally on
-    # `s_corp_return.scope_outs.refundable_credits` (mirroring §1374 /
-    # §1375 caller-supplied amounts).
+    # via line 24d (2023 and later) only when supplied externally on
+    # `s_corp_return.payments.refundable_credits`. False refuses the 1120-S.
     acknowledges_no_elective_payment_election: bool | None = None
     # --- CA-specific scope-out attestations (11 unconditional) ---
     acknowledges_no_540nr_filing: bool | None = None

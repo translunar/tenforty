@@ -2520,6 +2520,24 @@ class ReturnOrchestrator:
                 f"tenforty has not wired for that line. Refusing rather than "
                 f"leave the interest off the return.")
 
+        # FAIL-CLOSED: the workbook is never handed the special-rate part of a
+        # fund's or a K-1's gain. Schedule D asks about it, or refuses.
+        if any(getattr(entry, field, None)
+               for entry in (*effective_scenario.form1099_div,
+                             *effective_scenario.schedule_k1s)
+               for field in (
+                   "capital_gain_distributions", "net_long_term_capital_gain",
+                   "section_1231_gain", "unrecaptured_section_1250_gain",
+                   "section_1202_gain", "collectibles_gain")):
+            upstream: UpstreamState = {}
+            if self._should_emit_sch_e_part_ii(effective_scenario):
+                _, upstream["k1_fanout"] = form_sch_e_part_ii.compute(
+                    effective_scenario, upstream={})
+            if self._should_compute_8949(effective_scenario):
+                upstream["f8949"] = form_f8949.compute(
+                    effective_scenario, upstream)
+            form_sch_d.compute(effective_scenario, upstream=upstream)
+
         year = effective_scenario.config.year
         spreadsheet = self.spreadsheets_dir / "federal" / str(year) / "1040.xlsx"
         if not spreadsheet.exists():

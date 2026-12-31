@@ -14,7 +14,8 @@ from tenforty.models import (
     EntityType, Form1099B, Form1099DIV, ScheduleK1,
 )
 from tenforty.orchestrator import ReturnOrchestrator
-from tests.helpers import SPREADSHEETS_DIR
+from tests.helpers import (
+    NO_SPECIAL_RATE_FUND_GAIN, NO_SPECIAL_RATE_K1_GAIN, SPREADSHEETS_DIR)
 from tests.synthetic_year_2026 import synthetic_2026
 from tests.test_eic_2026_refusal import _scenario
 
@@ -34,7 +35,7 @@ def _k1(**amounts):
     return ScheduleK1(
         entity_name="Synthetic Farm LP", entity_ein="00-0000000",
         entity_type=EntityType.PARTNERSHIP, material_participation=True,
-        **amounts)
+        **NO_SPECIAL_RATE_K1_GAIN, **amounts)
 
 
 # Every shape that asks the question.
@@ -55,7 +56,8 @@ NOT_ASKED = {
         _lot(basis_reported_to_irs=False, cost_basis=70_000.0)]},
     "fund distribution": {"form1099_div": [Form1099DIV(
         payer="Synthetic Fund", ordinary_dividends=0.0,
-        capital_gain_distributions=4_000.0)]},
+        capital_gain_distributions=4_000.0,
+        **NO_SPECIAL_RATE_FUND_GAIN)]},
     "K-1 short-term gain":
         {"schedule_k1s": [_k1(net_short_term_capital_gain=9_000.0)]},
     "K-1 long-term loss":

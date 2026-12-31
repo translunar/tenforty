@@ -34,7 +34,8 @@ from tenforty.orchestrator import (
 )
 from tests._ca_emit_helpers import emit_ca, make_ca_scenario
 from tests.fixtures.spine_battery import _battery_config, _w2, battery_for
-from tests.helpers import REPO_ROOT
+from tests.helpers import (
+    NO_SPECIAL_RATE_FUND_GAIN, NO_SPECIAL_RATE_K1_GAIN, REPO_ROOT)
 
 _YEAR = 2025
 _S = FilingStatus.SINGLE
@@ -73,7 +74,7 @@ def _interest(amount):
 
 
 def _k1(**boxes):
-    boxes.setdefault("material_participation", True)
+    boxes = {"material_participation": True, **NO_SPECIAL_RATE_K1_GAIN, **boxes}
     return ScheduleK1(
         entity_name="Synthetic S-Corp Inc", entity_ein="00-0000000",
         entity_type=EntityType.S_CORP, **boxes)
@@ -164,7 +165,8 @@ class NiitCeilingTests(_NiitCase):
                 payer="Synthetic Fund", ordinary_dividends=10_000.0)]),
             "capital gain distributions": dict(form1099_div=[Form1099DIV(
                 payer="Synthetic Fund", ordinary_dividends=0.0,
-                capital_gain_distributions=10_000.0)]),
+                capital_gain_distributions=10_000.0,
+                **NO_SPECIAL_RATE_FUND_GAIN)]),
             "long-term gain": dict(form1099_b=[_stock_sale(10_000.0)]),
             "short-term gain": dict(
                 form1099_b=[_stock_sale(10_000.0, short_term=True)]),
