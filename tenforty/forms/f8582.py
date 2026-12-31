@@ -91,21 +91,29 @@ def _rental_nets(
     return out
 
 
-def _agi_for_line_6(scenario: Scenario, f1040: dict) -> float:
-    """Adjusted gross income without the deductible part of self-employment
-    tax, one of the items the line 6 instructions leave out of modified AGI.
-    tenforty has no other item on their list: it takes no IRA or student loan
-    interest deduction and no social security benefits. The passive loss, also
-    on the list, is added back where the net is known.
+# Schedule 1 deductions that the line 6 instructions leave out of modified AGI.
+# 26 U.S.C. 469(i)(3)(E) names the IRA and student loan interest deductions but
+# NOT the deductible part of self-employment tax. The instructions do, and they
+# decide what goes on the line: do not drop it to match the statute. Adding it
+# back can only make the allowance smaller.
+DEDUCTIONS_ADDED_BACK = (
+    "sch_1_line_15_se_tax",
+    "sch_1_line_20_ira",                        # always 0 today
+    "sch_1_line_21_student_loan_interest",      # always 0 today
+)
 
-    26 U.S.C. 469(i)(3)(E) does not name the self-employment tax deduction. The
-    instructions are followed; the allowance can only be smaller for it."""
-    key = "sch_1_line_15_se_tax"
-    if scenario.schedule_c_businesses and key not in f1040:
+
+def _agi_for_line_6(scenario: Scenario, f1040: dict) -> float:
+    """Adjusted gross income before the deductions modified AGI leaves out. The
+    passive loss, also left out, is added back where the net is known. tenforty
+    supports no other item on the instructions' list."""
+    if (scenario.schedule_c_businesses
+            and "sch_1_line_15_se_tax" not in f1040):
         raise KeyError(
-            f"Form 8582 line 6: the Form 1040 result carries no {key!r} on a "
-            f"return with a Schedule C.")
-    return float(f1040["magi"] + (f1040.get(key) or 0))
+            "Form 8582 line 6: the Form 1040 result carries no "
+            "'sch_1_line_15_se_tax' on a return with a Schedule C.")
+    return float(f1040["magi"] + sum(
+        f1040.get(key) or 0 for key in DEDUCTIONS_ADDED_BACK))
 
 
 def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
