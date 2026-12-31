@@ -1,0 +1,863 @@
+taxpayer_name:
+  kind: caption
+  words: Name(s) shown on return
+  side: above
+taxpayer_ssn:
+  kind: caption
+  words: Identifying number
+  side: above
+f8582_line_1a_activities_with_income:
+  kind: line
+  line: 1a
+  words: Activities with net income (enter the amount from
+  part: 2024 Passive Activity Loss
+f8582_line_1b_activities_with_loss:
+  kind: line
+  line: 1b
+  words: Activities with net loss (enter the amount from
+  part: 2024 Passive Activity Loss
+f8582_line_1c_prior_year_unallowed_loss:
+  kind: line
+  line: 1c
+  words: Prior years’ unallowed losses (enter the amount from
+  part: 2024 Passive Activity Loss
+f8582_line_1d_combine:
+  kind: line
+  line: 1d
+  words: Combine lines 1a, 1b, and 1c
+  part: 2024 Passive Activity Loss
+f8582_other_income:
+  kind: line
+  line: 2a
+  words: Activities with net income (enter the amount from
+  part: 2024 Passive Activity Loss
+f8582_other_loss:
+  kind: line
+  line: 2b
+  words: Activities with net loss (enter the amount from
+  part: 2024 Passive Activity Loss
+f8582_other_prior_year_unallowed_loss:
+  kind: line
+  line: 2c
+  words: Prior years’ unallowed losses (enter the amount from
+  part: 2024 Passive Activity Loss
+f8582_other_combine:
+  kind: line
+  line: 2d
+  words: Combine lines 2a, 2b, and 2c
+  part: 2024 Passive Activity Loss
+f8582_overall_gain_or_loss:
+  kind: line
+  line: '3'
+  words: Combine lines 1d and 2d and subtract any
+  part: 2024 Passive Activity Loss
+f8582_loss_for_allowance:
+  kind: line
+  line: '4'
+  words: Enter the smaller of the loss on line
+  part: Special Allowance for Rental Real Estate Activities With Active Participation
+f8582_allowance_income_ceiling:
+  kind: line
+  line: '5'
+  words: Enter $150,000. If married filing separately, see instructions
+  part: Special Allowance for Rental Real Estate Activities With Active Participation
+f8582_modified_agi:
+  kind: line
+  line: '6'
+  words: Enter modified adjusted gross income, but not less
+  part: Special Allowance for Rental Real Estate Activities With Active Participation
+f8582_income_below_ceiling:
+  kind: line
+  line: '7'
+  words: Subtract line 6 from line 5
+  part: Special Allowance for Rental Real Estate Activities With Active Participation
+f8582_allowance_limit:
+  kind: line
+  line: '8'
+  words: Multiply line 7 by 50% (0.50). Do not
+  part: Special Allowance for Rental Real Estate Activities With Active Participation
+f8582_special_allowance_printed:
+  kind: line
+  line: '9'
+  words: Enter the smaller of line 4 or line
+  part: Special Allowance for Rental Real Estate Activities With Active Participation
+f8582_total_income:
+  kind: line
+  line: '10'
+  words: Add the income, if any, on lines 1a
+  part: Total Losses Allowed
+f8582_line_11_allowed_loss:
+  kind: line
+  line: '11'
+  words: Total losses allowed from all passive activities for
+  part: Total Losses Allowed
+rental_1_name:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: Name of activity
+  row: '1'
+rental_1_income:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (a) Net income (line 1a)
+  row: '1'
+rental_1_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (b) Net loss (line 1b)
+  row: '1'
+rental_1_prior_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (c) Unallowed loss (line 1c)
+  row: '1'
+rental_1_overall_gain:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (d) Gain
+  row: '1'
+rental_1_overall_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (e) Loss
+  row: '1'
+rental_2_name:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: Name of activity
+  row: '2'
+rental_2_income:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (a) Net income (line 1a)
+  row: '2'
+rental_2_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (b) Net loss (line 1b)
+  row: '2'
+rental_2_prior_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (c) Unallowed loss (line 1c)
+  row: '2'
+rental_2_overall_gain:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (d) Gain
+  row: '2'
+rental_2_overall_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (e) Loss
+  row: '2'
+rental_3_name:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: Name of activity
+  row: '3'
+rental_3_income:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (a) Net income (line 1a)
+  row: '3'
+rental_3_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (b) Net loss (line 1b)
+  row: '3'
+rental_3_prior_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (c) Unallowed loss (line 1c)
+  row: '3'
+rental_3_overall_gain:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (d) Gain
+  row: '3'
+rental_3_overall_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (e) Loss
+  row: '3'
+rental_4_name:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: Name of activity
+  row: '4'
+rental_4_income:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (a) Net income (line 1a)
+  row: '4'
+rental_4_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (b) Net loss (line 1b)
+  row: '4'
+rental_4_prior_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (c) Unallowed loss (line 1c)
+  row: '4'
+rental_4_overall_gain:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (d) Gain
+  row: '4'
+rental_4_overall_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (e) Loss
+  row: '4'
+rental_5_name:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: Name of activity
+  row: '5'
+rental_5_income:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (a) Net income (line 1a)
+  row: '5'
+rental_5_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (b) Net loss (line 1b)
+  row: '5'
+rental_5_prior_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (c) Unallowed loss (line 1c)
+  row: '5'
+rental_5_overall_gain:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (d) Gain
+  row: '5'
+rental_5_overall_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (e) Loss
+  row: '5'
+rental_total_income:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (a) Net income (line 1a)
+  row: Total
+rental_total_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (b) Net loss (line 1b)
+  row: Total
+rental_total_prior_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 1a, 1b, and 1c.
+  column: (c) Unallowed loss (line 1c)
+  row: Total
+other_1_name:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: Name of activity
+  row: '1'
+other_1_income:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (a) Net income (line 2a)
+  row: '1'
+other_1_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (b) Net loss (line 2b)
+  row: '1'
+other_1_prior_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (c) Unallowed loss (line 2c)
+  row: '1'
+other_1_overall_gain:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (d) Gain
+  row: '1'
+other_1_overall_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (e) Loss
+  row: '1'
+other_2_name:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: Name of activity
+  row: '2'
+other_2_income:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (a) Net income (line 2a)
+  row: '2'
+other_2_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (b) Net loss (line 2b)
+  row: '2'
+other_2_prior_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (c) Unallowed loss (line 2c)
+  row: '2'
+other_2_overall_gain:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (d) Gain
+  row: '2'
+other_2_overall_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (e) Loss
+  row: '2'
+other_3_name:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: Name of activity
+  row: '3'
+other_3_income:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (a) Net income (line 2a)
+  row: '3'
+other_3_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (b) Net loss (line 2b)
+  row: '3'
+other_3_prior_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (c) Unallowed loss (line 2c)
+  row: '3'
+other_3_overall_gain:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (d) Gain
+  row: '3'
+other_3_overall_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (e) Loss
+  row: '3'
+other_4_name:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: Name of activity
+  row: '4'
+other_4_income:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (a) Net income (line 2a)
+  row: '4'
+other_4_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (b) Net loss (line 2b)
+  row: '4'
+other_4_prior_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (c) Unallowed loss (line 2c)
+  row: '4'
+other_4_overall_gain:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (d) Gain
+  row: '4'
+other_4_overall_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (e) Loss
+  row: '4'
+other_5_name:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: Name of activity
+  row: '5'
+other_5_income:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (a) Net income (line 2a)
+  row: '5'
+other_5_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (b) Net loss (line 2b)
+  row: '5'
+other_5_prior_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (c) Unallowed loss (line 2c)
+  row: '5'
+other_5_overall_gain:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (d) Gain
+  row: '5'
+other_5_overall_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (e) Loss
+  row: '5'
+other_total_income:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (a) Net income (line 2a)
+  row: Total
+other_total_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (b) Net loss (line 2b)
+  row: Total
+other_total_prior_loss:
+  kind: grid
+  part: Complete This Part Before Part I, Lines 2a, 2b, and 2c.
+  column: (c) Unallowed loss (line 2c)
+  row: Total
+allowance_1_name:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: Name of activity
+  row: '1'
+allowance_1_reported_on:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '1'
+allowance_1_loss:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (a) Loss
+  row: '1'
+allowance_1_ratio:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (b) Ratio
+  row: '1'
+allowance_1_share:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (c) Special allowance
+  row: '1'
+allowance_1_remaining:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (d) Subtract column (c) from column (a).
+  row: '1'
+allowance_2_name:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: Name of activity
+  row: '2'
+allowance_2_reported_on:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '2'
+allowance_2_loss:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (a) Loss
+  row: '2'
+allowance_2_ratio:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (b) Ratio
+  row: '2'
+allowance_2_share:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (c) Special allowance
+  row: '2'
+allowance_2_remaining:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (d) Subtract column (c) from column (a).
+  row: '2'
+allowance_3_name:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: Name of activity
+  row: '3'
+allowance_3_reported_on:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '3'
+allowance_3_loss:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (a) Loss
+  row: '3'
+allowance_3_ratio:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (b) Ratio
+  row: '3'
+allowance_3_share:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (c) Special allowance
+  row: '3'
+allowance_3_remaining:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (d) Subtract column (c) from column (a).
+  row: '3'
+allowance_4_name:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: Name of activity
+  row: '4'
+allowance_4_reported_on:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '4'
+allowance_4_loss:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (a) Loss
+  row: '4'
+allowance_4_ratio:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (b) Ratio
+  row: '4'
+allowance_4_share:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (c) Special allowance
+  row: '4'
+allowance_4_remaining:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (d) Subtract column (c) from column (a).
+  row: '4'
+allowance_5_name:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: Name of activity
+  row: '5'
+allowance_5_reported_on:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '5'
+allowance_5_loss:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (a) Loss
+  row: '5'
+allowance_5_ratio:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (b) Ratio
+  row: '5'
+allowance_5_share:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (c) Special allowance
+  row: '5'
+allowance_5_remaining:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (d) Subtract column (c) from column (a).
+  row: '5'
+allowance_total_loss:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (a) Loss
+  row: Total
+allowance_total_share:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (c) Special allowance
+  row: Total
+allowance_total_remaining:
+  kind: grid
+  part: Use This Part if an Amount Is Shown on Part II, Line 9.
+  column: (d) Subtract column (c) from column (a).
+  row: Total
+unallowed_1_name:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: Name of activity
+  row: '1'
+unallowed_1_reported_on:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '1'
+unallowed_1_loss:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (a) Loss
+  row: '1'
+unallowed_1_ratio:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (b) Ratio
+  row: '1'
+unallowed_1_share:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (c) Unallowed loss
+  row: '1'
+unallowed_2_name:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: Name of activity
+  row: '2'
+unallowed_2_reported_on:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '2'
+unallowed_2_loss:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (a) Loss
+  row: '2'
+unallowed_2_ratio:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (b) Ratio
+  row: '2'
+unallowed_2_share:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (c) Unallowed loss
+  row: '2'
+unallowed_3_name:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: Name of activity
+  row: '3'
+unallowed_3_reported_on:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '3'
+unallowed_3_loss:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (a) Loss
+  row: '3'
+unallowed_3_ratio:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (b) Ratio
+  row: '3'
+unallowed_3_share:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (c) Unallowed loss
+  row: '3'
+unallowed_4_name:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: Name of activity
+  row: '4'
+unallowed_4_reported_on:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '4'
+unallowed_4_loss:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (a) Loss
+  row: '4'
+unallowed_4_ratio:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (b) Ratio
+  row: '4'
+unallowed_4_share:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (c) Unallowed loss
+  row: '4'
+unallowed_5_name:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: Name of activity
+  row: '5'
+unallowed_5_reported_on:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '5'
+unallowed_5_loss:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (a) Loss
+  row: '5'
+unallowed_5_ratio:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (b) Ratio
+  row: '5'
+unallowed_5_share:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (c) Unallowed loss
+  row: '5'
+unallowed_total_loss:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (a) Loss
+  row: Total
+unallowed_total_share:
+  kind: grid
+  part: Allocation of Unallowed Losses.
+  column: (c) Unallowed loss
+  row: Total
+allowed_1_name:
+  kind: grid
+  part: Allowed Losses.
+  column: Name of activity
+  row: '1'
+allowed_1_reported_on:
+  kind: grid
+  part: Allowed Losses.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '1'
+allowed_1_loss:
+  kind: grid
+  part: Allowed Losses.
+  column: (a) Loss
+  row: '1'
+allowed_1_unallowed:
+  kind: grid
+  part: Allowed Losses.
+  column: (b) Unallowed loss
+  row: '1'
+allowed_1_allowed:
+  kind: grid
+  part: Allowed Losses.
+  column: (c) Allowed loss
+  row: '1'
+allowed_2_name:
+  kind: grid
+  part: Allowed Losses.
+  column: Name of activity
+  row: '2'
+allowed_2_reported_on:
+  kind: grid
+  part: Allowed Losses.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '2'
+allowed_2_loss:
+  kind: grid
+  part: Allowed Losses.
+  column: (a) Loss
+  row: '2'
+allowed_2_unallowed:
+  kind: grid
+  part: Allowed Losses.
+  column: (b) Unallowed loss
+  row: '2'
+allowed_2_allowed:
+  kind: grid
+  part: Allowed Losses.
+  column: (c) Allowed loss
+  row: '2'
+allowed_3_name:
+  kind: grid
+  part: Allowed Losses.
+  column: Name of activity
+  row: '3'
+allowed_3_reported_on:
+  kind: grid
+  part: Allowed Losses.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '3'
+allowed_3_loss:
+  kind: grid
+  part: Allowed Losses.
+  column: (a) Loss
+  row: '3'
+allowed_3_unallowed:
+  kind: grid
+  part: Allowed Losses.
+  column: (b) Unallowed loss
+  row: '3'
+allowed_3_allowed:
+  kind: grid
+  part: Allowed Losses.
+  column: (c) Allowed loss
+  row: '3'
+allowed_4_name:
+  kind: grid
+  part: Allowed Losses.
+  column: Name of activity
+  row: '4'
+allowed_4_reported_on:
+  kind: grid
+  part: Allowed Losses.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '4'
+allowed_4_loss:
+  kind: grid
+  part: Allowed Losses.
+  column: (a) Loss
+  row: '4'
+allowed_4_unallowed:
+  kind: grid
+  part: Allowed Losses.
+  column: (b) Unallowed loss
+  row: '4'
+allowed_4_allowed:
+  kind: grid
+  part: Allowed Losses.
+  column: (c) Allowed loss
+  row: '4'
+allowed_5_name:
+  kind: grid
+  part: Allowed Losses.
+  column: Name of activity
+  row: '5'
+allowed_5_reported_on:
+  kind: grid
+  part: Allowed Losses.
+  column: Form or schedule and line number to be reported on (see instructions)
+  row: '5'
+allowed_5_loss:
+  kind: grid
+  part: Allowed Losses.
+  column: (a) Loss
+  row: '5'
+allowed_5_unallowed:
+  kind: grid
+  part: Allowed Losses.
+  column: (b) Unallowed loss
+  row: '5'
+allowed_5_allowed:
+  kind: grid
+  part: Allowed Losses.
+  column: (c) Allowed loss
+  row: '5'
+allowed_total_loss:
+  kind: grid
+  part: Allowed Losses.
+  column: (a) Loss
+  row: Total
+allowed_total_unallowed:
+  kind: grid
+  part: Allowed Losses.
+  column: (b) Unallowed loss
+  row: Total
+allowed_total_allowed:
+  kind: grid
+  part: Allowed Losses.
+  column: (c) Allowed loss
+  row: Total
