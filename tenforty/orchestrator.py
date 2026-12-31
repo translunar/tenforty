@@ -2275,6 +2275,8 @@ class ReturnOrchestrator:
         f1040_stub: dict = {
             "agi": _preamble.agi,
             "magi": _preamble.magi,
+            # Form 8582 line 6 adds this back.
+            "sch_1_line_15_se_tax": sch_1_results["sch_1_line_15_se_tax"],
             "net_capital_gain": _preamble.net_capital_gain,
             # 1040 line 3a TOTAL (1099-DIV + K-1). Form 8995 line 12 reads this
             # rather than the K-1-only fanout aggregate, so the form sees the

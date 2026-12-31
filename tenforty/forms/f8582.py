@@ -91,6 +91,23 @@ def _rental_nets(
     return out
 
 
+def _agi_for_line_6(scenario: Scenario, f1040: dict) -> float:
+    """Adjusted gross income without the deductible part of self-employment
+    tax, one of the items the line 6 instructions leave out of modified AGI.
+    tenforty has no other item on their list: it takes no IRA or student loan
+    interest deduction and no social security benefits. The passive loss, also
+    on the list, is added back where the net is known.
+
+    26 U.S.C. 469(i)(3)(E) does not name the self-employment tax deduction. The
+    instructions are followed; the allowance can only be smaller for it."""
+    key = "sch_1_line_15_se_tax"
+    if scenario.schedule_c_businesses and key not in f1040:
+        raise KeyError(
+            f"Form 8582 line 6: the Form 1040 result carries no {key!r} on a "
+            f"return with a Schedule C.")
+    return float(f1040["magi"] + (f1040.get(key) or 0))
+
+
 def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     fanout = upstream.get("k1_fanout") or K1FanoutData.empty()
     f1040_upstream = upstream.get("f1040", {})
@@ -100,7 +117,7 @@ def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     # and the passive_loss_allowance_unknown_magi refusal stops any return
     # that has a passive loss to limit.
     magi_known = "magi" in f1040_upstream
-    agi = float(f1040_upstream.get("magi", 0))
+    agi = _agi_for_line_6(scenario, f1040_upstream) if magi_known else 0.0
     sch_e_upstream = upstream.get("sch_e", {})
 
     passive_activities: list[dict] = [
