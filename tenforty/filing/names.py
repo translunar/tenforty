@@ -1,7 +1,8 @@
 """The names a form prints in its "name(s)" box.
 
-A joint return names both spouses, in the order Form 1040 prints them. Form
-4868 and Schedule B take their name line from ``printed_names``.
+A joint return names both spouses, in the order Form 1040 prints them. The
+federal forms that ask for the names shown on the return take them from
+``printed_names``, which refuses names too long for the form's box.
 """
 from pathlib import Path
 
