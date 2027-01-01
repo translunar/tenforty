@@ -172,6 +172,7 @@ _NOT_PRINTED = {
                       "return', outside the line inventory"),
     "taxpayer_ssn": ("presentation-only: page 1 header 'Your social "
                      "security number', outside the line inventory"),
+    "f8959_required": "diagnostic: whether the form is filed",
 }
 
 _D2021 = FormDeclaration(form=FORM, key=2021, lines=_LINES,

@@ -86,6 +86,8 @@ def _rental(**overrides) -> RentalProperty:
         personal_use_days=0, rents_received=24_000.0,
         mortgage_interest=8_000.0, taxes=3_000.0, depreciation=5_000.0,
         acknowledges_depreciation_stated_outside_macrs=True,
+        actively_participated=True,
+        materially_participated_as_real_estate_professional=False,
     )
     fields.update(overrides)
     return RentalProperty(**fields)

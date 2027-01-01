@@ -1982,6 +1982,8 @@ class ReturnOrchestrator:
         with _positions.recording() as consulted:
             results = self._compute_1040_pipeline_core(effective_scenario)
         results = {**results, **depreciation_recon_keys(effective_scenario)}
+        form_8959.warn_of_uncounted_withholding(
+            effective_scenario, bool(results.get("f8959_required")))
         if consulted:
             results[_positions.RESULTS_KEY] = consulted
         niit_ceiling = unmodeled_niit_ceiling(effective_scenario, results)
@@ -2275,6 +2277,9 @@ class ReturnOrchestrator:
         f1040_stub: dict = {
             "agi": _preamble.agi,
             "magi": _preamble.magi,
+            # Form 8582 line 6 adds these back.
+            **{key: sch_1_results[key]
+               for key in form_f8582.DEDUCTIONS_ADDED_BACK},
             "net_capital_gain": _preamble.net_capital_gain,
             # 1040 line 3a TOTAL (1099-DIV + K-1). Form 8995 line 12 reads this
             # rather than the K-1-only fanout aggregate, so the form sees the
@@ -3040,6 +3045,10 @@ class ReturnOrchestrator:
 
         if self._should_emit_sch_d(scenario) and _prepare("sch_d"):
             sch_d_values = form_sch_d.compute(scenario, upstream=upstream)
+            sch_d_fill = fill_spec_for(PdfSchD, year).flattened()
+            sch_d_values["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f1040sd.pdf"),
+                sch_d_fill.mapping["taxpayer_name"], "Schedule D")
             fund = scenario.config.disposed_of_qualified_opportunity_fund
             if fund is None:
                 log.warning(
@@ -3052,7 +3061,8 @@ class ReturnOrchestrator:
                 name="sch_d", template=_fed("f1040sd.pdf"),
                 output_name=f"f1040sd_{year}.pdf",
                 form=("federal", "sch_d"), key=year,
-                fill_spec=fill_spec_for(PdfSchD, year).flattened(),
+                fill_spec=sch_d_fill,
+                refusal=names_refusal,
                 values={
                     **PdfSchD.presentation_values(sch_d_values),
                     **PdfSchD.answer_values({
@@ -3069,12 +3079,18 @@ class ReturnOrchestrator:
             # row dict already bakes its row index and PDF field path into its
             # keys, so a flat merge onto one field_mapping resolves all per-box
             # keys correctly for a FLAT fill.
+            # Page 2 needs no name: page 1 is the other side of the sheet.
+            f8949_fill = fill_spec_for(PdfF8949, year).flattened()
+            name, names_refusal = _names_or_refusal(
+                scenario.config, _fed("f8949.pdf"),
+                f8949_fill.mapping["taxpayer_name"], "Form 8949")
             specs.append(_FederalFormSpec(
                 name="f8949", template=_fed("f8949.pdf"),
                 output_name=f"f8949_{year}.pdf",
                 form=("federal", "f8949"), key=year,
-                fill_spec=fill_spec_for(PdfF8949, year).flattened(),
-                values=upstream["f8949"],
+                fill_spec=f8949_fill,
+                values={**upstream["f8949"], "taxpayer_name": name},
+                refusal=names_refusal,
             ))
 
         sch_e_values: dict = {}
@@ -3086,7 +3102,11 @@ class ReturnOrchestrator:
             merged = form_sch_e_part_ii.merge_with_part_i(part_i, part_ii_fields)
             # Derive page-2 header fields for the mapping layer without
             # polluting compute outputs with PDF-template structure.
-            merged["taxpayer_name_page2"] = merged.get("taxpayer_name")
+            merged["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f1040se.pdf"),
+                PdfSchE.get_mapping(year)["scalars"]["taxpayer_name"],
+                "Schedule E")
+            merged["taxpayer_name_page2"] = merged["taxpayer_name"]
             merged["taxpayer_ssn_page2"] = merged.get("taxpayer_ssn")
             sch_e_values = merged
             # Every Schedule E field path lives in the canonical spec; only
@@ -3150,39 +3170,55 @@ class ReturnOrchestrator:
                 # a flat fill; Schedule E's repeaters are empty.
                 fill_spec=fill_spec_for(PdfSchE, year).flattened(),
                 values=sch_e_spec_values,
+                refusal=names_refusal,
             ))
 
         if (self._should_emit_sch_a(scenario, {"f1040": results})
                 and _prepare("sch_a")):
+            sch_a_fill = fill_spec_for(PdfSchA, year)
+            sch_a_values = form_sch_a.compute(
+                _scenario_with_effective_itemized(scenario),
+                upstream=upstream)
+            sch_a_values["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f1040sa.pdf"),
+                sch_a_fill.mapping["scalars"]["taxpayer_name"], "Schedule A")
             specs.append(_FederalFormSpec(
                 name="sch_a", template=_fed("f1040sa.pdf"),
                 output_name=f"f1040sa_{year}.pdf",
                 form=("federal", "sch_a"), key=year,
-                fill_spec=fill_spec_for(PdfSchA, year),
-                values=form_sch_a.compute(
-                    _scenario_with_effective_itemized(scenario),
-                    upstream=upstream),
+                fill_spec=sch_a_fill, values=sch_a_values,
+                refusal=names_refusal,
             ))
 
-        if (self._should_emit_sch_1(scenario, {"f1040": results})
-                and _prepare("sch_1")):
+        sch_1_values = form_sch_1.compute(
+            scenario, upstream={**upstream, "sch_e": sch_e_values})
+        # Its lines are needed even when they cancel out on line 10.
+        if ((self._should_emit_sch_1(scenario, {"f1040": results})
+             or form_sch_1.has_entries(sch_1_values)) and _prepare("sch_1")):
+            sch_1_fill = fill_spec_for(PdfSch1, year)
+            sch_1_values["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f1040s1.pdf"),
+                sch_1_fill.mapping["scalars"]["taxpayer_name"], "Schedule 1")
             specs.append(_FederalFormSpec(
                 name="sch_1", template=_fed("f1040s1.pdf"),
                 output_name=f"f1040s1_{year}.pdf",
                 form=("federal", "sch_1"), key=year,
-                fill_spec=fill_spec_for(PdfSch1, year),
-                values=form_sch_1.compute(
-                    scenario, upstream={**upstream, "sch_e": sch_e_values},
-                ),
+                fill_spec=sch_1_fill, values=sch_1_values,
+                refusal=names_refusal,
             ))
 
         if self._should_emit_sch_2(scenario, results) and _prepare("sch_2"):
+            sch_2_fill = fill_spec_for(PdfSch2, year)
+            sch_2_values = form_sch_2.compute(scenario, upstream=upstream)
+            sch_2_values["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f1040s2.pdf"),
+                sch_2_fill.mapping["taxpayer_name"], "Schedule 2")
             specs.append(_FederalFormSpec(
                 name="sch_2", template=_fed("f1040s2.pdf"),
                 output_name=f"f1040s2_{year}.pdf",
                 form=("federal", "sch_2"), key=year,
-                fill_spec=fill_spec_for(PdfSch2, year),
-                values=form_sch_2.compute(scenario, upstream=upstream),
+                fill_spec=sch_2_fill, values=sch_2_values,
+                refusal=names_refusal,
             ))
 
         # Schedule C — one PDF per business, ALWAYS indexed (sch_c_1,
@@ -3230,10 +3266,16 @@ class ReturnOrchestrator:
             if form_4562.is_required_for(activity, year)]
         if copies and not _prepare("4562"):
             copies = []
+        if copies:
+            f4562_fill = fill_spec_for(Pdf4562, year)
+            name, names_refusal = _names_or_refusal(
+                scenario.config, _fed("f4562.pdf"),
+                f4562_fill.mapping["scalars"]["taxpayer_name"], "Form 4562")
+            header = {**scenario.config.pdf_header(), "taxpayer_name": name}
         for recon_key, activity in copies:
             try:
                 copy_values = form_4562.compute_for(
-                    activity, year, scenario.config.pdf_header(),
+                    activity, year, header,
                     mid_quarter=mid_quarter)
             except (NotImplementedError, ValueError) as error:
                 raise type(error)(
@@ -3247,26 +3289,31 @@ class ReturnOrchestrator:
                     name="f4562", template=_fed("f4562.pdf"),
                     output_name=f"f4562_{year}.pdf",
                     form=("federal", "4562"), key=year,
-                    fill_spec=fill_spec_for(Pdf4562, year),
-                    values=copy_values,
+                    fill_spec=f4562_fill, values=copy_values,
+                    refusal=names_refusal,
                 ))
             else:
                 specs.append(_FederalFormSpec(
                     name=f"f4562_{recon_key}", template=_fed("f4562.pdf"),
                     output_name=f"f4562_{year}_{recon_key}.pdf",
                     form=("federal", "4562"), key=year, copy_id=recon_key,
-                    fill_spec=fill_spec_for(Pdf4562, year),
-                    values=copy_values,
+                    fill_spec=f4562_fill, values=copy_values,
+                    refusal=names_refusal,
                 ))
 
         if (self._should_emit_8959(scenario, {"f1040": results})
                 and _prepare("8959")):
+            f8959_fill = fill_spec_for(Pdf8959, year).flattened()
+            f8959_values = form_8959.compute(scenario, upstream=upstream)
+            f8959_values["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f8959.pdf"),
+                f8959_fill.mapping["taxpayer_name"], "Form 8959")
             specs.append(_FederalFormSpec(
                 name="8959", template=_fed("f8959.pdf"),
                 output_name=f"f8959_{year}.pdf",
                 form=("federal", "8959"), key=year,
-                fill_spec=fill_spec_for(Pdf8959, year).flattened(),
-                values=form_8959.compute(scenario, upstream=upstream),
+                fill_spec=f8959_fill, values=f8959_values,
+                refusal=names_refusal,
             ))
 
         if self._should_emit_8962(scenario, results) and _prepare("f8962"):
@@ -3275,12 +3322,17 @@ class ReturnOrchestrator:
             # f8962_ui_box_checked) into it when a 1095-A is computed, so no
             # re-compute is needed. checkbox_states carries the 2021 UI-box
             # on-token; derivations hardwire the always-on 4c poverty-table box.
+            f8962_fill = fill_spec_for(PdfF8962, year).flattened()
+            name, names_refusal = _names_or_refusal(
+                scenario.config, _fed("f8962.pdf"),
+                f8962_fill.mapping["taxpayer_name"], "Form 8962")
             specs.append(_FederalFormSpec(
                 name="8962", template=_fed("f8962.pdf"),
                 output_name=f"f8962_{year}.pdf",
                 form=("federal", "f8962"), key=year,
-                fill_spec=fill_spec_for(PdfF8962, year).flattened(),
-                values=results,
+                fill_spec=f8962_fill,
+                values={**results, "taxpayer_name": name},
+                refusal=names_refusal,
             ))
 
         # Form 8995 is required whenever the QBI deduction is claimed,
@@ -3298,12 +3350,18 @@ class ReturnOrchestrator:
             if has_qbi_source else {}
         )
         if self._should_emit_8995(f8995_values) and _prepare("f8995"):
+            f8995_fill = fill_spec_for(PdfF8995, year).flattened()
+            name, names_refusal = _names_or_refusal(
+                scenario.config, _fed("f8995.pdf"),
+                f8995_fill.mapping["taxpayer_name"], "Form 8995")
             specs.append(_FederalFormSpec(
                 name="f8995", template=_fed("f8995.pdf"),
                 output_name=f"f8995_{year}.pdf",
                 form=("federal", "f8995"), key=year,
-                fill_spec=fill_spec_for(PdfF8995, year).flattened(),
-                values=PdfF8995.presentation_values(f8995_values),
+                fill_spec=f8995_fill,
+                values={**PdfF8995.presentation_values(f8995_values),
+                        "taxpayer_name": name},
+                refusal=names_refusal,
             ))
 
         if self._should_emit_8582(scenario, upstream) and _prepare("f8582"):
@@ -3312,19 +3370,24 @@ class ReturnOrchestrator:
             # emitted (e.g. only passive K-1 activity, no rental property).
             if not sch_e_values:
                 sch_e_values = form_sch_e.compute(scenario, upstream=upstream)
-            f8582_values = form_f8582.compute(scenario, upstream={
-                **upstream, "sch_e": sch_e_values,
-            })
+            f8582_upstream = {**upstream, "sch_e": sch_e_values}
+            f8582_values = form_f8582.compute(
+                scenario, upstream=f8582_upstream)
             # The same refusal the native compute runs, re-checked against
             # the Form 8582 about to print: `results` may not have come
             # through the native schedule computes (the workbook path).
             enforce_scoped_refusals({"f8582": f8582_values}, "schedules")
+            f8582_fill = fill_spec_for(PdfF8582, year).flattened()
+            f8582_values = form_f8582.printed_values(scenario, f8582_upstream)
+            f8582_values["taxpayer_name"], names_refusal = _names_or_refusal(
+                scenario.config, _fed("f8582.pdf"),
+                f8582_fill.mapping["taxpayer_name"], "Form 8582")
             specs.append(_FederalFormSpec(
                 name="f8582", template=_fed("f8582.pdf"),
                 output_name=f"f8582_{year}.pdf",
                 form=("federal", "f8582"), key=year,
-                fill_spec=fill_spec_for(PdfF8582, year).flattened(),
-                values=f8582_values,
+                fill_spec=f8582_fill, values=f8582_values,
+                refusal=names_refusal,
             ))
 
         owed = (forms_owed_to_lines(scenario, results, needed)
@@ -4888,31 +4951,26 @@ class ReturnOrchestrator:
         self, scenario: Scenario, upstream: UpstreamState,
     ) -> bool:
         """Emit 8582 when any passive activity has a loss or carryforward,
-        OR when any Sch E Part I rental runs a net loss. Reads the typed
-        K1FanoutData sidecar — no re-classification of per-K-1 fields."""
+        OR when any Sch E Part I rental or a K-1's rental real estate box
+        runs a net loss, even beside a larger profit on the same K-1."""
         fanout = upstream["k1_fanout"]
         if any(
             a.loss or a.prior_carryforward for a in fanout.passive_activities
         ):
             return True
-        return form_sch_e.has_any_net_loss(scenario)
+        return form_f8582.is_needed(scenario)
 
     def _should_emit_8959(self, scenario: Scenario, results: dict) -> bool:
-        """Emit 8959 only when the oracle says it's required (F8959_Reqd).
+        """Emit 8959 only when the computed 1040 says it's required.
 
-        Falls back to a wage-threshold heuristic if the oracle value isn't
-        available in results (e.g. tests that pass ``results={}``), using
-        the status's ``addl_medicare_threshold`` params column.
+        Falls back to the form's own rule, without self-employment income, if
+        the results don't say (e.g. tests that pass ``results={}``).
         """
-        f1040 = results.get("f1040") or {}
-        required = f1040.get("f8959_required")
-        if required is not None:
-            return bool(required)
-        from tenforty.params.federal import load as load_params
-        threshold = load_params(scenario.config.year).for_status(
-            scenario.config.filing_status).addl_medicare_threshold
-        medicare_wages = sum(w.medicare_wages for w in scenario.w2s)
-        return medicare_wages > threshold
+        required = (results.get("f1040") or {}).get("f8959_required")
+        if required is None:
+            required = form_8959.compute(
+                scenario, upstream={})["f8959_required"]
+        return bool(required)
 
     def _should_emit_sch_2(self, scenario: Scenario, results: dict) -> bool:
         """Emit Schedule 2 when the year is in the Schedule C family's year

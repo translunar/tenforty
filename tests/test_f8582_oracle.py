@@ -28,11 +28,14 @@ def _scenario(k1_rental_loss: float):
     s.rental_properties = [RentalProperty(
         address="1 Test St", property_type=1, fair_rental_days=365,
         personal_use_days=0, rents_received=5_000.0, mortgage_interest=2_000.0,
+        actively_participated=True,
+        materially_participated_as_real_estate_professional=False,
     )]
     s.schedule_k1s = [ScheduleK1(
         entity_name="Example LLC", entity_ein="00-0000000",
         entity_type="partnership", material_participation=False,
         net_rental_real_estate=k1_rental_loss,
+        actively_participated=True,
     )]
     return s
 

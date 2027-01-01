@@ -22,7 +22,9 @@ def _nest_assets(scenario, assets):
     scenario.rental_properties = [RentalProperty(
         address="100 Example Street", property_type=1, fair_rental_days=365,
         personal_use_days=0, rents_received=0.0,
-        depreciable_assets=list(assets))]
+        depreciable_assets=list(assets),
+        actively_participated=True,
+        materially_participated_as_real_estate_professional=False)]
 
 
 REPO_ROOT = Path(__file__).parent.parent
@@ -300,6 +302,8 @@ class EmitPdfsSchETests(unittest.TestCase):
                 taxes=3000.0,
                 depreciation=5000.0,
                 acknowledges_depreciation_stated_outside_macrs=True,
+                actively_participated=True,
+                materially_participated_as_real_estate_professional=False,
             ),
         ]
         emitted = self.orchestrator.emit_pdfs(
@@ -329,6 +333,8 @@ class EmitPdfsSchETests(unittest.TestCase):
                 rents_received=18000.0,
                 mortgage_interest=6000.0,
                 taxes=2000.0,
+                actively_participated=True,
+                materially_participated_as_real_estate_professional=False,
             ),
         ]
         emitted = self.orchestrator.emit_pdfs(
@@ -366,6 +372,8 @@ class EmitPdfsSchETests(unittest.TestCase):
                 rents_received=24000.0, mortgage_interest=8000.0,
                 taxes=3000.0, depreciation=5000.0,
                 acknowledges_depreciation_stated_outside_macrs=True,
+                actively_participated=True,
+                materially_participated_as_real_estate_professional=False,
             ),
         ]  # Part I line 26 = 24000 - 16000 = 8000
         scenario.schedule_k1s = [
@@ -416,6 +424,8 @@ class EmitPdfsSch1Tests(unittest.TestCase):
                 rents_received=24000.0, mortgage_interest=8000.0,
                 taxes=3000.0, depreciation=5000.0,
                 acknowledges_depreciation_stated_outside_macrs=True,
+                actively_participated=True,
+                materially_participated_as_real_estate_professional=False,
             ),
         ]
         emitted = self.orchestrator.emit_pdfs(
@@ -443,6 +453,8 @@ class EmitPdfsSch1Tests(unittest.TestCase):
                 rents_received=24000.0, mortgage_interest=8000.0,
                 taxes=3000.0, depreciation=5000.0,
                 acknowledges_depreciation_stated_outside_macrs=True,
+                actively_participated=True,
+                materially_participated_as_real_estate_professional=False,
             ),
         ]
         results = {**SAMPLE_RESULTS, "sche_line26": 8000}

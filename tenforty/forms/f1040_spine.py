@@ -34,6 +34,7 @@ sub-dict (the orchestrator is responsible for providing these keys):
     schedule_results["f8959"]  — Form 8959 additional Medicare
         "f8959_line_18"        — total additional Medicare tax
         "f8959_line_24"        — additional Medicare withheld
+        "f8959_required"       — whether the form is filed
 
     schedule_results["f8995"]  — Form 8995 QBI deduction
         "qbi_deduction"             — final QBI deduction (1040 line 13)
@@ -934,12 +935,12 @@ def compute_spine(
 
     # 1040 line 25c — Additional Medicare withheld (Form 8959 line 24).
     # Key: "f8959_line_24" from forms.f8959.compute.
-    # Only include when F8959 is actually filed (line 18 > 0). The oracle
-    # workbook returns F8959_WH = None when F8959 is not required; matching
-    # that keeps line 25c blank and total_payments consistent with the
-    # workbook path for scenarios below the Additional Medicare threshold.
+    # It counts only when Form 8959 is filed, which does not depend on owing
+    # the tax. The workbook leaves it out when there is no tax, so a comparison
+    # with it differs on purpose for such a return.
+    f8959_required = f8959.get("f8959_required", False)
     addl_medicare_withheld = (
-        f8959.get("f8959_line_24", 0) if f8959_tax_total else 0
+        f8959.get("f8959_line_24", 0) if f8959_required else 0
     )
 
     # 1040 line 25d — Total federal income tax withheld.
@@ -1185,9 +1186,6 @@ def compute_spine(
     f8582_net_passive_loss = max(
         0, f8582.get("f8582_line_1b_activities_with_loss", 0)
         - f8582.get("f8582_line_1a_activities_with_income", 0))
-
-    # Form 8959 required gate: True if any f8959 tax was computed.
-    f8959_required = bool(f8959_tax_total)
 
     # -----------------------------------------------------------------------
     # Assemble output dict — OUTPUTS[2025] production keys exactly.

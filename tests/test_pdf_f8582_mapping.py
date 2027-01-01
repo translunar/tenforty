@@ -88,10 +88,13 @@ class PdfF8582RoundTripTests(unittest.TestCase):
             # part and the return refuses (pinned in the fast tier:
             # tests/test_passive_loss_limitation_refusal.py).
             net_rental_real_estate=-28_000.0,
+            actively_participated=True,
         )]
         s.rental_properties = [RentalProperty(
             address="1 Test St", property_type=1, fair_rental_days=365,
             personal_use_days=0, rents_received=5_000.0, mortgage_interest=2_000.0,
+            actively_participated=True,
+            materially_participated_as_real_estate_professional=False,
         )]
         with tempfile.TemporaryDirectory() as tmp:
             orch = ReturnOrchestrator(

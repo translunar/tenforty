@@ -57,7 +57,9 @@ def _loss_rental(loss: int = 15_000) -> RentalProperty:
     return RentalProperty(
         address="1 Test Way", property_type=1, fair_rental_days=365,
         personal_use_days=0, rents_received=10_000.0,
-        mortgage_interest=10_000.0 + loss)
+        mortgage_interest=10_000.0 + loss,
+        actively_participated=True,
+        materially_participated_as_real_estate_professional=False)
 
 
 def _passive_k1(income: float, carryforward: float = 0.0) -> ScheduleK1:
@@ -68,11 +70,10 @@ def _passive_k1(income: float, carryforward: float = 0.0) -> ScheduleK1:
         prior_year_passive_loss_carryforward=carryforward)
 
 
-def _block(loss, carryforward, allowed, *, income=0, non_rental_loss=0,
+def _block(loss, carryforward, allowed, *, non_rental_loss=0,
            non_rental_income=0, **extra) -> dict:
     """A complete Form 8582 result block, as the ledger predicates read it."""
     return {
-        "f8582_line_1a_activities_with_income": income,
         "f8582_line_1b_activities_with_loss": loss,
         "f8582_line_1c_prior_year_unallowed_loss": carryforward,
         "f8582_line_11_allowed_loss": allowed,
@@ -113,13 +114,17 @@ class LimitationBindsRefusalTests(_Case):
         gain = RentalProperty(
             address="100 Example Street", property_type=1,
             fair_rental_days=365, personal_use_days=0,
-            rents_received=24_000.0, mortgage_interest=16_000.0)
+            rents_received=24_000.0, mortgage_interest=16_000.0,
+            actively_participated=True,
+            materially_participated_as_real_estate_professional=False)
 
         def second(rents: float) -> RentalProperty:
             return RentalProperty(
                 address="200 Example Street", property_type=1,
                 fair_rental_days=365, personal_use_days=0,
-                rents_received=rents, mortgage_interest=50_000.0)
+                rents_received=rents, mortgage_interest=50_000.0,
+                actively_participated=True,
+                materially_participated_as_real_estate_professional=False)
 
         with self.assertRaisesRegex(
                 NotImplementedError,
@@ -153,11 +158,14 @@ class LimitationBindsRefusalTests(_Case):
                 rentals=[RentalProperty(
                     address="1 Test St", property_type=1,
                     fair_rental_days=365, personal_use_days=0,
-                    rents_received=5_000.0, mortgage_interest=2_000.0)],
+                    rents_received=5_000.0, mortgage_interest=2_000.0,
+                    actively_participated=True,
+                    materially_participated_as_real_estate_professional=False)],
                 k1s=[ScheduleK1(
                     entity_name="Example LLC", entity_ein="00-0000000",
                     entity_type="partnership", material_participation=False,
-                    net_rental_real_estate=k1_loss)])
+                    net_rental_real_estate=k1_loss,
+                    actively_participated=True)])
         twin = self.orch.compute_federal(shaped(-28_000.0))
         self.assertEqual(twin["f8582_line_11_oracle"], 28_000)
         with self.assertRaisesRegex(
@@ -165,13 +173,10 @@ class LimitationBindsRefusalTests(_Case):
             self.orch.compute_federal(shaped(-30_000.0))
 
     # --- Non-rental passive losses -------------------------------------
-    # Form 8582's compute applies the rental real estate special allowance to
-    # the WHOLE passive-loss pool whenever any rental exists, so by its own
-    # figure a non-rental passive loss looks "allowed in full". The allowance
-    # may only excuse a rental real estate NET loss. The return refuses
-    # whenever non-rental passive losses exceed non-rental passive income,
-    # summed box by box across the passive K-1s (ordinary, other net rental,
-    # royalties, other income) -- not by netted Schedule E row.
+    # The special allowance may only excuse a rental real estate NET loss. The
+    # message names non-rental passive losses that exceed non-rental passive
+    # income, summed box by box across the passive K-1s (ordinary, other net
+    # rental, royalties, other income) -- not by netted Schedule E row.
 
     @staticmethod
     def _business_k1(income: float, name: str = "Fake LP") -> ScheduleK1:
@@ -185,7 +190,9 @@ class LimitationBindsRefusalTests(_Case):
         return RentalProperty(
             address="1 Test Way", property_type=1, fair_rental_days=365,
             personal_use_days=0, rents_received=rents,
-            mortgage_interest=interest)
+            mortgage_interest=interest,
+            actively_participated=True,
+            materially_participated_as_real_estate_professional=False)
 
     def test_non_rental_loss_beside_a_profitable_rental_refuses(self):
         # Passive partnership business loss 20,000; rental nets +3,000. The
@@ -215,7 +222,7 @@ class LimitationBindsRefusalTests(_Case):
         # Twin (a): non-rental loss 2,000 with no non-rental income, but the
         # rental's 3,000 of passive income leaves the passive activities
         # netting to +1,000 overall. No net passive loss: the limitation is
-        # moot, the pooled figure is right, and the return computes.
+        # moot and the return computes.
         scenario = _scenario(
             wages=60_000, rentals=[self._rental(5_000.0, 2_000.0)],
             k1s=[self._business_k1(-2_000.0)])
@@ -235,7 +242,7 @@ class LimitationBindsRefusalTests(_Case):
     def test_reviewer_shape_c_rental_income_beside_two_k1_losses_refuses(self):
         # Rental property netting +10,000; a rental-only passive K-1 losing
         # 20,000; a non-rental passive K-1 losing 10,000. Overall -20,000,
-        # non-rental -10,000. The pooled figure allows all 30,000; the
+        # non-rental -10,000. The
         # allowance reaches only the 10,000 rental real estate net loss.
         def shaped(non_rental: float) -> Scenario:
             return _scenario(
@@ -254,7 +261,7 @@ class LimitationBindsRefusalTests(_Case):
         # One mixed passive K-1 (ordinary -20,000, rental real estate
         # +25,000: row net +5,000) and a rental property losing 30,000.
         # Overall -25,000; by box, non-rental loss 20,000 against non-rental
-        # income 0. The pooled figure allows all 30,000 of row-level loss.
+        # income 0.
         def shaped(ordinary: float) -> Scenario:
             return _scenario(
                 wages=60_000, rentals=[self._rental(5_000.0, 35_000.0)],
@@ -262,7 +269,8 @@ class LimitationBindsRefusalTests(_Case):
                     entity_name="Fake LP", entity_ein="00-0000000",
                     entity_type="partnership", material_participation=False,
                     ordinary_business_income=ordinary,
-                    net_rental_real_estate=25_000.0)])
+                    net_rental_real_estate=25_000.0,
+                    actively_participated=True)])
         twin = self.orch.compute_federal(shaped(0.0))  # rental RE nets -5,000
         self.assertEqual(twin["agi"], 55_000)
         with self.assertRaisesRegex(
@@ -276,7 +284,8 @@ class LimitationBindsRefusalTests(_Case):
         return ScheduleK1(
             entity_name=name, entity_ein="00-0000000",
             entity_type="partnership", material_participation=False,
-            net_rental_real_estate=net)
+            net_rental_real_estate=net,
+            actively_participated=True)
 
     def test_rental_income_does_not_shelter_a_non_rental_loss_from_the_test(self):
         # Non-rental K-1 loss 5,000; a rental property netting +5,000; a pure
@@ -301,8 +310,8 @@ class LimitationBindsRefusalTests(_Case):
     def test_a_box_loss_hidden_by_the_k1_row_net_still_refuses(self):
         # One passive K-1: ordinary business loss 10,000 and rental real
         # estate income 10,000. Its Schedule E row nets to zero, so by rows it
-        # shows no loss at all; beside it a rental property loses 10,000 and
-        # the pooled figure allows that in full. Correct: rental real estate
+        # shows no loss at all; beside it a rental property loses
+        # 10,000. Rental real estate
         # nets to zero, so the allowance has nothing to excuse and the
         # 10,000 of passive loss is suspended. Compared box by box.
         def shaped(ordinary: float) -> Scenario:
@@ -312,7 +321,8 @@ class LimitationBindsRefusalTests(_Case):
                     entity_name="Fake LP", entity_ein="00-0000000",
                     entity_type="partnership", material_participation=False,
                     ordinary_business_income=ordinary,
-                    net_rental_real_estate=10_000.0)])
+                    net_rental_real_estate=10_000.0,
+                    actively_participated=True)])
         twin = self.orch.compute_federal(shaped(0.0))  # no ordinary-box loss
         self.assertEqual(twin["agi"], 60_000)
         with self.assertRaisesRegex(
@@ -324,7 +334,7 @@ class LimitationBindsRefusalTests(_Case):
     def test_non_rental_income_on_another_k1_offsets_a_non_rental_loss(self):
         # Box level ACROSS K-1s: one passive K-1 loses 6,000 in its ordinary
         # box, another earns 6,000 of other income. Non-rental loss equals
-        # non-rental income: the pooled figure is right, the return computes.
+        # non-rental income: the return computes.
         # One dollar more loss and it refuses.
         def shaped(loss: float) -> Scenario:
             return _scenario(
@@ -352,7 +362,8 @@ class LimitationBindsRefusalTests(_Case):
             entity_name="Fake LP", entity_ein="00-0000000",
             entity_type="partnership", material_participation=False,
             ordinary_business_income=-4_000.0,
-            net_rental_real_estate=-6_000.0)
+            net_rental_real_estate=-6_000.0,
+            actively_participated=True)
         with self.assertRaisesRegex(
                 NotImplementedError,
                 r"non-rental passive losses of 4,000 exceed non-rental "
@@ -365,7 +376,8 @@ class LimitationBindsRefusalTests(_Case):
             entity_name="Fake LP", entity_ein="00-0000000",
             entity_type="partnership", material_participation=False,
             ordinary_business_income=4_000.0,
-            net_rental_real_estate=-6_000.0)
+            net_rental_real_estate=-6_000.0,
+            actively_participated=True)
         r = self.orch.compute_federal(_scenario(wages=60_000, k1s=[profitable]))
         self.assertEqual(r["agi"], 58_000)
 
@@ -390,7 +402,7 @@ class LimitationBindsRefusalTests(_Case):
                 k1s=[ScheduleK1(
                     entity_name="Fake LP", entity_ein="00-0000000",
                     entity_type="partnership", material_participation=False,
-                    **{box: -4_000.0})])
+                    actively_participated=True, **{box: -4_000.0})])
         for box in ("ordinary_business_income", "other_net_rental",
                     "royalties", "other_income"):
             with self.subTest(box=box):
@@ -452,10 +464,10 @@ class LedgerEntryTests(unittest.TestCase):
     """The entry itself, over a Form 8582 result (stage "schedules")."""
 
     @staticmethod
-    def _f8582(loss, carryforward, allowed, *, income=0, non_rental_loss=0,
+    def _f8582(loss, carryforward, allowed, *, non_rental_loss=0,
                non_rental_income=0) -> dict:
         return {"f8582": _block(
-            loss, carryforward, allowed, income=income,
+            loss, carryforward, allowed,
             non_rental_loss=non_rental_loss,
             non_rental_income=non_rental_income)}
 
@@ -476,47 +488,30 @@ class LedgerEntryTests(unittest.TestCase):
         enforce_scoped_refusals({"f8582": None}, "schedules")
         enforce_scoped_refusals(self._f8582(0, 0, 0), "schedules")
 
-    # The non-rental leg: BOTH (non-rental loss > non-rental income) AND
-    # (current-year passive losses > passive income, i.e. a net loss).
+    # The non-rental reason explains a suspended loss; it is not a refusal of
+    # its own.
 
-    def test_non_rental_leg_fires_when_both_conjuncts_hold(self):
-        # Losses 20,000 vs income 3,000 overall (a net loss); by box 20,000
-        # of non-rental loss vs 0 of non-rental income. Nothing "suspended"
-        # by the form's own figure (20,000 allowed of 20,000).
-        with self.assertRaisesRegex(
-                NotImplementedError, r"non-rental passive losses of 20,000 "
-                r"exceed non-rental passive income of 0"):
+    def test_a_suspended_non_rental_loss_says_why(self):
+        for loss, income in ((20_000, 0), (6_001, 6_000)):
+            with self.subTest(loss), self.assertRaisesRegex(
+                    NotImplementedError,
+                    rf"non-rental passive losses of {loss:,} exceed "
+                    rf"non-rental passive income of {income:,}, and the "
+                    rf"rental real estate special allowance does not"):
+                enforce_scoped_refusals(self._f8582(
+                    20_000, 0, 3_000, non_rental_loss=loss,
+                    non_rental_income=income), "schedules")
+
+    def test_a_non_rental_loss_allowed_in_full_is_silent(self):
+        enforce_scoped_refusals(self._f8582(
+            20_000, 0, 20_000, non_rental_loss=20_000), "schedules")
+
+    def test_the_reason_is_left_out_when_non_rental_boxes_break_even(self):
+        with self.assertRaises(NotImplementedError) as caught:
             enforce_scoped_refusals(self._f8582(
-                20_000, 0, 20_000, income=3_000, non_rental_loss=20_000),
-                "schedules")
-
-    def test_non_rental_leg_silent_without_an_overall_loss(self):
-        # (a) overall net positive; (c) overall exactly zero.
-        enforce_scoped_refusals(self._f8582(
-            2_000, 0, 2_000, income=3_000, non_rental_loss=2_000),
-            "schedules")
-        enforce_scoped_refusals(self._f8582(
-            3_000, 0, 3_000, income=3_000, non_rental_loss=3_000),
-            "schedules")
-
-    def test_non_rental_leg_silent_when_non_rental_boxes_do_not_net_a_loss(self):
-        # (d) overall a loss, but non-rental loss == non-rental income.
-        enforce_scoped_refusals(self._f8582(
-            16_000, 0, 16_000, income=6_000, non_rental_loss=6_000,
-            non_rental_income=6_000), "schedules")
-        enforce_scoped_refusals(self._f8582(
-            10_000, 0, 10_000, income=6_000, non_rental_income=6_000),
-            "schedules")
-
-    def test_non_rental_leg_fires_one_dollar_past_each_boundary(self):
-        with self.assertRaisesRegex(NotImplementedError, "non-rental"):
-            enforce_scoped_refusals(self._f8582(
-                16_001, 0, 16_001, income=6_000, non_rental_loss=6_001,
+                20_000, 0, 3_000, non_rental_loss=6_000,
                 non_rental_income=6_000), "schedules")
-        with self.assertRaisesRegex(NotImplementedError, "non-rental"):
-            enforce_scoped_refusals(self._f8582(
-                3_001, 0, 3_001, income=3_000, non_rental_loss=3_001),
-                "schedules")
+        self.assertNotIn("non-rental", str(caught.exception))
 
     def test_present_block_missing_an_expected_key_fails_loudly(self):
         # A Form 8582 block that IS present but lacks a figure the predicates
@@ -620,7 +615,9 @@ class UnknownMagiRefusalTests(_Case):
         income = RentalProperty(
             address="1 Test Way", property_type=1, fair_rental_days=365,
             personal_use_days=0, rents_received=10_000.0,
-            mortgage_interest=4_000.0)
+            mortgage_interest=4_000.0,
+            actively_participated=True,
+            materially_participated_as_real_estate_professional=False)
         scenario = _scenario(wages=100_000, rentals=[income])
         results = self.orch.compute_federal(scenario)
         without = {k: v for k, v in results.items() if k != "magi"}

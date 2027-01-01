@@ -35,10 +35,36 @@ EXCLUDED: dict[str, str] = {"f1120s": _NO_TABLE, "f1120s_k1": _NO_TABLE}
 AWAITING_MAPPING: frozenset[tuple[str, int]] = frozenset()
 
 # Earlier years checked as well.
-EARLIER: frozenset[tuple[str, int]] = frozenset({("8959", 2025)})
+EARLIER: frozenset[tuple[str, int]] = frozenset({
+    ("8959", 2025), *(("f8582", year) for year in range(2021, 2026))})
 
 # (form, year) -> {table key: why no field is mapped to it}
-DELIBERATELY_BLANK: dict[tuple[str, int], dict[str, str]] = {}
+_NO_PRIOR_LOSS = "a return with a prior-year passive loss is refused"
+_NO_LIMITED_LOSS = "a return whose passive loss is limited is refused"
+_F8582_YEARS = (2021, 2022, 2023, 2024, 2025)
+DELIBERATELY_BLANK: dict[tuple[str, int], dict[str, str]] = {
+    ("f8582", year): {
+        **{f"{group}_{n}_prior_loss": _NO_PRIOR_LOSS
+           for group in ("rental", "other") for n in range(1, 6)},
+        **{f"{group}_{n}_{cell}": _NO_LIMITED_LOSS
+           for group, cells in (
+               ("unallowed", ("name", "reported_on", "loss", "ratio",
+                              "share")),
+               ("allowed", ("name", "reported_on", "loss", "unallowed",
+                            "allowed")))
+           for n in range(1, 6) for cell in cells},
+        **{key: _NO_LIMITED_LOSS for key in (
+            "unallowed_total_loss", "unallowed_total_share",
+            "allowed_total_loss", "allowed_total_unallowed",
+            "allowed_total_allowed")},
+    } for year in _F8582_YEARS
+}
+
+# (form, year) -> keys whose printed words hold a dollar amount.
+PRINTED_AMOUNTS: dict[tuple[str, int], set[str]] = {
+    ("f8582", year): {"f8582_allowance_income_ceiling"}
+    for year in _F8582_YEARS
+}
 
 # (form, year) -> {field path: table key}, for a cell that only a derivation
 # or aggregation fills, so that no mapped key names it.
@@ -108,7 +134,8 @@ class PrintedLineGateTests(unittest.TestCase):
                 path = _table_path(form, year)
                 self.assertTrue(path.exists(), f"no expected-line table {path}")
                 self.assertEqual(_findings(
-                    _entry(form), year, load_table(path),
+                    _entry(form), year,
+                    load_table(path, PRINTED_AMOUNTS.get((form, year), set())),
                     _template(form, year),
                     blank=DELIBERATELY_BLANK.get((form, year), {}),
                     derived=DERIVED_CELLS.get((form, year), {})), [])

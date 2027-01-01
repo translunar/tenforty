@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tenforty"
-version = "0.3.0"
+version = "0.3.1"
 description = "Open-source US federal + California tax preparation — native compute, cross-checked against independent oracles, fills official IRS/FTB PDFs"
 requires-python = ">=3.12"
 dependencies = [

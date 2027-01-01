@@ -60,4 +60,5 @@ schedule_k1s:
     material_participation: false
     ordinary_business_income: 20000.00
     net_rental_real_estate: -3000.00
+    actively_participated: true
     prior_year_passive_loss_carryforward: 2000.00

@@ -1,99 +1,100 @@
 """PDF field mapping for IRS Form 8582 (Passive Activity Loss Limitations).
 
-Scalars only in v1. Per-activity worksheet rows (Part IV–VIII tables) are
-unmapped — compute returns per_activity_carryforwards as a list, which the
-filler will silently skip.
+Read by eye from a render of each blank with every field filled with its own
+name (2021, 2024, 2025). 2022 and 2023 have 2021's field names and positions,
+except that 2023's line 3 sits a row lower, under one more row of words.
+The fields are numbered alike every year. 2024 leaves out the leading zeros,
+and 2025 names the tables "Part4" instead of "PartIV".
 
-Field names enumerated from ``pdfs/federal/2025/f8582.pdf``:
-
-  f1_01  Name (taxpayer_name)
-  f1_02  SSN (taxpayer_ssn)
-
-  Part I — Rental Real Estate Activities with Active Participation
-  f1_03  Line 1a — net income from activities with overall net income
-  f1_04  Line 1b — net loss from activities with overall net loss
-  f1_05  Line 1c — prior year unallowed losses
-  f1_06  Line 1d — combine lines 1a, 1b, 1c
-
-  f1_07  Line 2a — net income (other passive activities)
-  f1_08  Line 2b — net loss (other passive activities)
-  f1_09  Line 2c — prior year unallowed losses (other)
-  f1_10  Line 2d — combine lines 2a, 2b, 2c
-
-  f1_11  Line 3  — combine lines 1d and 2d
-
-  Part II — Special Allowance for Rental Real Estate with Active Participation
-  f1_12  Line 4  — enter $25,000 (or $12,500 if MFS)
-  f1_13  Line 5  — enter MAGI
-  f1_14  Line 6  — subtract $100,000 (or $50,000) from line 5
-  f1_15  Line 7  — multiply line 6 by 50%
-  f1_16  Line 8  — subtract line 7 from line 4
-  f1_17  Line 9  — enter smaller of line 3 loss or line 8
-  f1_18  Line 10 — enter net income from non-rental activities (if any)
-  f1_19  Line 11 — allowed loss
+Parts VII to IX divide a loss that is not allowed. tenforty refuses such a
+return, so they are never filled and are not mapped.
 """
 
 from tenforty.mappings.registry import PdfFormMapping
+
+_P1 = "topmostSubform[0].Page1[0]"
+_P2 = "topmostSubform[0].Page2[0]"
+
+
+def _list_cells(key: str, table: str, page: int, first: int,
+                columns: tuple[str | None, ...], digits: int) -> dict[str, str]:
+    """A list of five activities, its cells numbered along each row. A column
+    of None is not mapped."""
+    return {
+        f"{key}_{row}_{column}": (
+            f"{table}.Row{row}[0]"
+            f".f{page}_{first + len(columns) * (row - 1) + n:0{digits}}[0]")
+        for row in range(1, 6)
+        for n, column in enumerate(columns) if column}
+
+
+# Parts IV and V. Column (c), prior-year loss, is unmapped: a return with one
+# is refused. So are the shaded totals of columns (d) and (e).
+_GROUP_COLUMNS = ("name", "income", "loss", None, "overall_gain",
+                  "overall_loss")
+
+_PAGE_1_LINES = (
+    "taxpayer_name",
+    "taxpayer_ssn",
+    "f8582_line_1a_activities_with_income",
+    "f8582_line_1b_activities_with_loss",
+    "f8582_line_1c_prior_year_unallowed_loss",
+    "f8582_line_1d_combine",
+    "f8582_other_income",                       # 2a
+    "f8582_other_loss",                         # 2b
+    "f8582_other_prior_year_unallowed_loss",    # 2c
+    "f8582_other_combine",                      # 2d
+    "f8582_overall_gain_or_loss",               # 3
+    "f8582_loss_for_allowance",                 # 4
+    "f8582_allowance_income_ceiling",           # 5
+    "f8582_modified_agi",                       # 6
+    "f8582_income_below_ceiling",               # 7
+    "f8582_allowance_limit",                    # 8
+    "f8582_special_allowance_printed",          # 9
+    "f8582_total_income",                       # 10
+    "f8582_line_11_allowed_loss",
+)
+
+
+def _fields(tables: tuple[str, str, str], digits: int = 2) -> dict:
+    """One year's mapping. ``tables`` names the lists of Parts IV, V and VI."""
+    part_iv, part_v, part_vi = (
+        f"{page}.Table_{name}[0]"
+        for page, name in zip((_P1, _P2, _P2), tables))
+    return {
+        "scalars": {
+            **{key: f"{_P1}.f1_{n:0{digits}}[0]"
+               for n, key in enumerate(_PAGE_1_LINES, 1)},
+            **_list_cells("rental", part_iv, 1, 20, _GROUP_COLUMNS, digits),
+            "rental_total_income": f"{part_iv}.Row6[0].f1_50[0]",
+            "rental_total_loss": f"{part_iv}.Row6[0].f1_51[0]",
+            "rental_total_prior_loss": f"{part_iv}.Row6[0].f1_52[0]",
+            **_list_cells("other", part_v, 2, 1, _GROUP_COLUMNS, digits),
+            "other_total_income": f"{part_v}.Total[0].f2_31[0]",
+            "other_total_loss": f"{part_v}.Total[0].f2_32[0]",
+            "other_total_prior_loss": f"{part_v}.Total[0].f2_33[0]",
+            **_list_cells("allowance", part_vi, 2, 36, (
+                "name", "reported_on", "loss", "ratio", "share", "remaining"),
+                digits),
+            "allowance_total_loss": f"{_P2}.f2_66[0]",
+            "allowance_total_share": f"{_P2}.f2_68[0]",
+            "allowance_total_remaining": f"{_P2}.f2_69[0]",
+        },
+        "repeaters": {},
+    }
+
+
+_ROMAN = ("PartIV", "PartV", "PartVI")
+_FIELDS_2021 = _fields(_ROMAN)
 
 
 class PdfF8582(PdfFormMapping[dict]):
     _FORM_NAME = "Form 8582"
 
     _MAPPINGS: dict[int, dict] = {
-        2024: {
-            "scalars": {
-                # Header — 2024 uses non-zero-padded field names (f1_1, f1_2).
-                "taxpayer_name": "topmostSubform[0].Page1[0].f1_1[0]",
-                "taxpayer_ssn": "topmostSubform[0].Page1[0].f1_2[0]",
-                # Part I — Rental Real Estate Activities with Active Participation
-                # Field numbers match 2025 but without zero-padding for digits 1-9.
-                "f8582_line_1a_activities_with_income": "topmostSubform[0].Page1[0].f1_3[0]",
-                "f8582_line_1b_activities_with_loss": "topmostSubform[0].Page1[0].f1_4[0]",
-                "f8582_line_1c_prior_year_unallowed_loss": "topmostSubform[0].Page1[0].f1_5[0]",
-                "f8582_line_1d_combine": "topmostSubform[0].Page1[0].f1_6[0]",
-                # Line 11 — allowed passive loss (same number, non-zero-padded)
-                "f8582_line_11_allowed_loss": "topmostSubform[0].Page1[0].f1_19[0]",
-            },
-            "repeaters": {},
-        },
-        2025: {
-            "scalars": {
-                "taxpayer_name": "topmostSubform[0].Page1[0].f1_01[0]",
-                "taxpayer_ssn": "topmostSubform[0].Page1[0].f1_02[0]",
-                # Part I — Rental Real Estate Activities with Active Participation
-                "f8582_line_1a_activities_with_income": "topmostSubform[0].Page1[0].f1_03[0]",
-                "f8582_line_1b_activities_with_loss": "topmostSubform[0].Page1[0].f1_04[0]",
-                "f8582_line_1c_prior_year_unallowed_loss": "topmostSubform[0].Page1[0].f1_05[0]",
-                "f8582_line_1d_combine": "topmostSubform[0].Page1[0].f1_06[0]",
-                # Line 11 — allowed passive loss (Part II total)
-                "f8582_line_11_allowed_loss": "topmostSubform[0].Page1[0].f1_19[0]",
-            },
-            "repeaters": {},
-        },
-        # 2023 uses the SAME zero-padded field names as 2025 (2024 was the
-        # anomaly, dropping the zero-pad on digits 1-9). Every path
-        # rendered-position probed against pdfs/federal/2023/f8582.probe.pdf.
-        2023: {
-            "scalars": {
-                "taxpayer_name": "topmostSubform[0].Page1[0].f1_01[0]",
-                "taxpayer_ssn": "topmostSubform[0].Page1[0].f1_02[0]",
-                "f8582_line_1a_activities_with_income": "topmostSubform[0].Page1[0].f1_03[0]",
-                "f8582_line_1b_activities_with_loss": "topmostSubform[0].Page1[0].f1_04[0]",
-                "f8582_line_1c_prior_year_unallowed_loss": "topmostSubform[0].Page1[0].f1_05[0]",
-                "f8582_line_1d_combine": "topmostSubform[0].Page1[0].f1_06[0]",
-                # Line 11 — allowed passive loss (Part II total)
-                "f8582_line_11_allowed_loss": "topmostSubform[0].Page1[0].f1_19[0]",
-            },
-            "repeaters": {},
-        },
+        2021: _FIELDS_2021,
+        2022: _FIELDS_2021,
+        2023: _FIELDS_2021,
+        2024: _fields(_ROMAN, digits=1),
+        2025: _fields(("Part4", "Part5", "Part6")),
     }
-
-
-# 2022's Form 8582 keeps 2023's identical field-NAME inventory and mapped paths;
-# the only mapped nudge is the header SSN (+1pt x, cosmetic). 2022 reuses 2023.
-PdfF8582._MAPPINGS[2022] = PdfF8582._MAPPINGS[2023]
-
-# 2021 field tree is IDENTICAL to 2022 (diff_pdf_fields, controller-verified); the
-# fields-on-template gate re-verifies every path against the 2021 template and the
-# emit round-trip test verifies values land.
-PdfF8582._MAPPINGS[2021] = PdfF8582._MAPPINGS[2022]

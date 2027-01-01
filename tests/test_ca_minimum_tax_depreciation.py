@@ -36,7 +36,9 @@ def rental(*assets, rents=20_000.0, **more):
     return RentalProperty(
         address="1 Example Ave", property_type=1, fair_rental_days=365,
         personal_use_days=0, rents_received=rents,
-        depreciable_assets=list(assets), **more)
+        depreciable_assets=list(assets), actively_participated=True,
+        materially_participated_as_real_estate_professional=False,
+        **more)
 
 
 def business(*assets, receipts=20_000.0, **more):

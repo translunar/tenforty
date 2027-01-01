@@ -62,6 +62,12 @@ def line_8z(scenario: Scenario) -> dict:
     }
 
 
+def has_entries(values: dict) -> bool:
+    """Whether any line holds an amount, even if the totals come to zero."""
+    return any(amount for key, amount in values.items()
+               if key.startswith("sch_1_line_"))
+
+
 def compute(scenario: Scenario, upstream: dict[str, dict]) -> dict:
     """Compute Schedule 1 from scenario and upstream form results."""
     params = load_federal_params(scenario.config.year)

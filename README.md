@@ -149,7 +149,7 @@ Every form listed below is Compute-and-Emit for **tax years 2021–2025**; **For
 | Form | Compute | Emit | Prints when |
 |------|---------|------|-------------|
 | Form 1040 | yes (single, joint and head of household) | yes | always |
-| Schedule 1 | yes | yes | line 10 or line 26 nonzero |
+| Schedule 1 | yes | yes | any line nonzero, even if the totals cancel out |
 | Schedule 2 | yes | yes | excess-APTC repayment, SE tax, or Additional Medicare Tax nonzero |
 | Schedule A | yes | yes | itemized total beats the standard deduction |
 | Schedule B (Parts I–II, and "No" on Part III lines 7a and 8) | yes | yes | interest or dividends ≥ $1,500 |
@@ -159,9 +159,9 @@ Every form listed below is Compute-and-Emit for **tax years 2021–2025**; **For
 | Schedule SE | yes, native path only; a married-filing-jointly return refuses | yes | self-employment tax nonzero |
 | Form 4562 | yes (Part III lines 17, 19 and 22 only) | yes | some property was placed in service in the return year; in an ongoing year depreciation prints on Schedule E line 18 / Schedule C line 13 with no Form 4562 |
 | Form 4868 | yes; the boxes on lines 8 to 10 (out of the country, Form 1040-NR and, from 2026, a declared disaster) are left blank | yes | always |
-| Form 8582 | yes | yes | passive loss or carryforward, or a net rental loss |
+| Form 8582 | yes (Parts I–VI; a return whose passive losses are not allowed in full is refused) | yes | any passive activity has a loss, now or carried forward |
 | Form 8949 | yes | yes | at least one lot off the Box A/D aggregate path |
-| Form 8959 | yes (Parts I–II; Part III RRTA is zero) | yes | Additional Medicare Tax nonzero |
+| Form 8959 | yes (Parts I–II; Part III RRTA is zero) | yes | Medicare wages over $200,000 on one W-2, or wages plus self-employment income over the Additional Medicare Tax threshold |
 | Form 8962 | yes | yes | a 1095-A block with nonzero premium, SLCSP or APTC, unless income is below the poverty line without the exception and there was no advance |
 | Form 8995 | yes (simple path only) | yes | QBI deduction or QBI loss carryforward nonzero |
 | Form 1040-X | yes | yes (Rev. December 2025, any amendable year 2021–2025) | `run_amendment_packet` |
@@ -241,6 +241,14 @@ tenforty does not model the forms below. A scenario that would need one is refus
 - **Schedule C material participation.** Schedule C line G asks whether you materially participated, so each entry in `schedule_c_businesses` needs `material_participation: true` before its form will print, or before a loss is deducted. A business you did not materially participate in is refused.
 - **Qualified opportunity fund question (Schedule D).** Set `disposed_of_qualified_opportunity_fund: false` in the scenario `config` to print "No". Left out, the boxes print blank and tenforty warns you to answer by hand. `true` is refused.
 - **Digital-assets question (Form 1040).** Set `digital_assets: true` or `false` in the scenario `config` to answer the 1040's digital-assets question (2021: the virtual-currency question). It is optional for compute-only runs, but emitting a 1040 PDF for tax year 2022 or later with the field unset is refused — tenforty will not print a signed return with that box blank. The 1040 header (name, SSN, spouse, address) and the filing-status and line-7 "Schedule D not required" boxes are filled from the config and the return.
+- **Rentals and K-1s with a passive loss.** tenforty asks for more when the answer could change the tax, and again before Form 8582 prints:
+  - `actively_participated` on each `rental_properties` entry, and on each passive `schedule_k1s` entry with `net_rental_real_estate`. Only those rentals can use the special allowance of up to $25,000.
+  - `materially_participated_as_real_estate_professional` on each `rental_properties` entry. `true` is refused, because tenforty does not model that rule.
+- **Rentals and K-1s refused.**
+  - A K-1 with `material_participation: true` and an amount in `net_rental_real_estate` or `other_net_rental`.
+  - A profit on land (`property_type: 5`) or a self-rental (`property_type: 7`) on a return with a passive loss. That profit may not count as passive, and then it can't absorb the loss.
+  - A Form 8582 with more than five activities in one of its lists.
+- **Medicare tax withheld without Form 8959.** Additional Medicare Tax withheld counts as a payment only when the form is filed. When it isn't, and more than 1.45% of Medicare wages was withheld, tenforty warns you with the amount.
 - **Net investment income tax (Form 8960) not computed on the native path.** A return that may owe it still computes: the results (`niit_not_computed_ceiling`), the CLI and the cover sheet state the most that may be missing. Emitting its federal forms, or an amendment packet with such a return on either side, is refused. A California return still emits, since no Form 540 line depends on that tax. Business income counts as active, and so outside the tax, when a K-1 says `material_participation: true` or comes from the scenario's own S corporation, unless the shareholder answers `material_participation: false`, which makes it passive and counts it; a business of trading in securities or commodities would owe the tax anyway, and tenforty cannot tell.
 
 ## License

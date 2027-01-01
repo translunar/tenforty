@@ -154,6 +154,8 @@ def build_canonical_wage_investment_rental(year: int) -> Scenario:
                 taxes=2_500.0,
                 depreciation=4_500.0,
                 acknowledges_depreciation_stated_outside_macrs=True,
+                actively_participated=True,
+                materially_participated_as_real_estate_professional=False,
             ),
         ],
     )
@@ -320,6 +322,8 @@ def build_qbi_threshold_boundary(year: int) -> Scenario:
                 taxes=3_000.0,
                 depreciation=5_000.0,
                 acknowledges_depreciation_stated_outside_macrs=True,
+                actively_participated=True,
+                materially_participated_as_real_estate_professional=False,
             ),
         ],
     )

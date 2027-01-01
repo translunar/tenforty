@@ -198,7 +198,9 @@ class MultiActivityPacketTests(_EmitCase):
             RentalProperty(
                 address=address, property_type=1, fair_rental_days=365,
                 personal_use_days=0, rents_received=24_000.0,
-                depreciable_assets=[building])
+                depreciable_assets=[building],
+                actively_participated=True,
+                materially_participated_as_real_estate_professional=False)
             for address, building in (
                 ("100 Example Street", fx.BUILDING),
                 ("200 Example Street", fx.OLD_BUILDING))])
